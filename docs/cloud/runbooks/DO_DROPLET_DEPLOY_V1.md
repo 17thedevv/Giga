@@ -1,0 +1,238 @@
+# DigitalOcean Droplet Deployment Runbook — Giga Cloud Demo v1
+
+Status: Prepared release-candidate deployment procedure for **Giga Cloud Demo v1**
+([17T-12](https://linear.app/17thedev/issue/17T-12)). Consolidates the IaaS
+Docker Compose stack ([local IaaS runbook](IAAS_LOCAL_DOCKER_V0.1.md)) for
+public HTTPS deployment on a single Ubuntu 24.04 DigitalOcean Droplet with real
+Gemini Chat enabled and Agent Cloud execution remaining disabled.
+
+No live DigitalOcean provisioning or hosted acceptance is claimed by this
+document until an authorized operator executes these steps on a funded Droplet
+with DNS and TLS configured and records the live smoke output.
+
+## 1. Prerequisites and Host Sizing
+
+- **Compute (recommended initial demo baseline):** 1 Ubuntu 24.04 LTS Droplet
+  (2 vCPU / 4 GiB RAM recommended so clean Node 22 / TypeScript / Vite image
+  builds and runtime container limits fit cleanly; configured container ceilings
+  are 768 MiB API, 512 MiB PostgreSQL, 128 MiB Nginx).
+- **Storage & Backups:** Persistent block/volume space for Docker images,
+  PostgreSQL `pg_data` volume, and encrypted/restricted backups under
+  `/var/backups/giga` (copied off-host before demos; see single-VM caveats in
+  [Cloud Demo v1 Architecture](../GIGA_CLOUD_DEMO_V1_ARCHITECTURE.md)).
+- **DNS:** An `A` record resolving your public demo hostname (for example
+  `demo.example.com`) to the Droplet's public IPv4 address.
+- **Software on the Droplet:**
+  - Docker Engine + Docker Compose v2.30+ (`docker compose version`)
+  - Node.js 22+ (`node --version`)
+  - Certbot (`certbot --version`)
+  - `curl`, `git`, `ufw`
+- **Credentials & Approvals:**
+  - Approved `GEMINI_API_KEY` or `GEMINI_API_KEYS` JSON array and reviewed
+    `CHAT_MODEL_ID` (for example `gemini-3.1-flash-lite`)
+  - Explicit human approval for DigitalOcean Droplet budget, DNS hostname, and
+    required repository gates (PR #49 independent review and D16 rehearsal).
+
+## 2. Firewall and Host Hardening
+
+Expose ONLY SSH (`22/tcp`), HTTP (`80/tcp` for HTTPS redirect), and HTTPS
+(`443/tcp`). Never expose PostgreSQL (`5432`), Hono (`3000`), Nginx internal
+health (`8081`), or debug ports publicly.
+
+```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw --force enable
+sudo ufw status verbose
+```
+
+Compose publishes Nginx directly on `${GIGA_BIND_IP}:80:8080` and
+`${GIGA_BIND_IP}:443:8443`. PostgreSQL and the API remain on internal Docker
+networks with zero published host ports.
+
+## 3. TLS Certificate Issuance and Dereferencing
+
+`compose.yaml` bind-mounts `${TLS_CERT_DIR}:/etc/nginx/tls:ro` and Nginx runs
+as UID `101`. Standard Certbot files under `/etc/letsencrypt/live/<domain>/`
+are relative symlinks into `../../archive/...`, which do **not** resolve inside
+the Nginx container namespace.
+
+Issue the certificate before starting Nginx (so port `80` is free for
+standalone HTTP-01 verification) and dereference the certificates into
+`/etc/giga/tls`:
+
+```bash
+export GIGA_DOMAIN=demo.example.com
+
+sudo certbot certonly --standalone --non-interactive --agree-tos \
+  -m ops@example.com -d "$GIGA_DOMAIN"
+
+sudo install -d -m 0750 -o root -g 101 /etc/giga/tls
+sudo cp -L "/etc/letsencrypt/live/$GIGA_DOMAIN/fullchain.pem" /etc/giga/tls/fullchain.pem
+sudo cp -L "/etc/letsencrypt/live/$GIGA_DOMAIN/privkey.pem" /etc/giga/tls/privkey.pem
+sudo chown root:101 /etc/giga/tls/fullchain.pem /etc/giga/tls/privkey.pem
+sudo chmod 0644 /etc/giga/tls/fullchain.pem
+sudo chmod 0640 /etc/giga/tls/privkey.pem
+```
+
+Create a renewal hook because `infra/docker/nginx/https.conf` redirects all HTTP
+traffic (`308`) to HTTPS rather than serving a Certbot webroot:
+
+```bash
+sudo tee /etc/letsencrypt/renewal-hooks/pre/giga-stop-nginx.sh >/dev/null <<'EOF'
+#!/bin/sh
+set -eu
+cd /opt/giga && docker compose --env-file .env stop nginx || true
+EOF
+
+sudo tee /etc/letsencrypt/renewal-hooks/deploy/giga-sync-tls.sh >/dev/null <<'EOF'
+#!/bin/sh
+set -eu
+for domain in $RENEWED_DOMAINS; do
+  cp -L "/etc/letsencrypt/live/$domain/fullchain.pem" /etc/giga/tls/fullchain.pem
+  cp -L "/etc/letsencrypt/live/$domain/privkey.pem" /etc/giga/tls/privkey.pem
+  chown root:101 /etc/giga/tls/fullchain.pem /etc/giga/tls/privkey.pem
+  chmod 0644 /etc/giga/tls/fullchain.pem
+  chmod 0640 /etc/giga/tls/privkey.pem
+done
+EOF
+
+sudo tee /etc/letsencrypt/renewal-hooks/post/giga-start-nginx.sh >/dev/null <<'EOF'
+#!/bin/sh
+set -eu
+cd /opt/giga && docker compose --env-file .env up -d --wait nginx
+EOF
+
+sudo chmod +x \
+  /etc/letsencrypt/renewal-hooks/pre/giga-stop-nginx.sh \
+  /etc/letsencrypt/renewal-hooks/deploy/giga-sync-tls.sh \
+  /etc/letsencrypt/renewal-hooks/post/giga-start-nginx.sh
+```
+
+## 4. Environment Configuration (Secrets Protected)
+
+Clone/checkout the reviewed release branch in `/opt/giga`. Never commit `.env`
+files or paste secrets into shell history/logs.
+
+1. Generate base HTTPS environment with public interface bind (`0.0.0.0`):
+
+```bash
+cd /opt/giga
+node infra/docker/configure.mjs \
+  --origin="https://$GIGA_DOMAIN" \
+  --tls-dir=/etc/giga/tls \
+  --bind-public \
+  --output=.env
+```
+
+`configure.mjs` writes `.env` (`chmod 600`) with distinct generated PostgreSQL
+role passwords (`DB_PASSWORD_ADMIN`, `DB_PASSWORD_MIGRATION`,
+`DB_PASSWORD_API`, `DB_PASSWORD_LIFECYCLE`, `DB_PASSWORD_QUOTA`), sets
+`NGINX_HOSTS_FILE=.env.nginx.conf` for strict `Host` header validation, and
+sets `GIGA_BIND_IP=0.0.0.0`.
+
+2. Enable real Gemini Chat in `.env` cleanly using your editor (`nano .env` or
+protected secret injection; never echo keys to logs):
+
+```dotenv
+CHAT_ENABLED=true
+# Provide either a single key or a JSON key pool (not exposed to clients):
+GEMINI_API_KEY=<server-only-gemini-api-key>
+# GEMINI_API_KEYS='["<key-1>","<key-2>"]'
+CHAT_MODEL_ID=gemini-3.1-flash-lite
+CHAT_MAX_OUTPUT_TOKENS=1024
+```
+
+Keep `AGENT_CLOUD_EXECUTION_ENABLED='false'` in `compose.yaml`. Startup will
+fail closed if privileged DB credentials or Agent Cloud switches are injected
+into the `api` container.
+
+## 5. Build, Migrate, and Start
+
+```bash
+cd /opt/giga
+docker compose --env-file .env config --quiet
+docker compose --env-file .env up -d --build --wait
+docker compose --env-file .env ps -a
+```
+
+Verify:
+
+- `migrate` container completed with `Exited (0)`.
+- `postgres`, `api`, and `nginx` are `running` and `healthy`.
+- Health check succeeds externally:
+
+```bash
+curl --fail "https://$GIGA_DOMAIN/health"
+```
+
+Expected JSON:
+
+```json
+{"status":"ok","service":"giga-api","timestamp":"..."}
+```
+
+## 6. Post-Deploy Smoke Verification
+
+Run the automated HTTPS live acceptance suite from an operator machine (writes
+sanitized JSON report outside the Git repository, with zero cookies or secrets):
+
+```bash
+GIGA_LIVE_CLOUD_SMOKE=1 node infra/docker/tests/cloud-demo-smoke.mjs \
+  --origin="https://$GIGA_DOMAIN" \
+  --live-chat \
+  --cleanup \
+  --output="/tmp/giga-cloud-smoke-$(date -u +%Y%m%dT%H%M%SZ).json"
+```
+
+This checks:
+
+- HTTP -> HTTPS `308` redirect and Nginx rejection of untrusted `Host` headers.
+- Strict security headers (`Strict-Transport-Security`, `Content-Security-Policy`, `Cache-Control: no-store` on HTML routes) and SPA deep links.
+- CSRF enforcement (`403` on missing or foreign `Origin`).
+- Disposable dual-account register/login, HttpOnly/SameSite/Secure cookie attributes, cross-account conversation isolation (`404`), and logout invalidation (`401`).
+- Agent Cloud capability remains explicitly unavailable (`cloudRuntime.available === false`).
+- Real Gemini Chat SSE streaming, conversation reload persistence, mid-stream Stop, Retry, and Regenerate.
+
+## 7. Backup and Disposable Restore Validation
+
+Take a pre-demo backup and verify recovery into a disposable database without
+touching the live `giga` database:
+
+```bash
+sudo install -d -m 0700 /var/backups/giga
+sh infra/docker/backup.sh --env-file=.env "/var/backups/giga/giga-$(date -u +%Y%m%dT%H%M%SZ).dump"
+sh infra/docker/restore-disposable.sh --env-file=.env /var/backups/giga/<archive-file>.dump
+```
+
+Record the restored disposable database name from the last line of
+`restore-disposable.sh` output, verify grants with `infra/docker/postgres/roles-check.sql`
+using `giga_admin`, verify table row counts, then drop only the disposable test
+database once verified (`DROP DATABASE giga_restore_test_<suffix>;`). Copy the
+`.dump` archive off-host (e.g. encrypted object storage or operator workstation)
+and never place `.dump` archives inside Git.
+
+## 8. Logs, Troubleshooting, and Rollback
+
+Inspect redacted operational logs (never dump `.env` or container `Config.Env`):
+
+```bash
+docker compose --env-file .env ps -a
+docker compose --env-file .env logs --tail=200 api
+docker compose --env-file .env logs --tail=200 migrate nginx postgres
+```
+
+| Symptom | Likely Cause | Fix |
+| --- | --- | --- |
+| `api` fails to start after `migrate` exits non-zero | DB password mismatch with existing volume or failed SQL migration | Inspect `docker compose logs migrate`; never run `down -v` on live data; restore password or fix forward migration |
+| `api` refuses boot claiming missing Chat config | `CHAT_ENABLED=true` without valid `GEMINI_API_KEY`/`GEMINI_API_KEYS` + `CHAT_MODEL_ID` | Verify non-empty key and model (`gemini-3.1-flash-lite`) in `.env`; rebuild/recreate `api` |
+| Nginx fails to start on `:443` with TLS open error | `/etc/giga/tls` contains unresolved symlinks or wrong file permissions (`UID 101` cannot read) | Re-run dereferenced `cp -L` and `chown root:101` / `chmod 640 privkey.pem` |
+| Browser login succeeds but subsequent POST returns `403 CSRF` | Mismatched browser URL vs `PUBLIC_ORIGIN` or missing TLS termination host | Re-run `configure.mjs --from=.env --output=.env.next --origin=https://<actual-host> --tls-dir=/etc/giga/tls --bind-public` |
+| Chat stream buffers instead of token-by-token delivery | External CDN/reverse-proxy buffering in front of Nginx | Confirm DNS points directly to Droplet Nginx (`80`/`443`) or disable upstream response buffering for `/api/` |
+| Bad release regression after deploy | Regression in newly deployed commit | `git checkout <last-known-good-sha> && docker compose --env-file .env up -d --build --wait` (forward-safe; inspect schema first if new migrations ran) |
+
+Never run `docker compose down -v` against an active deployment environment—it
+deletes the persistent PostgreSQL volume.

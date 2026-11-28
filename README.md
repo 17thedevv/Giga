@@ -17,3 +17,7 @@ Giga is TypeScript-first, with a React/Vite frontend, Hono API and PostgreSQL fo
 ## Status
 
 **Early development.** Authentication and frontend scaffolding exist. Real autonomous Agent execution, isolated sandbox and GigaChat Memory/RAG have not been implemented yet. See `docs/README.md` for draft specifications.
+
+## Deployment
+
+Giga includes a self-hosted HTTPS/HTTP Docker Compose stack (`compose.yaml`, `infra/docker/Dockerfile`) pairing Nginx TLS termination, same-origin web UI static serving, the Hono API, a one-shot migration service, least-privilege PostgreSQL roles, and backup/disposable-restore scripts. See [`docs/cloud/runbooks/README.md`](docs/cloud/runbooks/README.md) for setup and operational runbooks.
