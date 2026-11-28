@@ -11,7 +11,7 @@ flowchart LR
     User["Browser Client<br/>HTTPS :443 / HTTP :80"] --> UFW["Droplet UFW Firewall<br/>Allow 22, 80, 443 Only"]
     UFW --> Nginx["Nginx Edge Container<br/>UID 101 | Host Allowlist | HSTS + CSP<br/>proxy_buffering off for SSE"]
     Nginx -->|"Same-Origin / + /api/v1"| API["Hono API + Static Web UI<br/>Node 22 non-root :3000<br/>MIGRATION_MODE=external<br/>Role: giga_runtime only"]
-    Migrate["One-Shot Migration Job<br/>Exits 0 before API starts<br/>Role: giga_migration only"] -->|"Applies 001..017"| PG["PostgreSQL 16 Container<br/>Internal Docker Network Only :5432<br/>Volume: pg_data"]
+    Migrate["One-Shot Migration Job<br/>Exits 0 before API starts<br/>Role: giga_migration only"] -->|"Applies 001..017"| PG["PostgreSQL 16 Container<br/>Internal Docker Network Only :5432<br/>Volume: pgdata"]
     API -->|"Parameterized SQL"| PG
     API -->|"HTTPS Outbound (Server-Only Key)"| Gemini["Google Gemini API<br/>CHAT_ENABLED=true"]
     API -.->|"Explicitly Disabled in v1"| Sandbox["Agent Cloud Sandbox / E2B<br/>cloudRuntime.available = false"]
@@ -39,4 +39,4 @@ flowchart LR
 
 4. **Agent Cloud Disabled & Honest Scope Limits**
    - `AGENT_CLOUD_EXECUTION_ENABLED` stays locked to `'false'`; `GET /api/v1/agent/capabilities` returns `cloudRuntime.available === false`, and `start.mjs` rejects cloud execution tokens or switches.
-   - **Demo Persistence Boundary:** Cloud Demo v1 uses a single-Droplet Docker named volume (`pg_data`) backed up with `infra/docker/backup.sh` and tested with `restore-disposable.sh`. Per [INV-05](../architecture/INVARIANTS_V0.1.md), hosted SaaS production still requires managed storage / off-host durability policy approval.
+   - **Demo Persistence Boundary:** Cloud Demo v1 uses a single-Droplet Docker named volume (`pgdata`) backed up with `infra/docker/backup.sh` and tested with `restore-disposable.sh`. Per [INV-05](../architecture/INVARIANTS_V0.1.md), hosted SaaS production still requires managed storage / off-host durability policy approval.

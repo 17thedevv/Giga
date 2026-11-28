@@ -382,12 +382,17 @@ async function main() {
       });
       assert(cancelRequested && stoppedGenerationId, 'Turn 2 never triggered generation cancel');
 
-      const genStateRes = await fetch(`${origin}/api/v1/conversations/${conversationId}/generations/${stoppedGenerationId}`, {
-        headers: { Cookie: cookieA },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      assert(genStateRes.status === 200, `Generation status check returned ${genStateRes.status}`);
-      const genStatus = (await readJson(genStateRes)).generation?.status;
+      let genStatus = '';
+      for (let attempt = 0; attempt < 15; attempt++) {
+        const genStateRes = await fetch(`${origin}/api/v1/conversations/${conversationId}/generations/${stoppedGenerationId}`, {
+          headers: { Cookie: cookieA },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        assert(genStateRes.status === 200, `Generation status check returned ${genStateRes.status}`);
+        genStatus = (await readJson(genStateRes)).generation?.status ?? '';
+        if (genStatus !== 'pending' && genStatus !== 'streaming') break;
+        await new Promise((resolveDelay) => setTimeout(resolveDelay, 150));
+      }
       assert(['stopped', 'interrupted', 'completed'].includes(genStatus), `Unexpected post-cancel status: ${genStatus}`);
 
       const detail2Res = await fetch(`${origin}/api/v1/conversations/${conversationId}`, {

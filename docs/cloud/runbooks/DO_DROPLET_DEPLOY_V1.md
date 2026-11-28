@@ -10,6 +10,17 @@ No live DigitalOcean provisioning or hosted acceptance is claimed by this
 document until an authorized operator executes these steps on a funded Droplet
 with DNS and TLS configured and records the live smoke output.
 
+## Pre-Deploy Operator Approval & Authorization Checklist
+
+Do not start cloud provisioning or live deployment until all items below are explicitly approved by the responsible owner/reviewer:
+
+- [ ] **PR #49 & D16 Gate:** Independent human peer review completed on [PR #49](https://github.com/17thedevv/Giga/pull/49) and D16 local startup + disposable restore rehearsal completed and signed off.
+- [ ] **GitHub CI Green:** Push release-candidate commits and confirm CI workflows (`Build, Typecheck and Test Backend`, `Frontend CI`, `compose-smoke`, `Validate Git Workflow`) pass on GitHub Actions.
+- [ ] **Cloud Budget & Compute Approval:** Account owner authorizes creation and billing of a DigitalOcean Ubuntu 24.04 LTS Droplet (2 vCPU / 4 GiB RAM recommended).
+- [ ] **Domain & DNS Ownership:** Public demo hostname approved and `A` record points directly to the Droplet's public IPv4 address (no upstream buffering proxy ahead of Nginx SSE).
+- [ ] **Provider Credentials & Cost Limits:** Approved server-only `GEMINI_API_KEY` (or `GEMINI_API_KEYS` pool) and reviewed `CHAT_MODEL_ID` (`gemini-3.1-flash-lite`) with usage/billing cap configured.
+- [ ] **Operational Security:** Dedicated operator SSH key (no password SSH), off-host destination for `.dump` backups, and confirmation that `AGENT_CLOUD_EXECUTION_ENABLED` stays `'false'`.
+
 ## 1. Prerequisites and Host Sizing
 
 - **Compute (recommended initial demo baseline):** 1 Ubuntu 24.04 LTS Droplet
@@ -17,7 +28,7 @@ with DNS and TLS configured and records the live smoke output.
   builds and runtime container limits fit cleanly; configured container ceilings
   are 768 MiB API, 512 MiB PostgreSQL, 128 MiB Nginx).
 - **Storage & Backups:** Persistent block/volume space for Docker images,
-  PostgreSQL `pg_data` volume, and encrypted/restricted backups under
+  PostgreSQL `pgdata` volume, and encrypted/restricted backups under
   `/var/backups/giga` (copied off-host before demos; see single-VM caveats in
   [Cloud Demo v1 Architecture](../GIGA_CLOUD_DEMO_V1_ARCHITECTURE.md)).
 - **DNS:** An `A` record resolving your public demo hostname (for example
@@ -203,17 +214,25 @@ Take a pre-demo backup and verify recovery into a disposable database without
 touching the live `giga` database:
 
 ```bash
-sudo install -d -m 0700 /var/backups/giga
-sh infra/docker/backup.sh --env-file=.env "/var/backups/giga/giga-$(date -u +%Y%m%dT%H%M%SZ).dump"
-sh infra/docker/restore-disposable.sh --env-file=.env /var/backups/giga/<archive-file>.dump
+sudo install -d -m 0700 -o "$USER" -g "$USER" /var/backups/giga
+sh infra/docker/backup.sh --env-file .env "/var/backups/giga/giga-$(date -u +%Y%m%dT%H%M%SZ).dump"
+sh infra/docker/restore-disposable.sh --env-file .env /var/backups/giga/<archive-file>.dump
 ```
 
 Record the restored disposable database name from the last line of
 `restore-disposable.sh` output, verify grants with `infra/docker/postgres/roles-check.sql`
 using `giga_admin`, verify table row counts, then drop only the disposable test
-database once verified (`DROP DATABASE giga_restore_test_<suffix>;`). Copy the
-`.dump` archive off-host (e.g. encrypted object storage or operator workstation)
-and never place `.dump` archives inside Git.
+database once verified:
+
+```bash
+docker compose --env-file .env exec -T postgres \
+  psql --username=giga_admin --dbname=giga_restore_test_<suffix> --set ON_ERROR_STOP=1 < infra/docker/postgres/roles-check.sql
+docker compose --env-file .env exec -T postgres \
+  psql --username=giga_admin --dbname=postgres --command="DROP DATABASE giga_restore_test_<suffix>;"
+```
+
+Copy the `.dump` archive off-host (e.g. encrypted object storage or operator
+workstation) and never place `.dump` archives inside Git.
 
 ## 8. Logs, Troubleshooting, and Rollback
 
