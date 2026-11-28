@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { configureEnvironment } from '../start.mjs';
 import { configureMigrationEnvironment } from '../migrate.mjs';
+import { parseCloudSmokeArgs } from './cloud-demo-smoke.mjs';
 
 test('generates separate allowlists and switches origin while preserving database credentials', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'giga-config-test-'));
@@ -130,4 +131,83 @@ test('Docker guard refuses public HTTP and insecure production-like cookies', ()
   assert.throws(() => configureEnvironment({
     ...validApi(), GIGA_LOCAL_HTTP: 'false', COOKIE_SECURE: 'true', ALLOWED_ORIGINS: 'https://giga.example.invalid:9443',
   }));
+});
+
+test('Docker API guard strips empty optional chat env placeholders and passes key pool config', () => {
+  const withoutOptionals = configureEnvironment({
+    ...validApi(),
+    GEMINI_API_KEY: '',
+    GEMINI_API_KEYS: '',
+    CHAT_MODEL_ID: '',
+    CHAT_MAX_OUTPUT_TOKENS: '',
+    CREDENTIAL_ENCRYPTION_KEY: '',
+  });
+  for (const key of ['GEMINI_API_KEY', 'GEMINI_API_KEYS', 'CHAT_MODEL_ID', 'CHAT_MAX_OUTPUT_TOKENS', 'CREDENTIAL_ENCRYPTION_KEY']) {
+    assert.equal(Object.hasOwn(withoutOptionals, key), false, `${key} empty placeholder should be removed`);
+  }
+
+  const withPool = configureEnvironment({
+    ...validApi(),
+    CHAT_ENABLED: 'true',
+    GEMINI_API_KEYS: '["key-1","key-2"]',
+    CHAT_MODEL_ID: 'gemini-3.1-flash-lite',
+    CHAT_MAX_OUTPUT_TOKENS: '1024',
+  });
+  assert.equal(withPool.GEMINI_API_KEYS, '["key-1","key-2"]');
+  assert.equal(withPool.CHAT_MAX_OUTPUT_TOKENS, '1024');
+});
+
+test('configure supports explicit --bind-public only for HTTPS and preserves GIGA_BIND_IP when omitted', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'giga-bind-test-'));
+  try {
+    const configure = (...args) => spawnSync(process.execPath, [
+      fileURLToPath(new URL('../configure.mjs', import.meta.url)), ...args,
+    ], { cwd: dir, encoding: 'utf8' });
+
+    const localBindPublic = configure('--local', '--bind-public');
+    assert.notEqual(localBindPublic.status, 0);
+
+    const freshPublic = configure('--origin=https://demo.example.invalid', '--tls-dir=' + dir, '--bind-public', '--output=.env.public');
+    assert.equal(freshPublic.status, 0, freshPublic.stderr);
+    const freshParsed = parseEnv(await readFile(join(dir, '.env.public'), 'utf8'));
+    assert.equal(freshParsed.GIGA_BIND_IP, '0.0.0.0');
+
+    const loopbackSource = configure('--local', '--output=.env.loopback');
+    assert.equal(loopbackSource.status, 0, loopbackSource.stderr);
+
+    const preservedBind = configure('--origin=https://loop.example.invalid', '--tls-dir=' + dir, '--from=.env.loopback', '--output=.env.loop-https');
+    assert.equal(preservedBind.status, 0, preservedBind.stderr);
+    assert.equal(parseEnv(await readFile(join(dir, '.env.loop-https'), 'utf8')).GIGA_BIND_IP, '127.0.0.1');
+
+    const promotedPublic = configure('--origin=https://pub.example.invalid', '--tls-dir=' + dir, '--from=.env.loopback', '--bind-public', '--output=.env.pub-https');
+    assert.equal(promotedPublic.status, 0, promotedPublic.stderr);
+    const promotedParsed = parseEnv(await readFile(join(dir, '.env.pub-https'), 'utf8'));
+    assert.equal(promotedParsed.GIGA_BIND_IP, '0.0.0.0');
+    const sourceParsed = parseEnv(await readFile(join(dir, '.env.loopback'), 'utf8'));
+    for (const key of Object.keys(sourceParsed).filter(k => k.startsWith('DB_PASSWORD_'))) {
+      assert.equal(promotedParsed[key], sourceParsed[key]);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('cloud demo smoke parser fails closed without opt-in and non-https origin', () => {
+  assert.throws(() => parseCloudSmokeArgs(['--origin=https://demo.example.com'], {}), /GIGA_LIVE_CLOUD_SMOKE=1/);
+  assert.throws(() => parseCloudSmokeArgs(['--origin=http://demo.example.com'], { GIGA_LIVE_CLOUD_SMOKE: '1' }), /https/);
+  assert.throws(() => parseCloudSmokeArgs(['--origin=https://demo.example.com/path'], { GIGA_LIVE_CLOUD_SMOKE: '1' }), /clean https/);
+  assert.throws(() => parseCloudSmokeArgs(['--origin=https://demo.example.com', '--unknown'], { GIGA_LIVE_CLOUD_SMOKE: '1' }), /Unsupported/);
+
+  const parsed = parseCloudSmokeArgs([
+    '--origin=https://demo.example.com',
+    '--live-chat',
+    '--cleanup',
+    '--timeout-ms=30000',
+    '--output=/tmp/cloud-smoke.json',
+  ], { GIGA_LIVE_CLOUD_SMOKE: '1' });
+  assert.equal(parsed.origin, 'https://demo.example.com');
+  assert.equal(parsed.hostname, 'demo.example.com');
+  assert.equal(parsed.liveChat, true);
+  assert.equal(parsed.cleanup, true);
+  assert.equal(parsed.timeoutMs, 30000);
 });

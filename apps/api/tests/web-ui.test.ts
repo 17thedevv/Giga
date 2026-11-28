@@ -13,6 +13,8 @@ describe('Optional same-origin web hosting', async () => {
   await writeFile(join(root, 'index.html'), '<html><body>Giga fixture</body></html>');
   await writeFile(join(root, 'assets', 'app.js'), 'console.log("fixture");');
   await writeFile(join(root, 'giga', 'logo.svg'), '<svg></svg>');
+  await writeFile(join(root, 'favicon.ico'), 'ico-fixture');
+  await writeFile(join(root, 'favicon.svg'), '<svg></svg>');
   await writeFile(join(root, '.env'), 'DO_NOT_SERVE');
   after(async () => {
     const target = resolve(root);
@@ -24,7 +26,7 @@ describe('Optional same-origin web hosting', async () => {
   app.route('/', createWebUi(root));
 
   it('serves the SPA for supported deep links without caching the entrypoint', async () => {
-    for (const path of ['/login', '/chat/example', '/agent/runs/example', '/settings', '/personalization']) {
+    for (const path of ['/login', '/chat/example', '/agent/runs/example', '/agent/workspaces/example', '/settings', '/personalization']) {
       const res = await app.request(path);
       assert.equal(res.status, 200);
       assert.match(res.headers.get('Content-Type') ?? '', /text\/html/);
@@ -38,6 +40,8 @@ describe('Optional same-origin web hosting', async () => {
     assert.equal(js.status, 200);
     assert.match(js.headers.get('Content-Type') ?? '', /javascript/);
     assert.equal((await app.request('/giga/logo.svg')).status, 200);
+    assert.equal((await app.request('/favicon.ico')).status, 200);
+    assert.equal((await app.request('/favicon.svg')).status, 200);
     const missing = await app.request('/assets/missing.js');
     assert.equal(missing.status, 404);
     assert.equal((await missing.json()).error.code, 'NOT_FOUND');
