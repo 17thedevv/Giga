@@ -119,7 +119,7 @@ test('repeated readiness probes share a bounded in-flight database query', async
     assert.equal((await ops.request('/ready')).status, 503);
     assert.equal(connects, 1);
   } finally {
-    finish({ rows: [{ compatible: true, canConnect: true, version: 18 }] });
+    finish({ rows: [{ compatible: true, canConnect: true, version: 19 }] });
   }
   await setImmediate();
   assert.equal((await ops.request('/ready')).status, 200);
@@ -129,16 +129,18 @@ test('readiness requires both the ACL and Chat context migrations', async () => 
   let parameters: unknown[] = [];
   const pool = {
     connect: async () => ({
-      query: async (_sql: string, values?: unknown[]) => {
-        if (values) parameters = values;
-        return { rows: [{ compatible: true, canConnect: true, version: 18 }] };
+      query: async (sql: string, values?: unknown[]) => {
+        if (sql.includes('cardinality')) parameters = values ?? [];
+        return sql.includes('cardinality')
+          ? { rows: [{ compatible: true, canConnect: true, version: 19 }] }
+          : { rows: [] };
       },
       release: () => {},
     }),
   } as unknown as pg.Pool;
   const response = await createOperationsApp(pool, false).request('/ready');
   assert.equal(response.status, 200);
-  assert.deepEqual(parameters, [[17, 18]]);
+  assert.deepEqual(parameters, [[17, 18, 19]]);
 });
 
 test('real PostgreSQL ops snapshot finds a simulated stuck Agent run while optional Cloud remains disabled', async (t) => {

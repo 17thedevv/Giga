@@ -87,7 +87,7 @@ adds cancel, stopped state and a stopped SSE terminal. The
 adds latest-turn Retry/Regenerate SSE, variant inspection and completed-only selection.
 API v1 remains DRAFT.
 
-> **2026-10-13 approved product direction, proposed technical detail:** See [GigaChat Runtime v0.2](../architecture/GIGACHAT_RUNTIME_V0.2.md), [Shared LLM Engine v0.1](../architecture/LLM_ENGINE_V0.1.md) and [Runtime API/SSE addendum](GIGACHAT_RUNTIME_API_V0.2.md). The existing POST stream route and message.started/delta/completed core remain a DRAFT starting point. Generation status + Stop + streamed retry/regenerate transport, additive terminal events and idempotency header still require Trà/Thư compatibility review; they are **not implemented or frozen**.
+> **Current implementation status; API remains DRAFT:** See [GigaChat Runtime v0.2](../architecture/GIGACHAT_RUNTIME_V0.2.md), [Shared LLM Engine v0.1](../architecture/LLM_ENGINE_V0.1.md) and [Runtime API/SSE addendum](GIGACHAT_RUNTIME_API_V0.2.md). The implementation now includes persisted streaming, generation inspection, durable Stop, Retry/Regenerate, optional skill selection, configured admission limits and provider error normalization. These additions still require joint compatibility review and deployed browser checks; no API freeze is claimed.
 
 
 | Method | Path | Input | Output |
@@ -96,9 +96,27 @@ API v1 remains DRAFT.
 | GET | `/api/v1/conversations?cursor=&limit=20` | query pagination | `200 { items: Conversation[], nextCursor }` |
 | POST | `/api/v1/conversations` | `{ title?: string }` | `201 { conversation }` |
 | GET | `/api/v1/conversations/:id` | conversation ID | `200 { conversation, messages: Message[] }` |
-| PATCH | `/api/v1/conversations/:id` | `{ title: string }` | `200 { conversation }` |
+| PATCH | `/api/v1/conversations/:id` | `{ title: string }` (1–255 trimmed characters) | `200 { conversation }` |
 | DELETE | `/api/v1/conversations/:id` | conversation ID | `204` |
-| POST | `/api/v1/conversations/:id/messages:stream` | `{ content: string, modelId?: string, reasoningEffort?: 'low' \| 'medium' \| 'high' }` | `200 text/event-stream` |
+| POST | `/api/v1/conversations/:id/messages:stream` | `{ content: string, modelId?: string, reasoningEffort?: 'low' \| 'medium' \| 'high', skillIds?: UUID[] }` | `200 text/event-stream` |
+| POST | `/api/v1/conversations/:id/generations:stream` | `{ userMessageId: UUID, action: 'retry' \| 'regenerate', modelId?, reasoningEffort?, skillIds?: UUID[] }` | `200 text/event-stream` |
+| GET | `/api/v1/conversations/:id/generations/:generationId` | generation ID | `200 { generation }` |
+| GET | `/api/v1/conversations/:id/messages/:userMessageId/generations` | latest user-message ID | `200 { userMessageId, selectedGenerationId, items }` |
+| POST | `/api/v1/conversations/:id/generations/:generationId/cancel` | empty body + `Idempotency-Key` | `202 { generation }` when cancellation is accepted; terminal state may return `200` |
+
+Conversation listing uses an opaque keyset `cursor`, a default `limit` of 20 and a maximum
+limit of 100. Conversation mutations and message reads require the authenticated owner.
+`skillIds` is optional on both streaming admission routes; when supplied it must contain at
+most three unique UUIDs. The server resolves them only among the authenticated user's
+installed, enabled skills that support Chat. No skill is implicitly selected by the client.
+Unknown request fields are rejected.
+
+| Prior behavior | Implemented candidate | Compatibility and review |
+|---|---|---|
+| Conversation history returned one page | Opaque keyset pagination with `nextCursor` | Additive query/result behavior; frontend and backend review pending |
+| Conversations could be created/read/deleted | Owner-scoped `PATCH` rename and cursor pagination | Additive route behavior; rename title is bounded to 255 characters |
+| New prompt streaming only | Persisted generation inspection, durable cancellation and streamed Retry/Regenerate | Additive routes/state transitions; see the Runtime API/SSE addendum; joint review pending |
+| Chat had no request-selected skills | Optional `skillIds` on prompt and variant admission | Additive request field; absent field preserves existing behavior; review pending |
 
 **Streaming example** (each SSE `data:` is valid JSON):
 

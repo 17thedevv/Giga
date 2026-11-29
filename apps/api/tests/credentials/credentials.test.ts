@@ -176,9 +176,9 @@ describe('Chat-only BYOK REST, persistence, routing and races', { timeout: 15000
     assert.equal(bodies.length, 8);
   });
 
-  it('platform provider failure keeps existing generic generation error semantics', async () => {
+  it('platform provider failure uses a safe actionable provider error code', async () => {
     const events = await generate(runtime(async (_url, init) => { matchesKey(init, platform); return new Response('private', { status: 503 }); }));
-    assert.equal((events.at(-1)!.data.error as { code: string }).code, 'GENERATION_FAILED');
+    assert.equal((events.at(-1)!.data.error as { code: string }).code, 'PROVIDER_UNAVAILABLE');
   });
 
   it('enforces sessions and CSRF on the dedicated surface', async () => {

@@ -9,7 +9,8 @@ export interface Migration {
 
 export const RUNTIME_ACL_MIGRATION_VERSION = 17;
 export const CHAT_SCHEMA_MIGRATION_VERSION = 18;
-export const REQUIRED_RUNTIME_MIGRATION_VERSIONS = [RUNTIME_ACL_MIGRATION_VERSION, CHAT_SCHEMA_MIGRATION_VERSION] as const;
+export const CHAT_USAGE_COUNTERS_MIGRATION_VERSION = 19;
+export const REQUIRED_RUNTIME_MIGRATION_VERSIONS = [RUNTIME_ACL_MIGRATION_VERSION, CHAT_SCHEMA_MIGRATION_VERSION, CHAT_USAGE_COUNTERS_MIGRATION_VERSION] as const;
 export const RUNTIME_CRUD_TABLES = [
   'users',
   'sessions',
@@ -1405,6 +1406,13 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER trg_chat_instruction_manifest_rewrite BEFORE UPDATE ON chat_generations
     FOR EACH ROW EXECUTE FUNCTION prevent_chat_instruction_manifest_rewrite();
 `,
+  },
+  {
+    version: CHAT_USAGE_COUNTERS_MIGRATION_VERSION,
+    name: '019_chat_usage_counters_compat',
+    sql: `-- Migration 019 repairs installations where migration 018 was recorded before token counters were added.
+ALTER TABLE chat_generations ADD COLUMN IF NOT EXISTS usage_input_tokens BIGINT CHECK (usage_input_tokens >= 0);
+ALTER TABLE chat_generations ADD COLUMN IF NOT EXISTS usage_output_tokens BIGINT CHECK (usage_output_tokens >= 0);`,
   },
 ];
 

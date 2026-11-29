@@ -186,7 +186,7 @@ describe('Chat release controls', { timeout: 30000 }, () => {
   });
 });
 
-it('validates the configurable Chat limits and keeps migration 018 sources in sync', async () => {
+it('validates configurable Chat limits and keeps migration sources in sync', async () => {
   const env = { CHAT_ENABLED: 'true', GEMINI_API_KEY: baseConfig.apiKey, CHAT_MODEL_ID };
   assert.throws(() => loadChatConfig({ ...env, CHAT_MAX_PROMPT_BYTES: '16385' }, false), /CHAT_MAX_PROMPT_BYTES/);
   assert.throws(() => loadChatConfig({ ...env, CHAT_REQUESTS_PER_MINUTE: '0' }, false), /CHAT_REQUESTS_PER_MINUTE/);
@@ -196,6 +196,11 @@ it('validates the configurable Chat limits and keeps migration 018 sources in sy
   const registered = MIGRATIONS.find(({ version }) => version === 18);
   const sql = await readFile(new URL('../../src/db/migrations/018_chat_generation_context.sql', import.meta.url), 'utf8');
   assert.equal(registered?.sql.trim().replaceAll('\r\n', '\n'), sql.trim().replaceAll('\r\n', '\n'));
+  const compatibilityMigration = MIGRATIONS.find(({ version }) => version === 19);
+  const compatibilitySql = await readFile(new URL('../../src/db/migrations/019_chat_usage_counters_compat.sql', import.meta.url), 'utf8');
+  assert.equal(compatibilityMigration?.sql.trim().replaceAll('\r\n', '\n'), compatibilitySql.trim().replaceAll('\r\n', '\n'));
+  assert.match(compatibilitySql, /ADD COLUMN IF NOT EXISTS usage_input_tokens/);
+  assert.match(compatibilitySql, /ADD COLUMN IF NOT EXISTS usage_output_tokens/);
 });
 
 it('resets the per-account request limit at the window boundary', () => {

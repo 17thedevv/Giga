@@ -67,7 +67,7 @@ async function readOnly<T>(pool: pg.Pool, query: (client: pg.PoolClient) => Prom
   let committed = false;
   try {
     await client.query('BEGIN READ ONLY');
-    await client.query("SET LOCAL statement_timeout = '750ms'");
+    await client.query("SET LOCAL statement_timeout = '2000ms'");
     const value = await query(client);
     await client.query('COMMIT');
     committed = true;
@@ -87,7 +87,7 @@ export function startOperationsListener(pool: pg.Pool, chatConfigured: boolean) 
   });
 }
 
-export function createOperationsApp(pool: pg.Pool, chatConfigured: boolean, deadlineMs = 1500): Hono {
+export function createOperationsApp(pool: pg.Pool, chatConfigured: boolean, deadlineMs = 2500): Hono {
   const app = new Hono();
   const compatibilityCheck = async (client: pg.PoolClient) =>
     (await client.query<Compatibility>(compatibility, [REQUIRED_RUNTIME_MIGRATION_VERSIONS])).rows[0];
