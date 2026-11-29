@@ -2,11 +2,14 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 
 interface RouterContextType {
   path: string;
-  navigate: (to: string) => void;
+  navigate: (to: string, replace?: boolean) => void;
+  requireLogin: (from: string) => void;
+  returnAfterLogin: () => void;
   params: Record<string, string>;
 }
 
 const RouterContext = createContext<RouterContextType | undefined>(undefined);
+const safeReturnPath = /^\/(?:chat(?:\/[\w-]+)?|skills|personalization|settings|agent(?:\/(?:runs|workspaces)\/[\w-]+)?)$/;
 
 // Pattern matcher for routes with parameters (e.g. /chat/:conversationId, /agent/runs/:runId)
 function matchRoute(currentPath: string, pattern: string): Record<string, string> | null {
@@ -61,13 +64,24 @@ export const RouterProvider: React.FC<{ children: React.ReactNode; initialPath?:
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const navigate = useCallback((to: string) => {
+  const navigate = useCallback((to: string, replace = false) => {
     if (typeof window !== 'undefined' && to === (window.location.pathname + window.location.search)) return;
     if (typeof window !== 'undefined') {
-      window.history.pushState({}, '', to);
+      if (replace) window.history.replaceState({}, '', to);
+      else window.history.pushState({}, '', to);
     }
     setPath(to);
   }, []);
+  const requireLogin = useCallback((from: string) => {
+    const pathname = from.split('?')[0].replace(/\/+$/, '');
+    const returnTo = safeReturnPath.test(pathname) ? pathname : '/chat';
+    window.history.replaceState({ returnTo }, '', '/login');
+    setPath('/login');
+  }, []);
+  const returnAfterLogin = useCallback(() => {
+    const returnTo: unknown = window.history.state?.returnTo;
+    navigate(typeof returnTo === 'string' && safeReturnPath.test(returnTo) ? returnTo : '/chat', true);
+  }, [navigate]);
 
   // Compute params for recognized route patterns
   let params: Record<string, string> = {};
@@ -85,7 +99,7 @@ export const RouterProvider: React.FC<{ children: React.ReactNode; initialPath?:
   }
 
   return (
-    <RouterContext.Provider value={{ path, navigate, params }}>
+    <RouterContext.Provider value={{ path, navigate, params, requireLogin, returnAfterLogin }}>
       {children}
     </RouterContext.Provider>
   );
@@ -109,8 +123,9 @@ export const Link: React.FC<{
   const { navigate } = useRouter();
 
   const handleClick = (e: React.MouseEvent) => {
-    e.preventDefault();
     if (onClick) onClick(e);
+    if (e.defaultPrevented || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
     navigate(to);
   };
 

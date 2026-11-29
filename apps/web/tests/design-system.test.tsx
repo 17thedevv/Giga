@@ -167,7 +167,7 @@ describe('Conversation discovery', () => {
     render(<ConversationSidebar conversations={[
       {id:'first',title:'Architecture review',createdAt:'2026-10-19T00:00:00Z',updatedAt:'2026-10-19T00:00:00Z'},
       {id:'second',title:'A new idea',createdAt:'2026-10-19T00:00:00Z',updatedAt:'2026-10-19T00:00:00Z'},
-    ]} onCreate={() => {}} onDelete={() => {}} onSelect={id => selected.push(id)} />);
+    ]} onCreate={() => {}} onDelete={() => {}} onRename={async () => {}} onSelect={id => selected.push(id)} />);
     fireEvent.change(screen.getByRole('textbox', {name:'Search conversations'}), {target:{value:'ARCHITECTURE'}});
     expect(screen.queryByRole('button', {name:'A new idea'})).toBeNull();
     fireEvent.click(screen.getByRole('button', {name:'Architecture review'}));

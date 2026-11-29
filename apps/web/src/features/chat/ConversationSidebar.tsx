@@ -10,7 +10,12 @@ interface ConversationSidebarProps {
   onSelect: (id: string) => void;
   onCreate: () => void;
   onDelete: (id: string) => void;
+  onRename: (id: string, title: string) => Promise<void>;
   isLoading?: boolean;
+  isLoadingMore?: boolean;
+  hasMore?: boolean;
+  onLoadMore?: () => void;
+  isGenerationActive?: boolean;
   isOpenOnMobile?: boolean;
 }
 
@@ -20,11 +25,45 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
   onSelect,
   onCreate,
   onDelete,
+  onRename,
   isLoading = false,
+  isLoadingMore = false,
+  hasMore = false,
+  onLoadMore,
+  isGenerationActive = false,
   isOpenOnMobile = false,
 }) => {
   const [search, setSearch] = useState('');
   const [deleteCandidate, setDeleteCandidate] = useState<Conversation | null>(null);
+  const [renameCandidate, setRenameCandidate] = useState<Conversation | null>(null);
+  const [renameTitle, setRenameTitle] = useState('');
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const filteredConversations = conversations.filter((conv) => conv.title.toLowerCase().includes(search.trim().toLowerCase()));
+
+  const submitRename = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!renameCandidate || isRenaming) return;
+    const title = renameTitle.trim();
+    if (!title) {
+      setRenameError('Enter a conversation name.');
+      return;
+    }
+    if (title.length > 120) {
+      setRenameError('Conversation names can be up to 120 characters.');
+      return;
+    }
+    setIsRenaming(true);
+    setRenameError(null);
+    try {
+      await onRename(renameCandidate.id, title);
+      setRenameCandidate(null);
+    } catch (error) {
+      setRenameError(error instanceof Error ? error.message : 'Could not rename the conversation.');
+    } finally {
+      setIsRenaming(false);
+    }
+  };
 
   return (
     <aside
@@ -74,7 +113,7 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
         )}
 
         {!isLoading &&
-          conversations.filter(conv => conv.title.toLowerCase().includes(search.toLowerCase())).map((conv) => {
+          filteredConversations.map((conv) => {
             const isActive = conv.id === activeId;
             return (
               <div
@@ -100,6 +139,20 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
+                    setRenameCandidate(conv);
+                    setRenameTitle(conv.title);
+                    setRenameError(null);
+                  }}
+                  className="g-history-action"
+                  title={`Rename ${conv.title}`}
+                  aria-label={`Rename ${conv.title}`}
+                >
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
                     setDeleteCandidate(conv);
                   }}
                   style={{
@@ -113,6 +166,8 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
                   }}
                   title="Delete conversation"
                   aria-label={`Delete ${conv.title}`}
+                  disabled={isGenerationActive && isActive}
+                  aria-disabled={isGenerationActive && isActive}
                 >
                   <TrashIcon size={14} />
                 </button>
@@ -121,7 +176,12 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
           })}
       </div>
 
-      {!isLoading && search && !conversations.some(conv => conv.title.toLowerCase().includes(search.toLowerCase())) && <p className="g-history-no-results">No conversations match your search.</p>}
+      {!isLoading && search && filteredConversations.length === 0 && <p className="g-history-no-results">No loaded conversations match your search.{hasMore ? ' Load more history to search older conversations.' : ''}</p>}
+      {!isLoading && hasMore && (
+        <Button size="sm" variant="ghost" onClick={onLoadMore} disabled={isLoadingMore}>
+          {isLoadingMore ? 'Loading…' : 'Load more conversations'}
+        </Button>
+      )}
       <div className="g-sidebar-footnote"><span aria-hidden="true">✦</span> A little room for big ideas.</div>
       {/* Delete Confirmation Dialog */}
       <Modal
@@ -138,6 +198,7 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
           </Button>
           <Button
             variant="danger"
+            disabled={Boolean(deleteCandidate && isGenerationActive && deleteCandidate.id === activeId)}
             onClick={() => {
               if (deleteCandidate) {
                 onDelete(deleteCandidate.id);
@@ -148,6 +209,29 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
             Delete Permanently
           </Button>
         </div>
+      </Modal>
+      <Modal
+        isOpen={Boolean(renameCandidate)}
+        onClose={() => { if (!isRenaming) setRenameCandidate(null); }}
+        title="Rename conversation"
+      >
+        <form onSubmit={submitRename}>
+          <label htmlFor="conversation-rename-title" style={{ display: 'block', marginBottom: '8px', fontSize: '13px' }}>Name</label>
+          <input
+            autoFocus
+            id="conversation-rename-title"
+            value={renameTitle}
+            maxLength={120}
+            onChange={(event) => setRenameTitle(event.target.value)}
+            disabled={isRenaming}
+            className="g-input"
+          />
+          {renameError && <p role="alert" className="g-form-error">{renameError}</p>}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px' }}>
+            <Button type="button" variant="ghost" onClick={() => setRenameCandidate(null)} disabled={isRenaming}>Cancel</Button>
+            <Button type="submit" variant="primary" disabled={isRenaming || !renameTitle.trim()}>{isRenaming ? 'Saving…' : 'Save name'}</Button>
+          </div>
+        </form>
       </Modal>
     </aside>
   );

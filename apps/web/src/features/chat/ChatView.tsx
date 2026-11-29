@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from '../../app/router.js';
 import { useApiMode } from '../../app/context/ApiModeContext.js';
-import type { Conversation, Message, ModelMetadata, ReasoningEffort, ChatTurnVariants, ChatGeneration, ChatStreamEvent } from '../../lib/api/types.js';
+import type { Conversation, Message, ModelMetadata, ReasoningEffort, ChatTurnVariants, ChatGeneration, ChatStreamEvent, SkillListItem } from '../../lib/api/types.js';
 import { realApiClient, ApiException } from '../../lib/api/client.js';
 import { mockDataAdapter } from '../../lib/api/mock-adapter.js';
 import { ConversationSidebar } from './ConversationSidebar.js';
@@ -19,6 +19,48 @@ import { sanitizeStreamingText } from '../../lib/security/untrusted-content.js';
 const MAX_POLL_ATTEMPTS = 5;
 const POLL_INTERVAL_MS = 150;
 const STOP_FALLBACK_TIMEOUT_MS = 600;
+const MAX_SELECTED_SKILLS = 3;
+
+function describeChatError(error: unknown): string {
+  if (error instanceof ApiException) {
+    switch (error.code) {
+      case 'PROVIDER_RATE_LIMIT':
+      case 'BYOK_PROVIDER_ERROR':
+        return 'The AI provider is rate limiting this request. Wait a little and try again, or choose a different credential in Settings.';
+      case 'BYOK_CREDENTIAL_INVALID':
+        return 'The selected provider credential was rejected. Update it in Settings before trying again.';
+      case 'CHAT_CREDENTIAL_UNAVAILABLE':
+        return 'No usable Chat credential is configured. Add a provider credential or switch to a configured platform credential in Settings.';
+      case 'PROVIDER_TIMEOUT':
+      case 'UPSTREAM_TIMEOUT':
+      case 'GENERATION_TIMEOUT':
+        return 'The AI provider took too long to respond. You can retry this turn.';
+      case 'PROVIDER_UNAVAILABLE':
+      case 'SERVICE_UNAVAILABLE':
+        return 'Chat is temporarily unavailable. Check your connection and try again shortly.';
+      case 'RATE_LIMITED':
+        return 'You have sent requests too quickly. Wait briefly before trying again.';
+      case 'RUNTIME_CAPACITY':
+        return 'Chat is at its concurrent generation limit. Wait for another response to finish and try again.';
+      case 'CHAT_SKILLS_INVALID':
+        return 'The selected Chat skills conflict or exceed the instruction limit. Remove one skill and retry.';
+      case 'CHAT_SKILLS_UNAVAILABLE':
+        return 'One of the selected Chat skills is no longer available. Refresh Skills and try again.';
+      case 'OUTPUT_LIMIT':
+        return 'The response exceeded the configured output limit. Ask for a shorter answer and retry.';
+      case 'UNAUTHORIZED':
+      case 'SESSION_EXPIRED':
+        return 'Your session expired. Sign in again to continue.';
+      default:
+        return error.status >= 500
+          ? 'Chat could not reach the service. Check your connection and try again.'
+          : error.message;
+    }
+  }
+  if (error instanceof TypeError) return 'The network request failed. Check your connection and try again.';
+  if (error instanceof Error) return error.message;
+  return 'Chat could not complete this request. Please try again.';
+}
 
 const isTerminalStatus = (status: string): boolean => {
   return (
@@ -38,8 +80,15 @@ export const ChatView: React.FC = () => {
   conversationIdRef.current = conversationId;
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [nextConversationCursor, setNextConversationCursor] = useState<string | null>(null);
+  const [isLoadingMoreConversations, setIsLoadingMoreConversations] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [models, setModels] = useState<ModelMetadata[]>([]);
+  const [isLoadingModels, setIsLoadingModels] = useState(true);
+  const [modelLoadFailed, setModelLoadFailed] = useState(false);
+  const [chatSkills, setChatSkills] = useState<SkillListItem[]>([]);
+  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([]);
+  const [skillsLoadFailed, setSkillsLoadFailed] = useState(false);
   const [selectedModelId, setSelectedModelId] = useState<string>('');
   const [selectedReasoningEffort, setSelectedReasoningEffort] = useState<ReasoningEffort | undefined>(
     undefined
@@ -77,6 +126,7 @@ export const ChatView: React.FC = () => {
   const messageLoadRequestIdRef = useRef(0);
   const conversationsLoadRequestIdRef = useRef(0);
   const modelsLoadRequestIdRef = useRef(0);
+  const skillsLoadRequestIdRef = useRef(0);
 
   // Auto-scroll helper
   const scrollToBottom = () => {
@@ -132,6 +182,7 @@ export const ChatView: React.FC = () => {
         const res = await realApiClient.listConversations();
         if (conversationsLoadRequestIdRef.current !== reqId) return;
         setConversations(res.items);
+        setNextConversationCursor(res.nextCursor);
         if (
           !conversationIdRef.current &&
           !createdConversationIdRef.current &&
@@ -144,6 +195,7 @@ export const ChatView: React.FC = () => {
         const res = await mockDataAdapter.listConversations();
         if (conversationsLoadRequestIdRef.current !== reqId) return;
         setConversations(res.items);
+        setNextConversationCursor(res.nextCursor);
         if (
           !conversationIdRef.current &&
           !createdConversationIdRef.current &&
@@ -155,20 +207,36 @@ export const ChatView: React.FC = () => {
       }
     } catch (err: unknown) {
       if (conversationsLoadRequestIdRef.current !== reqId) return;
-      const message =
-        err instanceof ApiException
-          ? err.message
-          : err instanceof Error
-            ? err.message
-            : 'Failed to load conversations';
-      setErrorBanner(message);
+      setErrorBanner(`Could not load conversations. ${describeChatError(err)}`);
       setConversations([]);
+      setNextConversationCursor(null);
     } finally {
       if (conversationsLoadRequestIdRef.current === reqId) {
         setIsLoading(false);
       }
     }
   }, [mode, conversationId, navigate]);
+
+  const loadMoreConversations = useCallback(async () => {
+    if (!nextConversationCursor || isLoadingMoreConversations) return;
+    const requestId = conversationsLoadRequestIdRef.current;
+    setIsLoadingMoreConversations(true);
+    try {
+      const res = mode === 'real'
+        ? await realApiClient.listConversations({ cursor: nextConversationCursor })
+        : await mockDataAdapter.listConversations({ cursor: nextConversationCursor });
+      if (conversationsLoadRequestIdRef.current !== requestId) return;
+      setConversations((previous) => {
+        const known = new Set(previous.map((item) => item.id));
+        return [...previous, ...res.items.filter((item) => !known.has(item.id))];
+      });
+      setNextConversationCursor(res.nextCursor);
+    } catch (err) {
+      setErrorBanner(describeChatError(err));
+    } finally {
+      setIsLoadingMoreConversations(false);
+    }
+  }, [mode, nextConversationCursor, isLoadingMoreConversations]);
 
   useEffect(() => {
     loadConversations();
@@ -177,13 +245,16 @@ export const ChatView: React.FC = () => {
   // Load available models and their capabilities
   const loadModels = useCallback(async () => {
     const reqId = ++modelsLoadRequestIdRef.current;
+    setIsLoadingModels(true);
+    setModelLoadFailed(false);
     try {
       const res =
         mode === 'real'
           ? await realApiClient.listModels()
           : await mockDataAdapter.listModels();
       if (modelsLoadRequestIdRef.current !== reqId) return;
-      const normalized = (res.models || []).map(normalizeModelMetadata);
+      const normalized = (res.models || []).map(normalizeModelMetadata)
+        .filter((model) => model.id && model.capabilities.includes('streaming'));
       setModels(normalized);
       if (normalized.length > 0) {
         setSelectedModelId((prev) => {
@@ -211,12 +282,40 @@ export const ChatView: React.FC = () => {
       setModels([]);
       setSelectedModelId('');
       setSelectedReasoningEffort(undefined);
+      setModelLoadFailed(true);
+    } finally {
+      if (modelsLoadRequestIdRef.current === reqId) setIsLoadingModels(false);
     }
   }, [mode]);
 
   useEffect(() => {
     loadModels();
   }, [loadModels]);
+
+  const loadChatSkills = useCallback(async () => {
+    const requestId = ++skillsLoadRequestIdRef.current;
+    try {
+      const result = mode === 'real'
+        ? await realApiClient.listSkills({ scope: 'installed', limit: 100 })
+        : await mockDataAdapter.listSkills({ scope: 'installed', limit: 100 });
+      if (skillsLoadRequestIdRef.current !== requestId) return;
+      const usable = result.items.filter((skill) => skill.installed && skill.enabled && skill.supportedProducts.includes('chat'));
+      setChatSkills(usable);
+      setSelectedSkillIds((selected) => selected.filter((id) => usable.some((skill) => skill.id === id)));
+      setSkillsLoadFailed(false);
+    } catch {
+      if (skillsLoadRequestIdRef.current !== requestId) return;
+      setChatSkills([]);
+      setSelectedSkillIds([]);
+      setSkillsLoadFailed(true);
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    setSelectedSkillIds([]);
+    loadChatSkills();
+    return () => { skillsLoadRequestIdRef.current++; };
+  }, [loadChatSkills]);
 
   // Model selection handler that enforces capability fencing:
   // When switching models, existing reasoning selection MUST be cleared if not supported by the new model.
@@ -345,7 +444,7 @@ export const ChatView: React.FC = () => {
       isStoppingRef.current = false;
       setIsStopping(false);
       setErrorBanner('Unable to verify generation ' + generationId + ' status: ' +
-        (err instanceof Error ? err.message : 'Status check failed') + '. Generation remains active on server; you can retry status check or stop.');
+        describeChatError(err) + '. Generation remains active on server; you can retry status check or stop.');
       return false;
     }
   };
@@ -396,13 +495,7 @@ export const ChatView: React.FC = () => {
         ) {
           return;
         }
-        const message =
-          err instanceof ApiException
-            ? err.message
-            : err instanceof Error
-              ? err.message
-              : 'Failed to load conversation messages';
-        setErrorBanner(message);
+        setErrorBanner(`Could not load conversation history. ${describeChatError(err)}`);
         setHistoryLoadError(true);
         setActionLock(true);
       } finally {
@@ -438,13 +531,30 @@ export const ChatView: React.FC = () => {
         navigate(`/chat/${res.conversation.id}`);
       }
     } catch (err: unknown) {
-      const message =
-        err instanceof ApiException
-          ? err.message
-          : err instanceof Error
-            ? err.message
-            : 'Failed to create conversation';
-      setErrorBanner(message);
+      setErrorBanner(`Could not create the conversation. ${describeChatError(err)}`);
+    }
+  };
+
+  const handleRenameConversation = async (id: string, title: string) => {
+    try {
+      const result = mode === 'real'
+        ? await realApiClient.renameConversation(id, title)
+        : await mockDataAdapter.renameConversation(id, title);
+      setConversations((previous) => previous.map((item) => item.id === id ? result.conversation : item));
+    } catch (err) {
+      throw new Error(`Could not rename the conversation. ${describeChatError(err)}`);
+    }
+  };
+
+  const handleToggleSkill = (skillId: string) => {
+    if (selectedSkillIds.includes(skillId)) {
+      setSelectedSkillIds(selectedSkillIds.filter((id) => id !== skillId));
+      setErrorBanner(null);
+    } else if (selectedSkillIds.length >= MAX_SELECTED_SKILLS) {
+      setErrorBanner('Choose up to three Chat skills for each request.');
+    } else {
+      setSelectedSkillIds([...selectedSkillIds, skillId]);
+      setErrorBanner(null);
     }
   };
 
@@ -460,18 +570,16 @@ export const ChatView: React.FC = () => {
         navigate('/chat');
       }
     } catch (err: unknown) {
-      const message =
-        err instanceof ApiException
-          ? err.message
-          : err instanceof Error
-            ? err.message
-            : 'Failed to delete conversation';
-      setErrorBanner(message);
+      setErrorBanner(`Could not delete the conversation. ${describeChatError(err)}`);
     }
   };
 
   const runGeneration = async (content?: string, action?: 'retry' | 'regenerate') => {
     if (actionLockRef.current || isMessagesLoading || historyLoadError) return;
+    if (isLoadingModels || modelLoadFailed || !models.some((model) => model.id === selectedModelId)) {
+      setErrorBanner('Chat has no available streaming model. Check the model service and try loading models again.');
+      return;
+    }
     setActionLock(true); // Synchronous: protects clicks before React renders.
     const op = ++operationRef.current;
     let id = conversationIdRef.current;
@@ -505,6 +613,7 @@ export const ChatView: React.FC = () => {
       const options = {
         signal: controller.signal, idempotencyKey: crypto.randomUUID(),
         modelId: model?.id, reasoningEffort: getEffectiveReasoningEffort(model, selectedReasoningEffort),
+        skillIds: [...selectedSkillIds],
       };
       const onEvent = (event: ChatStreamEvent) => {
         if (!current(target, op) || terminal) return;
@@ -519,7 +628,7 @@ export const ChatView: React.FC = () => {
           setStreamingText(sanitizeStreamingText(accumulatedTextRef.current));
         } else if (event.event === 'stream.error') {
           // Diagnostic; message.failed is the terminal event.
-          setErrorBanner(event.data.error.message);
+          setErrorBanner(describeChatError(new ApiException(500, event.data.error.code, event.data.error.message)));
         } else if (event.event === 'message.completed') {
           terminal = true;
           const text = sanitizeStreamingText(accumulatedTextRef.current, true);
@@ -552,12 +661,14 @@ export const ChatView: React.FC = () => {
             if (history.messages.some(m => m.id === event.data.messageId)) setMessages(history.messages);
             setTurn(variants?.items.length ? variants : null);
           })().catch(err => {
-            if (current(target, op)) setErrorBanner('Answer completed; history refresh failed: ' + (err instanceof Error ? err.message : 'Try refreshing.'));
+            if (current(target, op)) setErrorBanner('Answer completed, but history refresh failed. ' + describeChatError(err));
           });
         } else if (event.event === 'message.failed' || event.event === 'message.stopped') {
           terminal = true;
           terminalWork = reconcileAuthoritativeGeneration(target, event.data.generationId,
-            event.event === 'message.failed' ? event.data.error.message : undefined,
+            event.event === 'message.failed'
+              ? describeChatError(new ApiException(500, event.data.error.code, event.data.error.message))
+              : undefined,
             sanitizeStreamingText(accumulatedTextRef.current, true));
         }
       };
@@ -581,7 +692,7 @@ export const ChatView: React.FC = () => {
       if (!id) {
         if (conversationIdRef.current) return;
         release();
-        setErrorBanner(err instanceof Error ? err.message : 'Failed to create conversation');
+        setErrorBanner(describeChatError(err));
         return;
       }
       if (!current(id, op) || controller.signal.aborted && !actionLockRef.current) return;
@@ -593,9 +704,9 @@ export const ChatView: React.FC = () => {
       }
       if (activeGenerationIdRef.current) {
         await reconcileAuthoritativeGeneration(id, activeGenerationIdRef.current,
-          err instanceof Error ? err.message : 'Stream error', sanitizeStreamingText(accumulatedTextRef.current, true));
+          describeChatError(err), sanitizeStreamingText(accumulatedTextRef.current, true));
       } else {
-        setErrorBanner(err instanceof Error ? err.message : 'Stream error');
+        setErrorBanner(describeChatError(err));
         // Refresh latest-turn variants to discover admission if message.started was lost.
         try {
           const history = await api.getConversation(id);
@@ -641,7 +752,7 @@ export const ChatView: React.FC = () => {
       }
     } catch (err) {
       if (!current(owningConvId, op) || activeGenerationIdRef.current !== genId) return;
-      setErrorBanner(err instanceof Error ? err.message : 'Failed to cancel generation');
+      setErrorBanner(describeChatError(err));
       isStoppingRef.current = false;
       setIsStopping(false);
       // A lost cancel response may still mean the intent committed.
@@ -670,7 +781,12 @@ export const ChatView: React.FC = () => {
           setShowMobileSidebar(false);
         }}
         onDelete={handleDeleteConversation}
+        onRename={handleRenameConversation}
         isLoading={isLoading}
+        isLoadingMore={isLoadingMoreConversations}
+        hasMore={Boolean(nextConversationCursor)}
+        onLoadMore={() => { void loadMoreConversations(); }}
+        isGenerationActive={isActionLocked}
         isOpenOnMobile={showMobileSidebar}
       />
 
@@ -858,7 +974,7 @@ export const ChatView: React.FC = () => {
                 key={msg.id}
                 message={msg}
                 onRegenerate={isLatestAssistant && !turn && !messages[latestUserIndex]?.id.startsWith('opt_') ? handleRegenerateMessage : undefined}
-                canRegenerate={!isStreaming && isLatestAssistant}
+                canRegenerate={!isStreaming && isLatestAssistant && !isLoadingModels && !modelLoadFailed && Boolean(selectedModelId)}
               />
             );
           })}
@@ -866,8 +982,8 @@ export const ChatView: React.FC = () => {
           {turn && (
             <div className="g-generation-controls" aria-label="Latest turn controls">
               <span role="status" aria-live="polite">{latestAttempt?.status === 'stopped' ? 'Response stopped by user' : latestAttempt?.status}</span>
-              {canRetry && <Button size="sm" variant="outline" title="Retry generation" style={{ minHeight: 44 }} disabled={isStreaming || isMessagesLoading} onClick={() => runGeneration(undefined, 'retry')}>Retry</Button>}
-              {turn.selectedGenerationId && <Button size="sm" variant="outline" title="Regenerate response" style={{ minHeight: 44 }} disabled={isStreaming || isMessagesLoading} onClick={() => runGeneration(undefined, 'regenerate')}>Regenerate</Button>}
+              {canRetry && <Button size="sm" variant="outline" title="Retry generation" style={{ minHeight: 44 }} disabled={isStreaming || isMessagesLoading || isLoadingModels || modelLoadFailed || !selectedModelId} onClick={() => runGeneration(undefined, 'retry')}>Retry</Button>}
+              {turn.selectedGenerationId && <Button size="sm" variant="outline" title="Regenerate response" style={{ minHeight: 44 }} disabled={isStreaming || isMessagesLoading || isLoadingModels || modelLoadFailed || !selectedModelId} onClick={() => runGeneration(undefined, 'regenerate')}>Regenerate</Button>}
               {turn.items.filter(item => item.status === 'completed').length > 1 && (
                 <details><summary>Previous completed answers</summary>
                   {turn.items.filter(item => item.status === 'completed' && item.id !== turn.selectedGenerationId).map(item => (
@@ -894,12 +1010,25 @@ export const ChatView: React.FC = () => {
           <div ref={messagesEndRef} />
         </div>
 
+        {!isLoadingModels && (modelLoadFailed || models.length === 0) && (
+          <div className="g-chat-capability-error">
+            <Alert
+              type="warning"
+              title="Chat is unavailable"
+              message={modelLoadFailed
+                ? 'The model registry could not be reached. Retry after checking the service connection.'
+                : 'No streaming models are currently available. The composer will be enabled when a usable model is configured.'}
+              action={<Button size="sm" variant="outline" onClick={() => { void loadModels(); }}>Retry models</Button>}
+            />
+          </div>
+        )}
+
         {/* Composer */}
         <Composer
           onSend={handleSendMessage}
           onStop={handleStopStreaming}
           isStreaming={isStreaming}
-          disabled={isMessagesLoading || (isActionLocked && !isStreaming) || historyLoadError}
+          disabled={isLoadingModels || modelLoadFailed || !models.some((model) => model.id === selectedModelId) || isMessagesLoading || (isActionLocked && !isStreaming) || historyLoadError}
           isStopping={isStopping}
           canStop={canStop}
           models={models}
@@ -907,6 +1036,12 @@ export const ChatView: React.FC = () => {
           onSelectModel={handleSelectModel}
           reasoningEffort={selectedReasoningEffort}
           onSelectReasoningEffort={setSelectedReasoningEffort}
+          skills={chatSkills}
+          selectedSkillIds={selectedSkillIds}
+          onToggleSkill={handleToggleSkill}
+          onManageSkills={() => navigate('/skills')}
+          skillsLoadFailed={skillsLoadFailed}
+          disabledMessage={isLoadingModels ? 'Loading available models…' : modelLoadFailed ? 'Model registry unavailable' : models.length === 0 ? 'No streaming model available' : historyLoadError ? 'Conversation history unavailable' : isMessagesLoading ? 'Loading conversation…' : 'Chat is temporarily unavailable'}
         />
       </div>
     </div>

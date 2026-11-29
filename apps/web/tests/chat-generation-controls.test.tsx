@@ -42,7 +42,8 @@ beforeEach(() => {
   variants = { userMessageId: 'u1', selectedGenerationId: 'g1', items: [original] };
   emit = undefined as unknown as typeof emit;
   vi.spyOn(realApiClient, 'listConversations').mockResolvedValue({ items: [conversation], nextCursor: null });
-  vi.spyOn(realApiClient, 'listModels').mockResolvedValue({ models: [] });
+  vi.spyOn(realApiClient, 'listModels').mockResolvedValue({ models: [{ id: 'giga-chat-default', capabilities: ['text', 'streaming'], reasoning: { supported: false, efforts: [] } }] });
+  vi.spyOn(realApiClient, 'listSkills').mockResolvedValue({ items: [], nextCursor: null });
   vi.spyOn(realApiClient, 'getConversation').mockImplementation(async () => ({ conversation, messages: [...history] }));
   vi.spyOn(realApiClient, 'getTurnVariants').mockImplementation(async () => variants);
   vi.spyOn(realApiClient, 'getGeneration').mockImplementation(async () => ({ generation }));
@@ -640,7 +641,7 @@ describe('latest-turn generation controls', () => {
     expect(await screen.findByText(/Network timeout loading history/)).toBeDefined();
 
     // Composer is locked due to history loading failure
-    const textarea = screen.getByPlaceholderText(/Chat is disabled|Message Giga/);
+    const textarea = screen.getByPlaceholderText(/Conversation history unavailable/);
     expect(textarea.hasAttribute('disabled')).toBe(true);
 
     // Find and click Retry Loading History button

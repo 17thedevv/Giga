@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../app/context/AuthContext.js';
 import { useApiMode } from '../../app/context/ApiModeContext.js';
 import { useRouter } from '../../app/router.js';
@@ -8,11 +8,12 @@ import { Alert } from '../../components/Alert.js';
 import { Badge } from '../../components/Badge.js';
 import { realApiClient } from '../../lib/api/client.js';
 import { GigaLogo } from '../../components/GigaLogo.js';
+import { cloudDemo } from '../../app/release-config.js';
 
 export const LoginView: React.FC = () => {
-  const { login, error, clearError } = useAuth();
+  const { login, error, clearError, sessionExpired } = useAuth();
   const { mode, toggleMode } = useApiMode();
-  const { navigate } = useRouter();
+  const { returnAfterLogin } = useRouter();
 
   const [email, setEmail] = useState(mode === 'mock' ? 'trangthu@demo.giga.dev' : '');
   const [password, setPassword] = useState(mode === 'mock' ? 'CorrectPassword123!' : '');
@@ -22,6 +23,7 @@ export const LoginView: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [clientErrors, setClientErrors] = useState<{ email?: string; password?: string; displayName?: string }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitting = useRef(false);
 
   useEffect(() => {
     setEmail(mode === 'mock' ? 'trangthu@demo.giga.dev' : '');
@@ -36,6 +38,7 @@ export const LoginView: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current) return;
     clearError();
     setRegistrationError(null);
     setNotice(null);
@@ -63,6 +66,7 @@ export const LoginView: React.FC = () => {
       return;
     }
     setClientErrors({});
+    submitting.current = true;
     setIsSubmitting(true);
 
     try {
@@ -73,11 +77,12 @@ export const LoginView: React.FC = () => {
         setNotice('Account created. Sign in with your new password to begin.');
       } else {
         await login(email.trim(), password);
-        navigate('/chat');
+        returnAfterLogin();
       }
     } catch (error) {
       if (isSignUp) setRegistrationError(error instanceof Error ? error.message : 'Could not create account. Please try again.');
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
@@ -108,7 +113,7 @@ export const LoginView: React.FC = () => {
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
           <GigaLogo variant="horizontal" tone="color" width={140} />
-          <button
+          {!cloudDemo && <button
             type="button"
             onClick={toggleMode}
             disabled={isSubmitting}
@@ -118,7 +123,7 @@ export const LoginView: React.FC = () => {
             <Badge status={mode === 'real' ? 'real' : 'demo'}>
               Mode: {mode.toUpperCase()}
             </Badge>
-          </button>
+          </button>}
         </div>
 
         <div style={{ marginBottom: '24px' }}>
@@ -147,6 +152,7 @@ export const LoginView: React.FC = () => {
         )}
 
         {notice && <div style={{ marginBottom: 16 }}><Alert type="success" message={notice} /></div>}
+        {sessionExpired && !error && <div style={{ marginBottom: 16 }}><Alert type="info" message="Your session expired. Sign in again to continue." /></div>}
         {registrationError && <div style={{ marginBottom: 16 }}><Alert type="error" message={registrationError} onDismiss={() => setRegistrationError(null)} /></div>}
         {isSignUp && mode === 'mock' && <div style={{ marginBottom: 16 }}><Alert type="info" message="Account creation uses the real API. Switch Mode to REAL above to continue." /></div>}
         {error && (
