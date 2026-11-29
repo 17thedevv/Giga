@@ -220,7 +220,7 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
       await click(test('create-skill-button'), 'open custom Skill creation');
       await fill(byTest('skill-title-input'), 'Browser fixture skill');
       await fill(byTest('skill-description-input'), 'Browser smoke validation skill instructions');
-      await fill('form[data-testid="skill-editor-modal"] textarea', 'Use a concise summary.');
+      await fill(byTest('skill-instructions-input'), 'Use a concise summary.');
       await click(test('save-skill-button'), 'save custom Skill');
       const skill = 'browser-fixture-skill';
       await waitFor('!!' + test('skill-card-' + skill), 'created Skill appears in library');
@@ -257,16 +257,21 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
       await goto('/chat', '!!' + buttonText('New Chat'), 'return to Chat with the saved BYOK preference');
       await createChat();
       if (cloudDemo) {
-        await click(query('details.g-chat-skills > summary'), 'open the Chat Skills picker');
-        const checkbox = '[...document.querySelectorAll(".g-chat-skills label")]' +
-          '.find(label => label.textContent.trim() === "Browser fixture skill")?.querySelector("input:not(:disabled)")';
+        await click(query('details.g-composer-skills > summary'), 'open the Chat Skills picker');
+        const checkbox = '[...document.querySelectorAll(".g-composer-skill-option")]' +
+          '.find(label => label.querySelector("strong")?.textContent?.trim() === "Browser fixture skill")?.querySelector("input:not(:disabled)")';
         await click(checkbox, 'select the enabled Skill for this chat');
         await waitFor(checkbox + '?.checked', 'the Skill is selected');
       }
       await fill(composer, cloudDemo ? 'Verify browser Chat instructions and credential precedence' : 'Verify browser BYOK selection');
       await click(query(sendButton), 'send a Chat request using stored user preferences');
-      await waitFor(text(contents) + ' === ' + reply + ' && ' + text(generationStatus) + ' === "completed"',
-        'fixture engine receives the selected credential and applicable system instructions');
+      const generationState = text(generationStatus);
+      await waitFor(generationState + ' === "completed" || ' + generationState + ' === "failed"',
+        'fixture Chat request reaches a terminal state');
+      const fixtureStatus = await evaluate(generationState);
+      const fixtureText = await evaluate(text(contents));
+      assert.equal(fixtureStatus, 'completed', `Fixture Chat request failed; rendered assistant text: ${fixtureText}`);
+      assert.equal(fixtureText, 'Deterministic Docker fixture.', 'Fixture response text is rendered completely');
       checks.push('persisted BYOK preference used for Chat');
       if (cloudDemo) checks.push('selected Skill and saved personalization reach the provider');
       await goto('/settings', text(test('masked-credential-hint')) + ' === ' + hint + ' && ' + byokRadio + '?.checked', 'BYOK metadata and preference remain after Chat');
@@ -306,9 +311,10 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
       checks.push('authenticated reload');
       if (cloudDemo) {
         const composer = query('textarea[aria-label="Message Giga"]');
-        const unavailable = query('.g-chat-availability [role="alert"]');
-        await waitFor(composer + '?.disabled === true && ' + text(unavailable) +
-          '?.includes("no configured streaming model")', 'Cloud Demo Chat disabled profile explains why the composer is disabled');
+        const unavailable = query('.g-chat-capability-error [role="alert"]');
+        await waitFor(composer + '?.disabled === true && ' + composer + '?.placeholder === "No streaming model available" && ' +
+          text(unavailable) + '?.includes("No streaming models are currently available")',
+          'Cloud Demo Chat disabled profile explains why the composer is disabled');
         checks.push('disabled Chat composer');
       }
     }

@@ -8,6 +8,11 @@ import { ProviderRateLimitError } from '../../../apps/api/dist/modules/llm/error
 import { LLMEngine } from '../../../apps/api/dist/modules/llm/engine.js';
 import { ModelRegistry } from '../../../apps/api/dist/modules/llm/registry.js';
 
+function failFixtureAssertion(reason) {
+  console.error('[browser-fixture] ' + reason);
+  throw new Error(reason);
+}
+
 export function createBrowserFixture() {
   const providerId = 'docker-deterministic-fixture';
   const registry = new ModelRegistry();
@@ -20,15 +25,15 @@ export function createBrowserFixture() {
     async *streamText(request, credential) {
       const prompt = request.messages.at(-1)?.content;
       if (prompt === 'First browser fixture prompt' && credential?.source !== 'platform') {
-        throw new Error('Browser fixture expected the platform credential before BYOK configuration');
+        failFixtureAssertion('platform credential was not selected before BYOK configuration');
       }
       if (prompt === 'Verify browser BYOK selection' || prompt === 'Verify browser Chat instructions and credential precedence') {
-        if (credential?.source !== 'user') throw new Error('Browser fixture expected the user credential');
+        if (credential?.source !== 'user') failFixtureAssertion('user credential was not selected after BYOK configuration');
       }
       if (prompt === 'Verify browser Chat instructions and credential precedence') {
         const system = request.messages.find(message => message.role === 'system')?.content;
         if (!system?.includes('Use a concise summary.') || !system.includes('Use concise browser fixture responses.')) {
-          throw new Error('Browser fixture expected the selected Skill and saved personalization in the system instructions');
+          failFixtureAssertion('selected Skill or saved personalization was missing from system instructions');
         }
       }
       if (prompt === 'Browser fixture rate limit') {
