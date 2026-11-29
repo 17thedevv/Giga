@@ -20,6 +20,7 @@ Do not start cloud provisioning or live deployment until all items below are exp
 - [ ] **Domain & DNS Ownership:** Public demo hostname approved and `A` record points directly to the Droplet's public IPv4 address (no upstream buffering proxy ahead of Nginx SSE).
 - [ ] **Provider Credentials & Cost Limits:** Approved server-only `GEMINI_API_KEY` (or `GEMINI_API_KEYS` pool) and reviewed `CHAT_MODEL_ID` (`gemini-3.1-flash-lite`) with usage/billing cap configured.
 - [ ] **Operational Security:** Dedicated operator SSH key (no password SSH), off-host destination for `.dump` backups, and confirmation that `AGENT_CLOUD_EXECUTION_ENABLED` stays `'false'`.
+- [ ] **Production Storage Decision:** [INV-05](../../architecture/INVARIANTS_V0.1.md) requires managed durable storage for production. Obtain a reviewed storage-policy decision before using the single-VM PostgreSQL volume for production.
 
 ## 1. Prerequisites and Host Sizing
 
@@ -215,24 +216,28 @@ touching the live `giga` database:
 
 ```bash
 sudo install -d -m 0700 -o "$USER" -g "$USER" /var/backups/giga
-sh infra/docker/backup.sh --env-file .env "/var/backups/giga/giga-$(date -u +%Y%m%dT%H%M%SZ).dump"
-sh infra/docker/restore-disposable.sh --env-file .env /var/backups/giga/<archive-file>.dump
+GIGA_DUMP="/var/backups/giga/giga-$(date -u +%Y%m%dT%H%M%SZ).dump"
+sh infra/docker/backup.sh --env-file .env "$GIGA_DUMP" &&
+  sh infra/docker/restore-disposable.sh --env-file .env "$GIGA_DUMP"
 ```
 
 Record the restored disposable database name from the last line of
 `restore-disposable.sh` output, verify grants with `infra/docker/postgres/roles-check.sql`
-using `giga_admin`, verify table row counts, then drop only the disposable test
-database once verified:
+using `giga_admin`, and verify the disposable fixture row counts.
 
 ```bash
-docker compose --env-file .env exec -T postgres \
-  psql --username=giga_admin --dbname=giga_restore_test_<suffix> --set ON_ERROR_STOP=1 < infra/docker/postgres/roles-check.sql
-docker compose --env-file .env exec -T postgres \
-  psql --username=giga_admin --dbname=postgres --command="DROP DATABASE giga_restore_test_<suffix>;"
+read -r -p 'Exact disposable database name from restore: ' GIGA_RESTORE_DB
+if [[ "$GIGA_RESTORE_DB" =~ ^giga_restore_test_[0-9a-f]{32}$ ]]; then
+  docker compose --env-file .env exec -T postgres \
+    psql --username=giga_admin --dbname="$GIGA_RESTORE_DB" --set ON_ERROR_STOP=1 < infra/docker/postgres/roles-check.sql
+else
+  printf 'Invalid disposable database name.\n' >&2
+fi
 ```
 
-Copy the `.dump` archive off-host (e.g. encrypted object storage or operator
-workstation) and never place `.dump` archives inside Git.
+Copy the completed `.dump` and its `.status` file to off-host encrypted storage.
+Keep the archive out of Git. Retain the disposable database until its checks
+are recorded, then use the [local rehearsal cleanup procedure](IAAS_LOCAL_DOCKER_V0.1.md#backup-and-recovery).
 
 ## 8. Logs, Troubleshooting, and Rollback
 

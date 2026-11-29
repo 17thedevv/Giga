@@ -59,7 +59,7 @@ Defaults below are starting thresholds for local testing. Tune using the host's 
 
 ## Backup and incident recovery
 
-Run the backup on a schedule with a unique archive path inside a private directory. The sidecar changes from `pending` to `complete` after a successful nonempty dump, or to `failed` on dump failure. An interruption can leave it pending. Retain or prune archive/sidecar pairs together and keep fewer than 1,000 markers per monitored directory. Backups from before sidecars need a new verified backup to establish freshness.
+Run the backup with a unique archive path on a private filesystem that supports hard links. The script publishes the final archive name after a successful nonempty dump and records `complete` in its status file. A normal failure records `failed`. An interruption can leave a `pending` status and a temporary file with `.partial.` in its name. Use a new path for a retry. Retain or prune archive and status files together. Keep fewer than 1,000 markers per monitored directory. Create a new verified backup to establish freshness for archives from before status files were added.
 
 ```sh
 sh infra/docker/backup.sh --local --env-file .env /absolute/private/giga-backups/giga-drill.dump
