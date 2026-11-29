@@ -92,7 +92,7 @@ test('readiness fails closed on connection failure and missing migration while l
 
   let released = false;
   const incompatible = { connect: async () => ({
-    query: async () => ({ rows: [{ compatible: false, version: 16 }] }),
+    query: async () => ({ rows: [{ compatible: false, canConnect: true, version: 17 }] }),
     release: (destroy: boolean) => { released = !destroy; },
   }) } as unknown as pg.Pool;
   assert.equal((await createOperationsApp(incompatible, false).request('/ready')).status, 503);
@@ -107,7 +107,7 @@ test('repeated readiness probes share a bounded in-flight database query', async
     connect: async () => {
       connects += 1;
       return {
-        query: async (query: string) => query.includes('bool_or') ? result : { rows: [] },
+        query: async (query: string) => query.includes('cardinality') ? result : { rows: [] },
         release: () => {},
       };
     },
@@ -119,10 +119,26 @@ test('repeated readiness probes share a bounded in-flight database query', async
     assert.equal((await ops.request('/ready')).status, 503);
     assert.equal(connects, 1);
   } finally {
-    finish({ rows: [{ compatible: true, canConnect: true, version: 17 }] });
+    finish({ rows: [{ compatible: true, canConnect: true, version: 18 }] });
   }
   await setImmediate();
   assert.equal((await ops.request('/ready')).status, 200);
+});
+
+test('readiness requires both the ACL and Chat context migrations', async () => {
+  let parameters: unknown[] = [];
+  const pool = {
+    connect: async () => ({
+      query: async (_sql: string, values?: unknown[]) => {
+        if (values) parameters = values;
+        return { rows: [{ compatible: true, canConnect: true, version: 18 }] };
+      },
+      release: () => {},
+    }),
+  } as unknown as pg.Pool;
+  const response = await createOperationsApp(pool, false).request('/ready');
+  assert.equal(response.status, 200);
+  assert.deepEqual(parameters, [[17, 18]]);
 });
 
 test('real PostgreSQL ops snapshot finds a simulated stuck Agent run while optional Cloud remains disabled', async (t) => {

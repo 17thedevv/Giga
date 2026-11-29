@@ -2,11 +2,11 @@ import { Hono } from 'hono';
 import { serve } from '@hono/node-server';
 import { clearTimeout, setTimeout } from 'node:timers';
 import type pg from 'pg';
-import { RUNTIME_ACL_MIGRATION_VERSION } from '../db/migrate.js';
+import { REQUIRED_RUNTIME_MIGRATION_VERSIONS } from '../db/migrate.js';
 import { findMissingRuntimeTablePrivilege } from '../db/runtime-privileges.js';
 
 // Check the required ACL migration explicitly while allowing later migrations.
-const compatibility = `SELECT COALESCE(bool_or(version = $1), false) AS compatible,
+const compatibility = `SELECT count(*) FILTER (WHERE version = ANY($1::int[])) = cardinality($1::int[]) AS compatible,
   has_database_privilege(current_user, current_database(), 'CONNECT') AS "canConnect",
   max(version)::int AS version FROM public.schema_migrations`;
 
@@ -90,7 +90,7 @@ export function startOperationsListener(pool: pg.Pool, chatConfigured: boolean) 
 export function createOperationsApp(pool: pg.Pool, chatConfigured: boolean, deadlineMs = 1500): Hono {
   const app = new Hono();
   const compatibilityCheck = async (client: pg.PoolClient) =>
-    (await client.query<Compatibility>(compatibility, [RUNTIME_ACL_MIGRATION_VERSION])).rows[0];
+    (await client.query<Compatibility>(compatibility, [REQUIRED_RUNTIME_MIGRATION_VERSIONS])).rows[0];
   const ready = singleFlight(() => readOnly(pool, async client => {
     const schema = await compatibilityCheck(client);
     // A pooled connection can survive REVOKE CONNECT. Check the live ACLs

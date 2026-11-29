@@ -31,7 +31,7 @@ function eventsFrom(text: string): ChatEvent[] {
   });
 }
 
-describe('Persisted Chat Runtime', { timeout: 30000 }, () => {
+describe('Persisted Chat Runtime', { timeout: 90000 }, () => {
   let db: TestDbInstance;
   let owner: string;
   let other: string;

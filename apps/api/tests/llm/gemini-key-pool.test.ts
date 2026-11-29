@@ -27,13 +27,13 @@ describe('backend Gemini key pool', () => {
     assert.deepEqual(seen,[...keys,...keys]);
     assert.equal(JSON.stringify(pool).includes(keys[0]!),false);
   });
-  it('honors Retry-After, skips cooled keys, recovers and bounds exhaustion attempts', async () => {
+  it('honors Retry-After across the pool and never rotates keys after quota exhaustion', async () => {
     let now=0;let calls=0;const pool=new GeminiKeyPool(keys,()=>now);
     const transport = async()=>{calls++;return new Response(null,{status:429,headers:{'retry-after':'120'}});};
-    assert.equal((await pool.request(transport,url,{})).status,429);assert.equal(calls,2);
-    const blocked=await pool.request(transport,url,{});assert.equal(calls,2);assert.equal(blocked.headers.get('retry-after'),'120');
-    now=119000;await pool.request(transport,url,{});assert.equal(calls,2);
-    now=120000;await pool.request(async()=>{calls++;return new Response('ok');},url,{});assert.equal(calls,3);
+    assert.equal((await pool.request(transport,url,{})).status,429);assert.equal(calls,1);
+    const blocked=await pool.request(transport,url,{});assert.equal(calls,1);assert.equal(blocked.headers.get('retry-after'),'120');
+    now=119000;await pool.request(transport,url,{});assert.equal(calls,1);
+    now=120000;await pool.request(async()=>{calls++;return new Response('ok');},url,{});assert.equal(calls,2);
   });
   it('disables rejected credentials and cancels discarded error bodies', async () => {
     const pool = new GeminiKeyPool(keys);let calls=0;let cancelled=0;
@@ -61,7 +61,7 @@ describe('backend Gemini key pool', () => {
     await assert.rejects(provider.generateText(req(),new ProviderCredential('test-only-user-credential','user')),{code:'BYOK_CREDENTIAL_INVALID'});assert.equal(calls,1);
   });
   it('uses one overall adapter deadline across attempts', async () => {
-    let calls=0;const provider=new GeminiProvider(async(_,init)=>{calls++;if(calls===1)return new Response(null,{status:429});return await new Promise<Response>((_,reject)=>{init.signal?.addEventListener('abort',()=>reject(new Error('aborted')),{once:true});});},20,new GeminiKeyPool(keys));
+    let calls=0;const provider=new GeminiProvider(async(_,init)=>{calls++;if(calls===1)return new Response(null,{status:403});return await new Promise<Response>((_,reject)=>{init.signal?.addEventListener('abort',()=>reject(new Error('aborted')),{once:true});});},20,new GeminiKeyPool(keys));
     await assert.rejects(provider.generateText(req(),new ProviderCredential(keys[0]!,'platform')),{code:'PROVIDER_TIMEOUT'});assert.equal(calls,2);
   });
   it('does not replay a truncated stream after emitting partial text', async () => {
@@ -69,8 +69,8 @@ describe('backend Gemini key pool', () => {
     const events: LLMStreamEvent[]=[];await assert.rejects(async()=>{for await(const event of provider.streamText(req(),new ProviderCredential(keys[0]!,'platform')))events.push(event);},{code:'PROVIDER_FAILURE'});
     assert.equal(calls,1);assert.deepEqual(events,[{type:'text.delta',text:'partial'}]);
   });
-  it('bootstraps the pool and completes exactly one generation after pre-stream failover', async () => {
-    let calls=0;const engine=createChatEngine(loadChatConfig({CHAT_ENABLED:'true',CHAT_MODEL_ID,GEMINI_API_KEYS:JSON.stringify(keys)},true),async()=>++calls===1?new Response(null,{status:429}):providerResponse())!;
+  it('bootstraps the pool and completes one generation after excluding a rejected key', async () => {
+    let calls=0;const engine=createChatEngine(loadChatConfig({CHAT_ENABLED:'true',CHAT_MODEL_ID,GEMINI_API_KEYS:JSON.stringify(keys)},true),async()=>++calls===1?new Response(null,{status:403}):providerResponse())!;
     const events: LLMStreamEvent[]=[];for await(const event of engine.streamText(req()))events.push(event);
     assert.equal(calls,2);assert.equal(events.filter(e=>e.type==='completed').length,1);
   });
