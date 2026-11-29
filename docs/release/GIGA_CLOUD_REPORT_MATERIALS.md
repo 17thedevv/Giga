@@ -5,6 +5,8 @@
 **Evidence status:** account preflight and local browser evidence exist; public
 deployment evidence does not.
 
+The current list estimate is $24/month for the 2-vCPU/4-GiB/80-GiB Basic Droplet plus $5/month for the base Spaces subscription proposed for off-host backups: $29 before taxes, domain registration, Gemini use, or overages. The proposed $30 monthly ceiling is not approved and is not a complete inclusive budget. Firewalls and platform monitoring are listed as free; alerts are notifications, not spending caps. See the linked official pricing sources in the deployment guide.
+
 Use this as the evidence-backed outline for the academic report. The final
 report must retain the distinction between planned architecture, local test
 results, account dashboard facts, and actual deployed results. See the

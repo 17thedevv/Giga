@@ -15,11 +15,8 @@ external deployment or independent review.
 | Product commits at implementation verification | Seven focused commits; listed in [sprint progress](GIGA_SPRINT_PROGRESS.md) |
 
 The candidate includes the verified `main` snapshot and PR #49's source head.
-It also incorporates the GigaChat frontend/backend work listed below. PR #53 is
-still a separate stacked operations proposal; PR #54 is an Agent-only proposal
-and remains outside Chat release scope. PR #55 is now open as Draft on the
-published branch. Its CI-tested code revision is
-`065cd07318e9c3a2602cae6add982b19699f7d2e`; exact-revision backend, frontend,
+It also incorporates the GigaChat frontend/backend work listed below. PR #53 remains a separate, diverged Draft stacked on PR #49; the #55 candidate contains newer operations/readiness code and smoke coverage, while broader 17T-87 scope remains open. PR #54 is Agent-only and outside Chat release scope. PR #55 is open as Draft on the published branch. Its CI-tested code revision is
+`275894658225bc01a31454bc8a783d3307a00a34`; exact-revision backend, frontend,
 workflow and Docker Compose Actions passed. The API remains DRAFT and no
 contract freeze is claimed.
 

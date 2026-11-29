@@ -4,7 +4,7 @@
 
 **Release branch:** `build/17t-12-release-closure`
 
-**CI-tested release revision:** `065cd07318e9c3a2602cae6add982b19699f7d2e` (PR #55, open Draft)
+**CI-tested release revision:** `275894658225bc01a31454bc8a783d3307a00a34` (PR #55, open Draft)
 
 **Runtime source tested locally:** `ddc752c95b5d09b67d3131545e3f02fca042f40f`
 
@@ -154,7 +154,7 @@ The API contract remains DRAFT. Existing API v0.1 and Agent v0.2 documents are n
 
 The local API, web, infrastructure-unit and native browser evidence is itemized in [GIGA_TEST_EVIDENCE.md](GIGA_TEST_EVIDENCE.md). Summary: API **668/668** tests passed on disposable PostgreSQL; web **424/424** tests passed; typechecks, builds, bundle scan and local infrastructure unit tests passed. On 2026-11-30, both native browser profiles passed together on the runtime source against a fresh disposable PostgreSQL 18 database. The browser used local HTTP and a deterministic fixture provider; no Gemini request was made.
 
-There is **no public deployment evidence** for this candidate: no deployment URL, live provider response, cloud persistence/restart, public browser session, or live backup/restore. Historical PR #49 CI covers source SHA `01c21d242614120dfcf9ec90b12429817fbdd2a7`, not this candidate, and its artifact expired on 2026-11-23.
+There is **no public deployment evidence** for this candidate: no deployment URL, live provider response, cloud persistence/restart, public browser session, or live backup/restore. PR #55 source checkpoint `275894658225bc01a31454bc8a783d3307a00a34` passed exact-head Backend, Frontend, Git Workflow and Docker Compose workflows; the run links and scope are in [test evidence](GIGA_TEST_EVIDENCE.md). This remains CI evidence, not live-cloud acceptance.
 
 ## 10. Cost assumptions, limitations and future work
 
@@ -162,6 +162,6 @@ No cloud resource was provisioned and no real model provider was contacted for t
 
 Read-only DigitalOcean billing on 2026-11-30 showed $0.00 November usage and a $0.00 estimated balance. The listed $5.00 Inference Cloud Trial credit expires 2027-01-31 and is not counted as Droplet budget. The default project showed no resources and the Droplets page showed no existing Droplet inventory. Public pricing listed the proposed Basic 2 vCPU / 4 GiB Droplet at $24/month ($0.03571/hour), with 80 GiB SSD and 4,000 GiB transfer; this is a public estimate, not an account quote or approved budget. See [deployment evidence](GIGA_LIVE_DEPLOYMENT_EVIDENCE.md) and the [DigitalOcean pricing page](https://www.digitalocean.com/pricing/droplets). No cloud resources were created, so actual hosting cost remains $0 for this sprint.
 
-Before release, run exact-candidate CI and Docker HTTP/HTTPS/recovery, complete the independent D16 drill and peer review, obtain budget/domain/SSH/provider approvals and a reviewed storage decision, deploy only to an authorized test environment, and execute bounded real-provider GigaChat acceptance. Longer term work includes reviewed/frozen API contracts, stronger usage visibility, production monitoring, and a separately approved isolated Agent runtime with resource/cost enforcement and artifact authorization.
+Before release, recheck CI on the exact reviewed candidate, complete the independent D16 drill and peer review, obtain budget/domain/SSH/provider approvals and a reviewed storage decision, then deploy only to an authorized test environment and execute bounded real-provider GigaChat acceptance. Longer term work includes reviewed/frozen API contracts, stronger usage visibility, production monitoring, and a separately approved isolated Agent runtime with resource/cost enforcement and artifact authorization.
 
 Full blockers are kept in [GIGA_KNOWN_LIMITATIONS.md](GIGA_KNOWN_LIMITATIONS.md); the separate Chat and Full Giga gates are in [GIGA_ACCEPTANCE_CHECKLIST.md](GIGA_ACCEPTANCE_CHECKLIST.md).

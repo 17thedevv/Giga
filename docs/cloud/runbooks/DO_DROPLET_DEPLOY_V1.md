@@ -20,7 +20,9 @@ Do not start cloud provisioning or live deployment until all items below are exp
 - [ ] **Domain & DNS Ownership:** Public demo hostname approved and `A` record points directly to the Droplet's public IPv4 address (no upstream buffering proxy ahead of Nginx SSE).
 - [ ] **Provider Credentials & Cost Limits:** Approved server-only `GEMINI_API_KEY` (or `GEMINI_API_KEYS` pool) and reviewed `CHAT_MODEL_ID` (`gemini-3.1-flash-lite`) with usage/billing cap configured.
 - [ ] **Operational Security:** Dedicated operator SSH key (no password SSH), off-host destination for `.dump` backups, and confirmation that `AGENT_CLOUD_EXECUTION_ENABLED` stays `'false'`.
-- [ ] **Production Storage Decision:** [INV-05](../../architecture/INVARIANTS_V0.1.md) requires managed durable storage for production. Obtain a reviewed storage-policy decision before using the single-VM PostgreSQL volume for production.
+- [ ] **Academic-demo storage decision:** Obtain owner and independent reviewer approval of [ADR-009](../../decisions/ADR-009-academic-demo-storage-boundary.md) before using the self-managed PostgreSQL volume for the bounded demo. This does not satisfy INV-05 for production; production use still requires managed durable storage.
+
+**Preflight approval pack:** Complete [the consolidated operator checklist](DO_FINAL_OPERATOR_CHECKLIST_V1.md) and obtain the owner/reviewer decision in [ADR-009](../../decisions/ADR-009-academic-demo-storage-boundary.md) before creating resources. The proposed $30/month ceiling is not approved and does not presently cover the $24 Droplet plus the proposed $5 off-host Spaces destination after tax, domain, and Gemini charges. Billing alerts are notifications, not hard spending caps.
 
 ## 1. Prerequisites and Host Sizing
 

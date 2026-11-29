@@ -2,7 +2,7 @@
 
 **As of:** 2026-11-30
 
-**CI-tested release revision:** `065cd07318e9c3a2602cae6add982b19699f7d2e` (PR #55, open Draft)
+**CI-tested release revision:** `275894658225bc01a31454bc8a783d3307a00a34` (PR #55, open Draft)
 
 **Overall:** **NOT READY — BLOCKERS REMAIN**
 
@@ -15,7 +15,7 @@ All P0 rows below are required before claiming GigaChat demo acceptance.
 | Gate | Priority | Status | Evidence / remaining action |
 | --- | --- | --- | --- |
 | Account registration/login, protected routes, session cookie and logout | P0 | PASS (local), NOT RUN (public) | Native browser and API tests used disposable local accounts. Verify session invalidation, cookie, CSRF and expiry on approved HTTPS deployment. |
-| DigitalOcean budget and external deployment inputs | P0 | BLOCKED | Read-only account check showed $0.00 current usage, no Droplet inventory, and $5.00 Inference Cloud Trial credit only. Droplet budget, domain/DNS, SSH key, Gemini key/spend limit, and reviewed storage decision are missing. |
+| DigitalOcean budget and external deployment inputs | P0 | BLOCKED | Read-only account check showed $0.00 November usage, no attached rows in the reviewed default project, and $5.00 Inference Cloud Trial credit only; this was not a full account inventory. Droplet budget, domain/DNS, SSH key, Gemini key/spend limit, and reviewed storage decision are missing. |
 | Account A/B isolation and secret redaction | P0 | PASS (local test coverage), NOT RUN (public) | Exact-candidate public negative authorization checks and filtered evidence required. |
 | New conversation, multi-turn context, incremental stream and persisted history | P0 | PASS (local fixture) | Local PostgreSQL and deterministic provider only; repeat against real deployment and verify restart persistence. |
 | Stop, Retry and Regenerate | P0 | PASS (local fixture) | No live-provider behavior or deployed state race evidence. |
@@ -24,7 +24,7 @@ All P0 rows below are required before claiming GigaChat demo acceptance.
 | Skills and personalization persistence/use | P0 | PASS (local fixture) | Exact-candidate deployed acceptance remains open. |
 | BYOK create, preference, validation, masking and delete | P0 | PASS (local fixture) | Confirm real provider use and no key exposure on exact deployed candidate; no live key was used in this sprint. |
 | Safe Markdown and browser/mobile recovery UX | P0 | PASS (local tests) | Local component/browser evidence only; public browser accessibility review remains open. |
-| Exact-candidate build, test CI and independent code review | P0 | CI PASS; REVIEW PENDING | Backend, frontend, workflow and Docker Actions passed on `065cd07`; independent peer review remains pending. |
+| Exact-candidate build, test CI and independent code review | P0 | CI PASS; REVIEW PENDING | Backend, frontend, workflow and Docker Actions passed on source checkpoint `2758946`; independent peer review remains pending. |
 | Docker HTTP/HTTPS, migration upgrade and restart persistence | P0 | PASS (isolated CI) | Docker Compose smoke passed on the release revision, including fresh/016-upgrade migrations through 019, roles, persistence, browser fixtures and HTTPS. |
 | Backup and disposable restore on current candidate | P0 | PASS (isolated CI); D16 PENDING | CI restored to a disposable database; complete the separate independent D16 rehearsal. |
 | Authorized public HTTPS deployment and real-provider streamed response | P0 | NOT RUN | No approved deploy/test environment was used; do not report a URL or live response. |

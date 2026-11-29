@@ -3,7 +3,7 @@
 **Evidence updated:** 2026-11-30
 
 **Release branch:** `build/17t-12-release-closure`
-**CI-tested release revision:** `065cd07318e9c3a2602cae6add982b19699f7d2e`
+**CI-tested release revision:** `275894658225bc01a31454bc8a783d3307a00a34`
 **Runtime source tested locally:** `ddc752c95b5d09b67d3131545e3f02fca042f40f`
 
 **GitHub `main` observed:** `7cacaaaa61cb7ee2542ad2d12b6a275a0f8d811c`
@@ -67,7 +67,7 @@ Gemini request or provider spend occurred.
 
 | Check | Status | Reason |
 | --- | --- | --- |
-| Exact-SHA GitHub Actions CI | PASS | All four workflows passed on `065cd07`; see run links below |
+| Exact-SHA GitHub Actions CI | PASS | All four workflows passed on `2758946`; see run links below |
 | Docker Compose build/start and HTTP/HTTPS smoke | PASS in CI; NOT RUN locally | Isolated GitHub Actions runner; Docker and Podman executables remain unavailable on this workstation |
 | Candidate backup and disposable restore | PASS in Docker CI | Isolated disposable database; independent D16 startup/restore rehearsal remains pending |
 | Public HTTPS browser acceptance | NOT RUN | No authorized deployment environment used |
@@ -88,21 +88,17 @@ GitHub Actions evidence recorded in
 - The sanitized artifact expired on 2026-11-23. Public HTTPS, live provider and
   cloud recovery were not covered.
 
-PR #49 remains Draft, and that evidence predates this candidate. PR #53's
-operations work is also still a separate Draft. Neither is a CI result for
-release PR #55.
+PR #49 remains Draft; its source is included in the release candidate, but independent review and D16 remain pending. PR #53 remains a separate, diverged Draft. The release candidate contains newer operations/readiness code and smoke coverage in its own history; broader 17T-87 audit and live Agent cost-reconciliation scope remains open.
 
 ## Exact-revision GitHub Actions
 
-PR #55 was open as Draft at commit `065cd07318e9c3a2602cae6add982b19699f7d2e`.
-The smoke assertion fix was introduced in `5d3b4f0`; the subsequent
-documentation-only release head passed Backend CI, Frontend CI, Git workflow
-validation and Docker Compose smoke:
+PR #55 was open as Draft at the exact checked source checkpoint `275894658225bc01a31454bc8a783d3307a00a34`.
+The smoke assertion fix was introduced in `5d3b4f0`; the exact checked source checkpoint passed Backend CI, Frontend CI, Git workflow validation and Docker Compose smoke:
 
-- [Backend CI #120](https://github.com/17thedevv/Giga/actions/runs/46301908121)
-- [Frontend CI #94](https://github.com/17thedevv/Giga/actions/runs/46301908176)
-- [Git workflow validation #284](https://github.com/17thedevv/Giga/actions/runs/46301908093)
-- [Docker Compose smoke #26 and its redacted artifact](https://github.com/17thedevv/Giga/actions/runs/46301908181) — artifact ID `15326009167`, expires 2026-12-13.
+- [Backend CI #121](https://github.com/17thedevv/Giga/actions/runs/46302485767)
+- [Frontend CI #95](https://github.com/17thedevv/Giga/actions/runs/46302485845)
+- [Git workflow validation #285](https://github.com/17thedevv/Giga/actions/runs/46302485843)
+- [Docker Compose smoke #27 and its redacted artifact](https://github.com/17thedevv/Giga/actions/runs/46302485842) — artifact ID `15326741040`, expires 2026-12-13.
 
 Docker CI passed the fresh-database and upgrade-from-016 startup checks through
 migration 019; PostgreSQL role and denied-write checks; restart persistence;

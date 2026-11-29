@@ -1,6 +1,6 @@
 # Giga known limitations
 
-**As of:** 2026-11-30 · **CI-tested release revision:** `065cd07318e9c3a2602cae6add982b19699f7d2e`
+**As of:** 2026-11-30 · **CI-tested release revision:** `275894658225bc01a31454bc8a783d3307a00a34`
 
 ## Release blockers
 
@@ -9,7 +9,7 @@
 - **No current deployment:** the candidate has no public URL or deployed FE/API SHA. No cloud resources were provisioned in this sprint.
 - **No live-provider acceptance:** all Chat browser streaming used a deterministic local fixture; no Gemini/provider response was requested. Real-provider error, latency, quota and cost behavior remain unverified.
 - **No public browser acceptance:** deployed HTTPS cookies, CSRF/CORS, session invalidation, account A/B isolation, cloud persistence/restart and secret redaction have not been tested on this exact candidate.
-- **Exact-head CI:** backend, frontend, Git workflow and Docker Compose Actions passed on release revision `065cd07`; see exact run links in [test evidence](GIGA_TEST_EVIDENCE.md).
+- **Exact-head CI:** backend, frontend, Git workflow and Docker Compose Actions passed on release revision `2758946`; see exact run links in [test evidence](GIGA_TEST_EVIDENCE.md).
 - **Docker and restore:** isolated GitHub Actions passed on the CI-tested release revision, including fresh/016-upgrade migrations through 019, role checks, restart persistence, disposable backup/restore and HTTPS. Docker/Podman remain unavailable locally; the independent D16 startup/restore drill is pending.
 - **No independent review:** no human peer review, cross-training sign-off or approval is claimed.
 
@@ -25,7 +25,7 @@
 ## Open source and delivery state
 
 - PR #49 remains open and Draft; reviewer and D16 gates remain pending.
-- PR #53 remains a separate open Draft stacked on PR #49 and is not included in this candidate.
+- PR #53 remains a separate, diverged Draft stacked on PR #49. The #55 candidate contains newer operations/readiness code and smoke coverage in its own history; broader 17T-87 audit and live Agent cost-reconciliation criteria remain open.
 - PR #54 remains open and Draft, Agent-only, and outside the GigaChat release candidate.
 - PR #55 is open as Draft with the release materials and smoke assertion fix; independent review remains pending.
 - Linear 17T-12 and 17T-92 remain In Progress; 17T-87 remains Todo; 17T-54 remains In Review. Browser E2E issue 17T-65 is now In Progress with partial local evidence; Agent journey coverage, repeated stable runs, CI artifact, issue branch/PR and review remain outstanding.

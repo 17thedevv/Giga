@@ -3,9 +3,9 @@
 **As of:** 2026-11-30 (Asia/Bangkok)
 **Classification:** **NOT READY — BLOCKERS REMAIN**
 **Branch:** `build/17t-12-release-closure`
-**CI-tested release revision:** `065cd07318e9c3a2602cae6add982b19699f7d2e`
+**CI-tested release revision:** `275894658225bc01a31454bc8a783d3307a00a34`
 **Runtime source tested:** `ddc752c95b5d09b67d3131545e3f02fca042f40f`
-**PR checkpoint:** #55 open, Draft, head `065cd07318e9c3a2602cae6add982b19699f7d2e`
+**PR checkpoint:** #55 open, Draft, head `275894658225bc01a31454bc8a783d3307a00a34`; the next reviewed deployment candidate must be rechecked after approval-package documentation changes.
 
 This record distinguishes local tests and account preflight from a public
 deployment. No Droplet was provisioned and no production or paid cloud writes
@@ -39,14 +39,9 @@ On 2026-11-30, DigitalOcean's public pricing page showed a Basic 2 vCPU / 4 GiB
 Droplet at $24/month ($0.03571/hour), 80 GiB SSD and 4,000 GiB outbound
 transfer. Singapore (SGP1) was listed as available. Weekly backups were listed
 at 20% of Droplet price, daily backups at 30%, and snapshots at $0.06/GB-month.
-Cloud Firewalls are listed with no additional charge. The pricing page and
-account selector must be checked again before deployment; there is no account
-quote or approved budget in this evidence.
+The base Spaces subscription is listed at $5/month, making the proposed Droplet-plus-backup-storage subtotal $29/month before taxes, domain or Gemini. Cloud Firewalls and Monitoring are listed at no additional charge. The pricing page and account selector must be checked again before deployment; there is no account quote or approved budget in this evidence.
 
-Sources: [Droplet pricing](https://www.digitalocean.com/pricing/droplets),
-[Droplet region availability](https://docs.digitalocean.com/products/droplets/details/availability/),
-[Cloud Firewall details](https://docs.digitalocean.com/products/networking/firewalls/details/),
-[Insights pricing](https://docs.digitalocean.com/products/insights/details/pricing/).
+Sources: [Droplet pricing](https://www.digitalocean.com/pricing/droplets), [regional availability](https://docs.digitalocean.com/platform/regional-availability/), [Spaces pricing](https://docs.digitalocean.com/products/spaces/details/pricing/), [backup pricing](https://docs.digitalocean.com/products/backups/details/pricing/), [snapshot pricing](https://docs.digitalocean.com/products/snapshots/details/), [Cloud Firewall details](https://docs.digitalocean.com/products/networking/firewalls/details/), and [Insights pricing](https://docs.digitalocean.com/products/insights/details/pricing/).
 
 ## Local verification on the runtime source
 
@@ -57,11 +52,11 @@ Sources: [Droplet pricing](https://www.digitalocean.com/pricing/droplets),
 | Chat provider | Deterministic local fixture only; no Gemini request or provider spend |
 | Browser | Local Chrome, loopback HTTP; no public deployment or HTTPS endpoint |
 | Docker / Podman availability on this workstation | Neither executable was present on PATH |
-| Exact-head GitHub Actions | **PASS** on `065cd07`; backend, frontend, Git workflow and Docker Compose workflows all completed successfully |
-| Docker Compose config/build/start, migration upgrade, container roles/restart, HTTPS proxy, backup/restore | **PASS** in isolated GitHub Actions Docker run #26; see details below |
-| PR #55 | Open, Draft; no review requested or claimed |
+| Exact-head GitHub Actions | **PASS** on `2758946`; backend, frontend, Git workflow and Docker Compose workflows all completed successfully |
+| Docker Compose config/build/start, migration upgrade, container roles/restart, HTTPS proxy, backup/restore | **PASS** in isolated GitHub Actions Docker run #27; see details below |
+| PR #55 | Open, Draft; no review requested or claimed; independent approval remains pending |
 | PR #49 / D16 independent gates | **PENDING** |
-| PR #53 operations changes | Separate open Draft stacked on PR #49; not integrated into this candidate |
+| PR #53 operations changes | Separate, diverged Draft stacked on PR #49; its latest commit is not an ancestor of #55, while #55 contains newer operations/readiness code and smoke coverage. Broader 17T-87 acceptance remains open. |
 | PR #54 | Agent-only Draft, outside GigaChat release scope |
 
 The paired browser invocation was:
@@ -83,20 +78,20 @@ local fixture evidence, not live-provider or deployed browser acceptance.
 ## Exact-head GitHub Actions evidence
 
 The release branch was published and PR #55 was open as Draft at the tested
-head `065cd07318e9c3a2602cae6add982b19699f7d2e`. The migration smoke fix was
+head `275894658225bc01a31454bc8a783d3307a00a34`. The migration smoke fix was
 introduced in commit `5d3b4f0`; the later documentation-only head also passed
 all four pull-request workflows:
 
-- [Backend CI run #120](https://github.com/17thedevv/Giga/actions/runs/46301908121) — success.
-- [Frontend CI run #94](https://github.com/17thedevv/Giga/actions/runs/46301908176) — success.
-- [Git workflow validation #284](https://github.com/17thedevv/Giga/actions/runs/46301908093) — success.
-- [Docker Compose smoke #26](https://github.com/17thedevv/Giga/actions/runs/46301908181) — success; redacted artifact `docker-smoke-065cd07318e9c3a2602cae6add982b19699f7d2e` (artifact ID `15326009167`, expires 2026-12-13).
+- [Backend CI run #121](https://github.com/17thedevv/Giga/actions/runs/46302485767) — success.
+- [Frontend CI run #95](https://github.com/17thedevv/Giga/actions/runs/46302485845) — success.
+- [Git workflow validation #285](https://github.com/17thedevv/Giga/actions/runs/46302485843) — success.
+- [Docker Compose smoke #27](https://github.com/17thedevv/Giga/actions/runs/46302485842) — success; redacted artifact `docker-smoke-275894658225bc01a31454bc8a783d3307a00a34` (artifact ID `15326741040`, expires 2026-12-13).
 
 The Docker workflow passed 19 infrastructure configuration tests; clean
 multi-stage build and startup; fresh and migration-016 upgrade paths; role and
 privilege checks; persistence across restart; backup and restore into a
 disposable database; real browser login and deterministic Chat/SSE fixtures;
-operations readiness/outage checks; and the HTTPS redirect, TLS health,
+operations readiness/outage checks, including post-start ACL revocation/restoration; and the HTTPS redirect, TLS health,
 security headers, secure-cookie, CSRF and logout checks. The stale test
 expectation that startup stopped at migration 017 was corrected; production
 startup applies through migration 019. The fixture used no real model-provider

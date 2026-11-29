@@ -1,6 +1,9 @@
 # Giga DigitalOcean deployment guide
 
 **Status:** Prepared; deployment is not authorized or live as of 2026-11-30.
+
+See the [consolidated operator checklist](../cloud/runbooks/DO_FINAL_OPERATOR_CHECKLIST_V1.md) and [proposed academic-demo storage decision](../decisions/ADR-009-academic-demo-storage-boundary.md).
+
 **Repository branch at preflight:** `build/17t-12-release-closure`.
 **Runtime source verified:** `ddc752c95b5d09b67d3131545e3f02fca042f40f`.
 
@@ -36,8 +39,7 @@ estimate only; it is not an account quote or approved spend limit. Singapore
 region/plan selector again before ordering. [Droplet pricing](https://www.digitalocean.com/pricing/droplets) ·
 [Droplet availability](https://docs.digitalocean.com/products/droplets/details/availability/).
 
-Budget separately for optional backups, snapshots, storage, traffic beyond
-included transfer, domain registration, and Gemini usage. The public page lists
+Budget separately for off-host storage, domain registration, Gemini usage, and traffic beyond included transfer. DigitalOcean Spaces is listed at $5/month for its base subscription; with the $24 Droplet the proposed base subtotal is $29/month before taxes, domain or Gemini. The $30 proposal therefore needs an inclusive owner-approved ceiling that covers all applicable charges. The public page lists
 weekly Droplet backups at 20% of Droplet cost, daily backups at 30%, and
 snapshots at $0.06/GB-month. DigitalOcean Cloud Firewalls have no additional
 charge. Platform metrics are not billable ingestion, while logs/traces can

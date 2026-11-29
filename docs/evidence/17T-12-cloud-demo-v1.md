@@ -1,5 +1,23 @@
 # Giga Cloud Demo v1 — Readiness & Release Evidence (17T-12)
 
+## Current closure checkpoint — 2026-11-30
+
+This current checkpoint supersedes older readiness and repository-state statements in the historical snapshot below. It records preflight and CI only; no live DigitalOcean deployment or acceptance is claimed.
+
+- Checkout and PR #55 source checkpoint: <code>275894658225bc01a31454bc8a783d3307a00a34</code>, branch <code>build/17t-12-release-closure</code>. PR #55 is open, Draft and mergeable.
+- Exact-head required Actions on that source SHA: [Backend CI #121](https://github.com/17thedevv/Giga/actions/runs/46302485767), [Frontend CI #95](https://github.com/17thedevv/Giga/actions/runs/46302485845), [Git Workflow #285](https://github.com/17thedevv/Giga/actions/runs/46302485843), and [Docker Compose smoke #27](https://github.com/17thedevv/Giga/actions/runs/46302485842) all succeeded. An additional Git Workflow run #286 also succeeded. The Docker artifact is #15326741040, expiring 2026-12-13.
+- Docker smoke covered 19 configuration checks, clean build/start, fresh and migration-016 upgrade through 019, DB-role boundaries, restart persistence, disposable restore, deterministic browser/SSE, operations readiness/outage checks, including post-start ACL revocation/restoration, and HTTPS/TLS, CSRF, secure-cookie and logout behavior. CI made no real Gemini call.
+- PR #49 remains open and Draft at <code>35321bcd8291b7d234e7a406add7d6fe08135de2</code>. Its exact source is an ancestor of #55. GitHub has no submitted independent review; technical comments from the PR-author connection report prior code findings resolved. Human D16 remains pending.
+- PR #53 remains a separate Draft at <code>d3711fb58775bd726650907c0573e69be465b111</code>, stacked on #49 and diverged from #55. The #55 candidate contains operations/readiness code and smoke coverage in its own history; #53's broader durable audit, operator action and live Agent cost-reconciliation scope remains open. Agent execution remains disabled.
+- DigitalOcean read-only preflight showed $0.00 November usage/estimated balance, $5.00 Inference Cloud Trial credit expiring 2027-01-31 (not hosting credit), and an empty welcome view in the default project. This is not a full-account inventory. No paid resource was created.
+- Current public list pricing is $24/month for the proposed 2-vCPU/4-GiB/80-GiB Basic Droplet and $5/month for the base Spaces subscription, or $29 before tax, domain and Gemini. The proposed $30 ceiling is not approved and does not yet establish an inclusive budget. Firewalls and host monitoring are listed free; billing alerts are not a hard spend cap.
+- Proposed academic-demo storage treatment is recorded in [ADR-009](../decisions/ADR-009-academic-demo-storage-boundary.md), pending owner and independent-reviewer signatures. The self-managed <code>pgdata</code> volume does not satisfy INV-05 for production. D16 evidence template: [17T-92 D16 rehearsal](17T-92-d16-rehearsal.md).
+- Public Droplet, DNS, TLS, real Gemini acceptance, public browser tests, host resource usage, restart acceptance, encrypted off-host backup and restore are all **NOT RUN**. Final operator approvals are consolidated in [the checklist](../cloud/runbooks/DO_FINAL_OPERATOR_CHECKLIST_V1.md).
+
+**Current release classification: NOT READY — approval and live-cloud gates remain.**
+
+## Historical readiness snapshot — 2026-11-28
+
 Date: 2026-11-28
 Branch: `build/17t-12-cloud-demo-v1` (branched from `origin/main` `7cacaaa` with `origin/build/17t-92-local-iaas-compose` `35321bc` cleanly merged at `e78e05b`)
 Verified Code & Runbook SHA: `bf24770b32929c31aeb94ac7fdbb015e8d0f7a36` (this document adds the closing readiness commit immediately following `bf24770`)

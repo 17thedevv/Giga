@@ -22,6 +22,8 @@
 | INV-08 | Public deployment uses HTTPS, restricted origins, authenticated protected routes, health checks and actionable non-sensitive logs. | Cloud preflight, deployed security/E2E tests |
 | INV-09 | All significant architecture/API changes require a documented PR and review. Cloud changes require reproducible evidence, with at least one cross-training rehearsal. | GitHub PR + Linear acceptance checklist |
 
+A proposed, time-bounded academic-demo treatment for self-managed PostgreSQL is documented in [ADR-009](../decisions/ADR-009-academic-demo-storage-boundary.md). Its pending proposal does not amend or satisfy INV-05 for production.
+
 **Agent v0.2 gate:** The existing INV-07 prohibition on model-generated command execution on the Hono/API host is unchanged. A separately isolated sandbox is a proposed new implementation requiring ADR-003 approval and security testing.
 
 ## 3. Pending decisions — must be closed before API freeze
