@@ -18,9 +18,9 @@ export function configureEnvironment(env = process.env) {
     throw new Error('Invalid origin for the selected HTTP/TLS profile');
   }
   if (env.DB_HOST !== 'postgres' || env.DB_NAME !== 'giga') throw new Error('This stack must target its dedicated Compose database');
-  if (env.DB_PASSWORD_MIGRATION || env.DB_PASSWORD_LIFECYCLE || env.DB_PASSWORD_QUOTA ||
+  if (env.DB_PASSWORD_ADMIN || env.DB_PASSWORD_MIGRATION || env.DB_PASSWORD_LIFECYCLE || env.DB_PASSWORD_QUOTA ||
       env.MIGRATION_DATABASE_URL || env.AGENT_LIFECYCLE_FINALIZER_DATABASE_URL) {
-    throw new Error('Privileged database credentials (migration, lifecycle, quota) are forbidden in the API container');
+    throw new Error('Privileged database credentials (admin, migration, lifecycle, quota) are forbidden in the API container');
   }
   const apiPassword = env.DB_PASSWORD_API;
   if (!/^[a-f0-9]{32,128}$/.test(apiPassword ?? '')) {

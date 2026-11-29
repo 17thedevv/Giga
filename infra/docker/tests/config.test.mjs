@@ -87,7 +87,7 @@ test('Docker API guard rejects privileged credentials and invalid runtime passwo
   malformed.DB_PASSWORD_API = 'not-a-valid-hex-password';
   assert.throws(() => configureEnvironment(malformed));
 
-  for (const key of ['DB_PASSWORD_MIGRATION', 'DB_PASSWORD_LIFECYCLE', 'DB_PASSWORD_QUOTA',
+  for (const key of ['DB_PASSWORD_ADMIN', 'DB_PASSWORD_MIGRATION', 'DB_PASSWORD_LIFECYCLE', 'DB_PASSWORD_QUOTA',
                      'MIGRATION_DATABASE_URL', 'AGENT_LIFECYCLE_FINALIZER_DATABASE_URL']) {
     const env = validApi();
     env[key] = randomBytes(32).toString('hex');
@@ -105,7 +105,7 @@ test('Docker migration guard configures dedicated migration login and rejects no
   delete missing.DB_PASSWORD_MIGRATION;
   assert.throws(() => configureMigrationEnvironment(missing));
 
-  for (const key of ['DB_PASSWORD_API', 'DB_PASSWORD_LIFECYCLE', 'DB_PASSWORD_QUOTA',
+  for (const key of ['DB_PASSWORD_ADMIN', 'DB_PASSWORD_API', 'DB_PASSWORD_LIFECYCLE', 'DB_PASSWORD_QUOTA',
                      'DATABASE_URL', 'AGENT_LIFECYCLE_FINALIZER_DATABASE_URL']) {
     const injected = validMigration();
     injected[key] = randomBytes(32).toString('hex');

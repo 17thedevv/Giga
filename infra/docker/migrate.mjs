@@ -4,9 +4,9 @@ import { pathToFileURL } from 'node:url';
 export function configureMigrationEnvironment(env = process.env) {
   if (env.NODE_ENV !== 'production') throw new Error('Migration service requires NODE_ENV=production');
   if (env.DB_HOST !== 'postgres' || env.DB_NAME !== 'giga') throw new Error('This stack must target its dedicated Compose database');
-  if (env.DB_PASSWORD_API || env.DB_PASSWORD_LIFECYCLE || env.DB_PASSWORD_QUOTA ||
+  if (env.DB_PASSWORD_ADMIN || env.DB_PASSWORD_API || env.DB_PASSWORD_LIFECYCLE || env.DB_PASSWORD_QUOTA ||
       env.DATABASE_URL || env.AGENT_LIFECYCLE_FINALIZER_DATABASE_URL) {
-    throw new Error('API, lifecycle, and quota credentials are forbidden in the migration container');
+    throw new Error('Admin, API, lifecycle, and quota credentials are forbidden in the migration container');
   }
   const password = env.DB_PASSWORD_MIGRATION;
   if (!/^[a-f0-9]{32,128}$/.test(password ?? '')) {
