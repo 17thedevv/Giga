@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { loadConfig } from '../../../apps/api/dist/app/config.js';
 import { startServer } from '../../../apps/api/dist/app/server.js';
 import { createDatabasePool } from '../../../apps/api/dist/db/client.js';
-import { MIGRATIONS, RUNTIME_ACL_MIGRATION_VERSION, runMigrations } from '../../../apps/api/dist/db/migrate.js';
+import { MIGRATIONS, runMigrations } from '../../../apps/api/dist/db/migrate.js';
 
 const [fresh, upgrade] = process.argv.slice(2);
 assert.match(fresh ?? '', /^giga_auto_fresh_[a-f0-9]{32}$/);
@@ -60,7 +60,7 @@ for (const database of [fresh, upgrade]) {
 
     await boot(config);
     const versions = await migrationPool.query('SELECT max(version) AS version FROM schema_migrations');
-    assert.equal(versions.rows[0].version, RUNTIME_ACL_MIGRATION_VERSION);
+    assert.equal(versions.rows[0].version, Math.max(...MIGRATIONS.map(migration => migration.version)));
     assert.deepEqual(await runMigrations(migrationPool), []);
     if (database === upgrade) {
       const preserved = await migrationPool.query('SELECT id FROM users WHERE id = $1', [userId]);
