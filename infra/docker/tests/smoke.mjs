@@ -293,7 +293,7 @@ try {
     return { paths: ['fresh database', 'upgrade from 016 with legacy ACLs and existing data'], deniedGrants: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] };
   });
   await check('real browser login, protected deep link, reload and logout', async () => {
-    return browserSmoke({ base, email, password, conversationId });
+    return browserSmoke({ base, email, password, conversationId, cloudDemo: true });
   });
   await check('incremental SSE through Nginx with deterministic injected adapter', async () => {
     fixtureActive = true;
@@ -326,6 +326,13 @@ try {
     const detail = await json('/api/v1/conversations/' + conversationId, { cookie }, 200);
     assert.ok(detail.messages.some(message => message.role === 'assistant' && message.content === 'Deterministic Docker fixture.'));
     return { provider: 'deterministic fixture; zero live provider calls', frames: received.map(({ event, atMs }) => ({ event, atMs })) };
+  });
+  await check('browser Chat, Skills, preferences and BYOK with a deterministic provider', async () => {
+    return browserSmoke({
+      base, fixtureChat: true, cloudDemo: true,
+      email: 'browser-' + randomUUID() + '@example.invalid',
+      password: 'Browser!' + randomBytes(24).toString('hex'),
+    });
   });
   await check('application rollback removes fixture and retains persisted state', async () => {
     docker([...compose, 'up', '-d', '--wait', '--wait-timeout', '120', '--force-recreate', 'api', 'nginx']);
