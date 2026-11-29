@@ -17,8 +17,21 @@ export function createBrowserFixture() {
     getReasoningCapabilities(modelId) {
       return modelId === 'fixture-reasoning' ? { supported: true, efforts: ['low', 'high'] } : undefined;
     },
-    async *streamText(request) {
-      if (request.messages.at(-1)?.content === 'Browser fixture rate limit') {
+    async *streamText(request, credential) {
+      const prompt = request.messages.at(-1)?.content;
+      if (prompt === 'First browser fixture prompt' && credential?.source !== 'platform') {
+        throw new Error('Browser fixture expected the platform credential before BYOK configuration');
+      }
+      if (prompt === 'Verify browser BYOK selection' || prompt === 'Verify browser Chat instructions and credential precedence') {
+        if (credential?.source !== 'user') throw new Error('Browser fixture expected the user credential');
+      }
+      if (prompt === 'Verify browser Chat instructions and credential precedence') {
+        const system = request.messages.find(message => message.role === 'system')?.content;
+        if (!system?.includes('Use a concise summary.') || !system.includes('Use concise browser fixture responses.')) {
+          throw new Error('Browser fixture expected the selected Skill and saved personalization in the system instructions');
+        }
+      }
+      if (prompt === 'Browser fixture rate limit') {
         throw new ProviderRateLimitError('Fixture internal provider diagnostic');
       }
       for (const text of ['Deterministic', ' Docker', ' fixture.']) {

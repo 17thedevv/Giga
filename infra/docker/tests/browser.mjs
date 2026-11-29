@@ -137,10 +137,13 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
     checks.push('form login', 'HttpOnly cookie');
 
     if (fixtureChat) {
-      const beforeCreate = await evaluate('location.pathname');
-      await click(buttonText('New Chat'), 'create chat from sidebar');
-      await waitFor('location.pathname.startsWith("/chat/") && !(' + locationIs(beforeCreate) + ') && ' + signedIn, 'created conversation is selected');
-      const created = await evaluate('location.pathname');
+      async function createChat() {
+        const beforeCreate = await evaluate('location.pathname');
+        await click(buttonText('New Chat'), 'create chat from sidebar');
+        await waitFor('location.pathname.startsWith("/chat/") && !(' + locationIs(beforeCreate) + ') && ' + signedIn, 'created conversation is selected');
+        return evaluate('location.pathname');
+      }
+      const created = await createChat();
       const model = '[aria-label="Select model"]';
       const reasoning = '[aria-label="Reasoning effort"]';
       const composer = 'textarea[aria-label="Message Giga"]';
@@ -228,6 +231,10 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
       await click(toggle, 'disable custom Skill');
       await waitFor(toggle + '?.getAttribute("aria-checked") === "false"', 'Skill toggle succeeds');
       await goto('/skills', toggle + '?.getAttribute("aria-checked") === "false"', 'Skill toggle persists after reload');
+      if (cloudDemo) {
+        await click(toggle, 're-enable the Skill for Chat');
+        await waitFor(toggle + '?.getAttribute("aria-checked") === "true"', 'Skill becomes available for Chat selection');
+      }
       await click(test('tab-personalization'), 'open Personalization');
       const customization = 'Use concise browser fixture responses.';
       await fill(byTest('pref-instructions-input'), customization);
@@ -244,6 +251,25 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
       const hint = JSON.stringify('••••' + fakeKey.slice(-4));
       await waitFor(text(test('masked-credential-hint')) + ' === ' + hint, 'saved credential shows only a masked hint');
       assert.ok(await evaluate('!document.body.textContent.includes(' + JSON.stringify(fakeKey) + ')'), 'Saved credential is never rendered in plaintext');
+      const byokRadio = test('radio-mode-byok');
+      await click(byokRadio, 'select the user-provided Chat credential');
+      await waitFor(byokRadio + '?.checked && !' + byokRadio + '.disabled', 'BYOK preference finishes saving');
+      await goto('/chat', '!!' + buttonText('New Chat'), 'return to Chat with the saved BYOK preference');
+      await createChat();
+      if (cloudDemo) {
+        await click(query('details.g-chat-skills > summary'), 'open the Chat Skills picker');
+        const checkbox = '[...document.querySelectorAll(".g-chat-skills label")]' +
+          '.find(label => label.textContent.trim() === "Browser fixture skill")?.querySelector("input:not(:disabled)")';
+        await click(checkbox, 'select the enabled Skill for this chat');
+        await waitFor(checkbox + '?.checked', 'the Skill is selected');
+      }
+      await fill(composer, cloudDemo ? 'Verify browser Chat instructions and credential precedence' : 'Verify browser BYOK selection');
+      await click(query(sendButton), 'send a Chat request using stored user preferences');
+      await waitFor(text(contents) + ' === ' + reply + ' && ' + text(generationStatus) + ' === "completed"',
+        'fixture engine receives the selected credential and applicable system instructions');
+      checks.push('persisted BYOK preference used for Chat');
+      if (cloudDemo) checks.push('selected Skill and saved personalization reach the provider');
+      await goto('/settings', text(test('masked-credential-hint')) + ' === ' + hint + ' && ' + byokRadio + '?.checked', 'BYOK metadata and preference remain after Chat');
       await click(test('validate-key-btn'), 'validate fixture credential');
       await waitFor(text(test('credential-status-badge')) + ' === "Invalid"', 'invalid credential feedback is visible');
       await goto('/settings', text(test('masked-credential-hint')) + ' === ' + hint + ' && ' + text(test('credential-status-badge')) + ' === "Invalid"', 'masked credential and validation status persist');
