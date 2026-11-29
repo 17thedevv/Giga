@@ -96,6 +96,7 @@ API v1 remains DRAFT.
 | GET | `/api/v1/conversations?cursor=&limit=20` | query pagination | `200 { items: Conversation[], nextCursor }` |
 | POST | `/api/v1/conversations` | `{ title?: string }` | `201 { conversation }` |
 | GET | `/api/v1/conversations/:id` | conversation ID | `200 { conversation, messages: Message[] }` |
+| PATCH | `/api/v1/conversations/:id` | `{ title: string }` | `200 { conversation }` |
 | DELETE | `/api/v1/conversations/:id` | conversation ID | `204` |
 | POST | `/api/v1/conversations/:id/messages:stream` | `{ content: string, modelId?: string, reasoningEffort?: 'low' \| 'medium' \| 'high' }` | `200 text/event-stream` |
 

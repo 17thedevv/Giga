@@ -42,6 +42,12 @@ export class ConversationsService {
     });
   }
 
+  async renameConversation(conversationId: string, userId: string, title: string): Promise<Conversation> {
+    const conversation = await this.conversationRepo.rename(conversationId, userId, title);
+    if (!conversation) throw new NotFoundError('Conversation not found');
+    return conversation;
+  }
+
   /**
    * Retrieves a conversation along with its full message history.
    * Throws NotFoundError if the conversation does not exist or belongs to another user.

@@ -150,6 +150,33 @@ describe('Conversations REST API Endpoints', () => {
   });
 
   describe('CRUD Lifecycle & Ownership Isolation', () => {
+    it('renames an owned conversation without changing history order or exposing it to other users', async () => {
+      const created = await app.request('/api/v1/conversations', {
+        method: 'POST',
+        headers: { Origin: trustedOrigin, Cookie: userACookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Original' }),
+      });
+      assert.strictEqual(created.status, 201);
+      const { conversation } = await created.json() as { conversation: Conversation };
+      const url = `/api/v1/conversations/${conversation.id}`;
+      const rename = (cookie: string, origin: string, title: string) => app.request(url, {
+        method: 'PATCH',
+        headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      });
+
+      assert.strictEqual((await rename(userACookie, 'https://untrusted.example', 'Changed')).status, 403);
+      assert.strictEqual((await rename(userBCookie, trustedOrigin, 'Changed')).status, 404);
+      assert.strictEqual((await rename(userACookie, trustedOrigin, ' ')).status, 400);
+      assert.strictEqual((await rename(userACookie, trustedOrigin, 'x'.repeat(256))).status, 400);
+      const saved = await rename(userACookie, trustedOrigin, '  A new name  ');
+      assert.strictEqual(saved.status, 200);
+      const renamed = await saved.json() as { conversation: Conversation };
+      assert.strictEqual(renamed.conversation.title, 'A new name');
+      assert.strictEqual(renamed.conversation.updatedAt, conversation.updatedAt);
+      const retrieved = await app.request(url, { headers: { Cookie: userACookie } });
+      assert.strictEqual((await retrieved.json() as ConversationWithMessages).conversation.title, 'A new name');
+    });
     it('creates, lists, retrieves, and deletes conversation (204 No Content)', async () => {
       // 1. Create conversation with explicit title
       const createRes = await app.request('/api/v1/conversations', {
