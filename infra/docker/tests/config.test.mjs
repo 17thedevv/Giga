@@ -133,28 +133,33 @@ test('Docker guard refuses public HTTP and insecure production-like cookies', ()
   }));
 });
 
-test('Docker API guard strips empty optional chat env placeholders and passes key pool config', () => {
-  const withoutOptionals = configureEnvironment({
-    ...validApi(),
-    GEMINI_API_KEY: '',
-    GEMINI_API_KEYS: '',
-    CHAT_MODEL_ID: '',
-    CHAT_MAX_OUTPUT_TOKENS: '',
-    CREDENTIAL_ENCRYPTION_KEY: '',
-  });
-  for (const key of ['GEMINI_API_KEY', 'GEMINI_API_KEYS', 'CHAT_MODEL_ID', 'CHAT_MAX_OUTPUT_TOKENS', 'CREDENTIAL_ENCRYPTION_KEY']) {
-    assert.equal(Object.hasOwn(withoutOptionals, key), false, `${key} empty placeholder should be removed`);
-  }
-
-  const withPool = configureEnvironment({
-    ...validApi(),
-    CHAT_ENABLED: 'true',
+test('Docker API guard strips empty placeholders and retains explicit Chat limits', () => {
+  const configuredChat = {
     GEMINI_API_KEYS: '["key-1","key-2"]',
     CHAT_MODEL_ID: 'gemini-3.1-flash-lite',
     CHAT_MAX_OUTPUT_TOKENS: '1024',
+    CHAT_MAX_PROMPT_BYTES: '8192',
+    CHAT_REQUESTS_PER_MINUTE: '10',
+    CHAT_MAX_ACTIVE_PER_USER: '1',
+    CHAT_PROVIDER_TIMEOUT_MS: '45000',
+  };
+  const optionalKeys = ['GEMINI_API_KEY', 'CREDENTIAL_ENCRYPTION_KEY', ...Object.keys(configuredChat)];
+  const withoutOptionals = configureEnvironment({
+    ...validApi(),
+    ...Object.fromEntries(optionalKeys.map(key => [key, ''])),
   });
-  assert.equal(withPool.GEMINI_API_KEYS, '["key-1","key-2"]');
-  assert.equal(withPool.CHAT_MAX_OUTPUT_TOKENS, '1024');
+  for (const key of optionalKeys) {
+    assert.equal(Object.hasOwn(withoutOptionals, key), false, `${key} empty placeholder should be removed`);
+  }
+
+  const withLimits = configureEnvironment({
+    ...validApi(),
+    CHAT_ENABLED: 'true',
+    ...configuredChat,
+  });
+  for (const [key, value] of Object.entries(configuredChat)) {
+    assert.equal(withLimits[key], value);
+  }
 });
 
 test('configure supports explicit --bind-public only for HTTPS and preserves GIGA_BIND_IP when omitted', async () => {

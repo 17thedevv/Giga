@@ -29,7 +29,11 @@ export function configureEnvironment(env = process.env) {
   env.DATABASE_URL = `postgresql://giga_runtime:${apiPassword}@postgres:5432/giga`;
   env.MIGRATION_MODE = 'external';
   if (!['true', 'false'].includes(env.CHAT_ENABLED)) throw new Error('CHAT_ENABLED must be explicit');
-  for (const key of ['GEMINI_API_KEY', 'GEMINI_API_KEYS', 'CHAT_MODEL_ID', 'CHAT_MAX_OUTPUT_TOKENS', 'CREDENTIAL_ENCRYPTION_KEY']) {
+  for (const key of [
+    'GEMINI_API_KEY', 'GEMINI_API_KEYS', 'CHAT_MODEL_ID', 'CHAT_MAX_OUTPUT_TOKENS',
+    'CHAT_MAX_PROMPT_BYTES', 'CHAT_REQUESTS_PER_MINUTE', 'CHAT_MAX_ACTIVE_PER_USER', 'CHAT_PROVIDER_TIMEOUT_MS',
+    'CREDENTIAL_ENCRYPTION_KEY',
+  ]) {
     if (env[key] === '') delete env[key];
   }
   return env;

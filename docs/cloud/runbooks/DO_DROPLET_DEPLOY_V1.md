@@ -156,6 +156,36 @@ GEMINI_API_KEY=<server-only-gemini-api-key>
 # GEMINI_API_KEYS='["<key-1>","<key-2>"]'
 CHAT_MODEL_ID=gemini-3.1-flash-lite
 CHAT_MAX_OUTPUT_TOKENS=1024
+# Optional Chat limits shown at their defaults:
+# CHAT_MAX_PROMPT_BYTES=16384
+# CHAT_REQUESTS_PER_MINUTE=20
+# CHAT_MAX_ACTIVE_PER_USER=2
+# CHAT_PROVIDER_TIMEOUT_MS=85000
+```
+
+| Setting | Accepted range | Scope |
+| --- | --- | --- |
+| `CHAT_MAX_OUTPUT_TOKENS` | 1–2,048 tokens | Maximum requested output per generation |
+| `CHAT_MAX_PROMPT_BYTES` | 1–16,384 UTF-8 bytes | User prompt input |
+| `CHAT_REQUESTS_PER_MINUTE` | 1–120 requests | Per authenticated user per API process |
+| `CHAT_MAX_ACTIVE_PER_USER` | 1–8 generations | Per authenticated user across API processes sharing PostgreSQL |
+| `CHAT_PROVIDER_TIMEOUT_MS` | 1,000–85,000 ms | Provider timeout |
+
+Provider quota and billing limits are configured separately in the provider
+account. The application controls bound requests, concurrent work, and each
+generation.
+
+To enable BYOK on a new installation, store a stable 32-byte random encryption
+key in the private `.env` file under `CREDENTIAL_ENCRYPTION_KEY`. Generate it
+once without printing it, and preserve it with the deployment secrets so that
+stored user credentials can still be decrypted after recovery.
+
+```bash
+if ! grep -q '^CREDENTIAL_ENCRYPTION_KEY=' .env; then
+  GIGA_BYOK_KEY="$(openssl rand -base64 32)" &&
+    printf '\nCREDENTIAL_ENCRYPTION_KEY=%s\n' "$GIGA_BYOK_KEY" >> .env
+  unset GIGA_BYOK_KEY
+fi
 ```
 
 Keep `AGENT_CLOUD_EXECUTION_ENABLED='false'` in `compose.yaml`. Startup will
@@ -174,7 +204,8 @@ docker compose --env-file .env ps -a
 Verify:
 
 - `migrate` container completed with `Exited (0)`.
-- `postgres`, `api`, and `nginx` are `running` and `healthy`.
+- `postgres`, `api`, and `nginx` are `running` and `healthy`. API container health uses
+  the [private database readiness check](OBSERVABILITY_V1.md).
 - Health check succeeds externally:
 
 ```bash
