@@ -17,9 +17,23 @@ external deployment or independent review.
 The candidate includes the verified `main` snapshot and PR #49's source head.
 It also incorporates the GigaChat frontend/backend work listed below. PR #53 is
 still a separate stacked operations proposal; PR #54 is an Agent-only proposal
-and remains outside Chat release scope. No branch was pushed and no PR was
-created for this local candidate. The API remains DRAFT and no contract freeze
+and remains outside Chat release scope. At initial verification, the branch was
+local and no PR had been created. The API remains DRAFT and no contract freeze
 is claimed.
+
+## Follow-up preflight — 2026-11-30
+
+The checkout was at 66073471784b82e8398b7f0b8022233a0b659c2e; runtime source
+remains ddc752c95b5d09b67d3131545e3f02fca042f40f. Both native browser
+profiles passed together using the command
+node infra/docker/tests/native-browser.mjs --cloud-demo against a fresh
+disposable PostgreSQL 18 database. Docker and Podman are unavailable here, so
+container verification remains NOT RUN.
+
+Read-only DigitalOcean billing showed $0.00 month-to-date usage and a $0.00
+estimated balance; the listed $5.00 credit is an Inference Cloud Trial, and
+the default project showed no attached resources. No Droplet was provisioned.
+See the GIGA_LIVE_DEPLOYMENT_EVIDENCE.md report for details.
 
 ## Feature inventory
 

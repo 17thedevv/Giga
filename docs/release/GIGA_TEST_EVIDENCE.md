@@ -6,9 +6,9 @@
 
 **GitHub `main` observed:** `7cacaaaa61cb7ee2542ad2d12b6a275a0f8d811c`
 
-The candidate was not pushed, so GitHub Actions has no run for this SHA. The
-following are local results from the candidate's source tree. They prove only
-the environments and profiles named here.
+At initial validation the candidate branch was local and no GitHub Actions run
+was available. The local results below prove only the named environments;
+check the current release PR for exact-head CI status.
 
 ## Local source checks
 
@@ -33,12 +33,13 @@ used.
 ## Native browser evidence
 
 The runner requires an explicit disposable loopback PostgreSQL database. The
-fixture-only command shape was:
+paired command shape was:
 
 ```powershell
 $env:GIGA_NATIVE_BROWSER_SMOKE = '1'
 $env:TEST_DATABASE_URL = '<loopback disposable PostgreSQL test database>'
-node infra/docker/tests/native-browser.mjs --cloud-demo --fixture-only
+$env:CHROME_BIN = '<installed Chrome executable>'
+node infra/docker/tests/native-browser.mjs --cloud-demo
 ```
 
 After repairing stale selectors and instructions-input targeting, the fixture
@@ -55,8 +56,11 @@ The Chat-disabled profile passed in an earlier two-profile
 `--cloud-demo` invocation. That same invocation then failed in the deterministic
 profile because the browser test targeted stale selectors; the test harness
 was corrected, and the deterministic profile was rerun separately with
-`--fixture-only`. A final two-profile run was not performed. Therefore these
-results must not be summarized as one clean full-mode run.
+`--fixture-only`. On 2026-11-30, a fresh disposable PostgreSQL 18 cluster was
+used for a paired `--cloud-demo` invocation that exited 0. Both Chat-disabled
+and deterministic-provider profiles passed. The cluster was stopped and its
+temporary directory removed. This was local Chrome over loopback HTTP; no
+Gemini request or provider spend occurred.
 
 ## Current-candidate gaps
 

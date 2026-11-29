@@ -32,7 +32,10 @@ Server-Sent Events. The repository includes a Docker Compose deployment design
 with Nginx, a one-shot migration service, separated PostgreSQL roles, persistent
 database storage, and backup and disposable-restore scripts. The current
 candidate has not been deployed or verified on a public cloud environment.
-Start with the [cloud runbooks](docs/cloud/runbooks/README.md).
+The DigitalOcean preflight found no existing Droplet or approved hosting
+budget; the displayed trial credit is for Inference Cloud. See the [cloud runbooks](docs/cloud/runbooks/README.md),
+[DigitalOcean deployment guide](docs/release/GIGA_DIGITALOCEAN_DEPLOYMENT_GUIDE.md), and
+[deployment evidence](docs/release/GIGA_LIVE_DEPLOYMENT_EVIDENCE.md).
 
 The API v0.1 contract remains **DRAFT** pending joint review, contract tests,
 and deployed browser verification. The release candidate and evidence are

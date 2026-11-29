@@ -6,11 +6,13 @@
 
 **Release classification:** **NOT READY — BLOCKERS REMAIN**
 
+Checkout HEAD at the account and browser preflight was `66073471784b82e8398b7f0b8022233a0b659c2e`; the runtime code tested is `ddc752c95b5d09b67d3131545e3f02fca042f40f`. The documentation refresh is a local working-tree change and does not alter runtime code.
+
 ## 1. Project overview
 
 Giga is a web application with two distinct experiences. GigaChat provides authenticated, persistent, multi-turn conversations with streamed model responses. GigaAgent is intended to provide workspace-first tool execution, but its isolated execution runtime is not available in this candidate and remains gated. The application uses React/Vite, Node.js with TypeScript and Hono, PostgreSQL, and Server-Sent Events (SSE).
 
-The sprint started from `590611b28ec055e0162caf87c479b6b41c1cc960`. At the time of this report, GitHub `main` was `7cacaaaa61cb7ee2542ad2d12b6a275a0f8d811c`; the candidate contains that history and the PR #49 infrastructure source. The candidate is a local branch; no PR has been opened for it and no deployment was made. See the [completion plan](GIGA_FINAL_COMPLETION_PLAN.md) and [test evidence](GIGA_TEST_EVIDENCE.md).
+The sprint started from `590611b28ec055e0162caf87c479b6b41c1cc960`. At initial report preparation, GitHub `main` was `7cacaaaa61cb7ee2542ad2d12b6a275a0f8d811c`; the candidate contains that history and the PR #49 infrastructure source. The branch was local at that initial checkpoint. Read the associated Draft release PR for current publication and CI status. No cloud deployment was made. See the [completion plan](GIGA_FINAL_COMPLETION_PLAN.md) and [test evidence](GIGA_TEST_EVIDENCE.md).
 
 ## 2. Requirements and implementation status
 
@@ -141,7 +143,7 @@ The API contract remains DRAFT. Existing API v0.1 and Agent v0.2 documents are n
 
 ## 9. Test results and deployment evidence
 
-The local API, web, infrastructure-unit and native browser evidence is itemized in [GIGA_TEST_EVIDENCE.md](GIGA_TEST_EVIDENCE.md). Summary: API **668/668** tests passed on disposable PostgreSQL; web **424/424** tests passed; typechecks, builds, bundle scan and local infrastructure unit tests passed. The native browser fixture flow passed after test-harness fixes; the final disabled and fixture profiles were not rerun together as one invocation.
+The local API, web, infrastructure-unit and native browser evidence is itemized in [GIGA_TEST_EVIDENCE.md](GIGA_TEST_EVIDENCE.md). Summary: API **668/668** tests passed on disposable PostgreSQL; web **424/424** tests passed; typechecks, builds, bundle scan and local infrastructure unit tests passed. On 2026-11-30, both native browser profiles passed together on the runtime source against a fresh disposable PostgreSQL 18 database. The browser used local HTTP and a deterministic fixture provider; no Gemini request was made.
 
 There is **no public deployment evidence** for this candidate: no deployment URL, live provider response, cloud persistence/restart, public browser session, or live backup/restore. Historical PR #49 CI covers source SHA `01c21d242614120dfcf9ec90b12429817fbdd2a7`, not this candidate, and its artifact expired on 2026-11-23.
 
@@ -149,6 +151,8 @@ There is **no public deployment evidence** for this candidate: no deployment URL
 
 No cloud resource was provisioned and no real model provider was contacted for these checks, so this sprint has no measured public-cloud or model cost. Compose resource caps and configurable Chat limits are sizing and application controls, not a measured VM recommendation or guaranteed provider billing cap. Actual deployment cost depends on provider, region, instance size, storage, bandwidth, model, traffic and retention.
 
-Before release, run exact-candidate CI and Docker HTTP/HTTPS/recovery, complete the independent D16 drill and peer review, deploy only to an authorized test environment, and execute bounded real-provider GigaChat acceptance. Longer term work includes reviewed/frozen API contracts, stronger usage visibility, production monitoring, and a separately approved isolated Agent runtime with resource/cost enforcement and artifact authorization.
+Read-only DigitalOcean billing on 2026-11-30 showed $0.00 November usage and a $0.00 estimated balance. The listed $5.00 Inference Cloud Trial credit expires 2027-01-31 and is not counted as Droplet budget. The default project showed no resources and the Droplets page showed no existing Droplet inventory. Public pricing listed the proposed Basic 2 vCPU / 4 GiB Droplet at $24/month ($0.03571/hour), with 80 GiB SSD and 4,000 GiB transfer; this is a public estimate, not an account quote or approved budget. See [deployment evidence](GIGA_LIVE_DEPLOYMENT_EVIDENCE.md) and the [DigitalOcean pricing page](https://www.digitalocean.com/pricing/droplets). No cloud resources were created, so actual hosting cost remains $0 for this sprint.
+
+Before release, run exact-candidate CI and Docker HTTP/HTTPS/recovery, complete the independent D16 drill and peer review, obtain budget/domain/SSH/provider approvals and a reviewed storage decision, deploy only to an authorized test environment, and execute bounded real-provider GigaChat acceptance. Longer term work includes reviewed/frozen API contracts, stronger usage visibility, production monitoring, and a separately approved isolated Agent runtime with resource/cost enforcement and artifact authorization.
 
 Full blockers are kept in [GIGA_KNOWN_LIMITATIONS.md](GIGA_KNOWN_LIMITATIONS.md); the separate Chat and Full Giga gates are in [GIGA_ACCEPTANCE_CHECKLIST.md](GIGA_ACCEPTANCE_CHECKLIST.md).

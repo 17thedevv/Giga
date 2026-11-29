@@ -15,6 +15,7 @@ All P0 rows below are required before claiming GigaChat demo acceptance.
 | Gate | Priority | Status | Evidence / remaining action |
 | --- | --- | --- | --- |
 | Account registration/login, protected routes, session cookie and logout | P0 | PASS (local), NOT RUN (public) | Native browser and API tests used disposable local accounts. Verify session invalidation, cookie, CSRF and expiry on approved HTTPS deployment. |
+| DigitalOcean budget and external deployment inputs | P0 | BLOCKED | Read-only account check showed $0.00 current usage, no Droplet inventory, and $5.00 Inference Cloud Trial credit only. Droplet budget, domain/DNS, SSH key, Gemini key/spend limit, and reviewed storage decision are missing. |
 | Account A/B isolation and secret redaction | P0 | PASS (local test coverage), NOT RUN (public) | Exact-candidate public negative authorization checks and filtered evidence required. |
 | New conversation, multi-turn context, incremental stream and persisted history | P0 | PASS (local fixture) | Local PostgreSQL and deterministic provider only; repeat against real deployment and verify restart persistence. |
 | Stop, Retry and Regenerate | P0 | PASS (local fixture) | No live-provider behavior or deployed state race evidence. |
@@ -23,10 +24,11 @@ All P0 rows below are required before claiming GigaChat demo acceptance.
 | Skills and personalization persistence/use | P0 | PASS (local fixture) | Exact-candidate deployed acceptance remains open. |
 | BYOK create, preference, validation, masking and delete | P0 | PASS (local fixture) | Confirm real provider use and no key exposure on exact deployed candidate; no live key was used in this sprint. |
 | Safe Markdown and browser/mobile recovery UX | P0 | PASS (local tests) | Local component/browser evidence only; public browser accessibility review remains open. |
-| Exact-candidate build, test CI and independent code review | P0 | NOT RUN / PENDING | Candidate was not pushed; no GitHub CI or independent review exists for this SHA. |
+| Exact-candidate build, test CI and independent code review | P0 | PENDING | Check the latest published release PR head for CI; independent peer review remains pending. |
 | Docker HTTP/HTTPS, migration upgrade and restart persistence | P0 | NOT RUN for this candidate | Docker/Podman unavailable locally. Historical PR #49 CI is on `01c21d2…`, not candidate HEAD. |
 | Backup and disposable restore on current candidate | P0 | NOT RUN | Run using exact candidate and a disposable target; preserve production data. |
 | Authorized public HTTPS deployment and real-provider streamed response | P0 | NOT RUN | No approved deploy/test environment was used; do not report a URL or live response. |
+| Native browser profiles together | P0 | PASS (local) | Both Chat-disabled and deterministic-provider profiles passed together on 2026-11-30 against disposable PostgreSQL. This does not satisfy public HTTPS or real-provider gates. |
 
 **GigaChat decision:** **NOT ACCEPTED.** Local feature and fixture evidence demonstrates meaningful implementation, but P0 public provider, deployment, operational and independent review gates remain open.
 

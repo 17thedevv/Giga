@@ -4,10 +4,12 @@
 
 ## Release blockers
 
+- **DigitalOcean preflight:** the signed-in account showed $0.00 November usage, $0.00 estimated balance, and a $5.00 Inference Cloud Trial credit; no Droplet was visible in the default project view. No hosting budget, domain/DNS, SSH key, Gemini key/spending cap, or reviewed production storage decision is available. The trial credit is not treated as Droplet budget. See [live deployment evidence](GIGA_LIVE_DEPLOYMENT_EVIDENCE.md).
+
 - **No current deployment:** the candidate has no public URL or deployed FE/API SHA. No cloud resources were provisioned in this sprint.
 - **No live-provider acceptance:** all Chat browser streaming used a deterministic local fixture; no Gemini/provider response was requested. Real-provider error, latency, quota and cost behavior remain unverified.
 - **No public browser acceptance:** deployed HTTPS cookies, CSRF/CORS, session invalidation, account A/B isolation, cloud persistence/restart and secret redaction have not been tested on this exact candidate.
-- **No current-candidate CI:** the branch was not pushed. Local tests pass, but there is no GitHub Actions status for the candidate SHA.
+- **Exact-head CI:** no run was available at initial local verification. Check the current release PR's latest Actions results before treating the published head as validated.
 - **Docker and restore are unverified on current SHA:** Docker/Podman were unavailable locally. PR #49's CI ran against `01c21d242614120dfcf9ec90b12429817fbdd2a7`, not this candidate; its artifact expired on 2026-11-23. The independent D16 startup/restore drill remains pending.
 - **No independent review:** no human peer review, cross-training sign-off or approval is claimed.
 
@@ -26,7 +28,7 @@
 - PR #53 remains a separate open Draft stacked on PR #49 and is not included in this candidate.
 - PR #54 remains open and Draft, Agent-only, and outside the GigaChat release candidate.
 - Linear 17T-12 and 17T-92 remain In Progress; 17T-87 remains Todo; 17T-54 remains In Review. Browser E2E issue 17T-65 is now In Progress with partial local evidence; Agent journey coverage, repeated stable runs, CI artifact, issue branch/PR and review remain outstanding.
-- The final native browser evidence is split: the Chat-disabled profile passed in a two-profile run; after fixing stale fixture-profile selectors, the deterministic provider profile passed separately. The two profiles were not rerun together after the fixes.
+- On 2026-11-30, the Chat-disabled and deterministic-provider native browser profiles passed together on the runtime source using a disposable PostgreSQL 18 database. This is local fixture evidence only; it does not establish a live provider or cloud deployment.
 
 ## Cost and operations assumptions
 

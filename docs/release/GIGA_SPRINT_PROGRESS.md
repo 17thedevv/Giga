@@ -7,7 +7,7 @@
 - Verified the sprint checkout, branch and initial source before implementation.
 - Sprint entry baseline: `590611b28ec055e0162caf87c479b6b41c1cc960`.
 - GitHub `main` was read directly at `7cacaaaa61cb7ee2542ad2d12b6a275a0f8d811c`; it is included in the candidate history.
-- Work was performed on `build/17t-12-release-closure`. Existing work in other checkouts was preserved. No push, merge, cloud provisioning, production write or PR creation occurred.
+- At the initial report checkpoint, work was performed on `build/17t-12-release-closure`; other checkouts were preserved. No push, merge, cloud provisioning, production write or PR creation had occurred at that checkpoint.
 - PR #49 source (`35321bcd8291b7d234e7a406add7d6fe08135de2`) is present in the candidate ancestry. PR #53 remains a separate stacked Draft, and PR #54 remains a separate Agent-only Draft.
 
 ## Implementation checkpoints
@@ -31,7 +31,8 @@ is disabled.
 - API: typecheck and build passed; `npm test --prefix apps/api` reported **668 passed, 0 failed, 0 skipped** against disposable PostgreSQL 18.4 on loopback. API production dependency audit reported zero vulnerabilities.
 - Web: typecheck passed; full suite reported **24 files / 424 tests passed**; Cloud Demo production build passed with `VITE_CLOUD_DEMO=true`; production bundle security scan passed for one JavaScript asset.
 - Infrastructure unit/configuration tests reported **19/19 passed** and shell syntax checks **4/4 passed** with Git Bash configured. Docker and Podman were unavailable locally.
-- Native browser: the Chat-disabled profile passed during a two-profile `--cloud-demo` run. That invocation's fixture profile exposed stale test selectors; the test harness was corrected. A later `--cloud-demo --fixture-only` run passed the deterministic provider profile and its registered scenarios. The final state was not rerun as a single two-profile invocation.
+- Native browser history: an earlier paired run exposed stale selectors in the deterministic profile; after the harness fix, that profile passed separately with `--fixture-only`.
+- Follow-up on 2026-11-30: both the Chat-disabled and deterministic-provider profiles passed together in one `--cloud-demo` invocation against a fresh disposable PostgreSQL 18 database. The PostgreSQL cluster was stopped and removed after the run.
 - Browser test scope covered signup/sign-in, protected deep links, HttpOnly cookie handling, streamed multi-turn conversations, controls, history persistence on refresh, rename/search/delete, Skills, personalization, BYOK, mobile navigation/theme, session recovery, and Agent/mock gating. The fixture provider was local and made no Gemini call.
 - Evidence for each command, environment and limitation is in [test evidence](GIGA_TEST_EVIDENCE.md). These results are local; none is public-cloud acceptance.
 
@@ -45,7 +46,13 @@ is disabled.
 
 ## Remaining blockers and next actions
 
-1. Finish the release report, acceptance checklist, limitations and test evidence; reconcile README and this progress log.
+DigitalOcean read-only preflight on 2026-11-30 showed $0.00 month-to-date
+usage, a $0.00 estimated balance, and $5.00 Inference Cloud Trial credit.
+The Droplets page showed no current inventory, and the default project had no
+attached resources. No hosting budget, domain, SSH key, Gemini key/spend cap,
+or reviewed storage decision was available. See the deployment evidence file.
+
+1. Review the completed deployment guide, live evidence, report materials, demo script, and release-summary updates.
 2. Run `git diff --check`, review the exact documentation diff, and commit only the requested docs/README files.
 3. Complete the remaining 17T-65 Agent replay and stable-run/CI evidence; keep the issue In Progress until acceptance and review are complete.
 4. Obtain independent review, exact-candidate CI and the D16 Docker startup/restore drill.
