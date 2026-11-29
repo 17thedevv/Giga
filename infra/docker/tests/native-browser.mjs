@@ -14,12 +14,17 @@ import { createBrowserFixture } from './fixture-server.mjs';
 const flags = new Set(process.argv.slice(2));
 assert.ok([...flags].every(flag => ['--cloud-demo', '--fixture-only'].includes(flag)), 'Unknown native browser smoke option');
 assert.equal(process.env.GIGA_NATIVE_BROWSER_SMOKE, '1', 'Use an explicitly authorized disposable PostgreSQL database');
-const database = new URL(process.env.TEST_DATABASE_URL ?? 'invalid:');
+let database;
+try {
+  database = new URL(process.env.TEST_DATABASE_URL ?? '');
+} catch {
+  throw new Error('TEST_DATABASE_URL is missing or invalid');
+}
 assert.ok(['postgres:', 'postgresql:'].includes(database.protocol) &&
   ['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) &&
   /^\/[a-z0-9_]*test[a-z0-9_]*$/.test(database.pathname) &&
   !/prod|live|stag|main/.test(database.pathname),
-'TEST_DATABASE_URL must refer to a disposable PostgreSQL test database on loopback');
+  'TEST_DATABASE_URL must refer to a disposable PostgreSQL test database on loopback');
 
 const pool = createDatabasePool({ connectionString: database.href });
 try {

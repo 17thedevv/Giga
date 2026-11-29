@@ -315,8 +315,10 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
 
     if (cloudDemo) {
       assert.equal(await evaluate('!!' + query('button[aria-label="Coding Agent Workspace"]')), false, 'Cloud Demo hides Agent navigation');
+      await evaluate('localStorage.setItem("giga_api_mode", "mock")');
       await goto('/agent/runs/' + randomUUID(), 'document.body.textContent.includes("GigaAgent is unavailable")', 'Cloud Demo blocks a direct Agent deep link');
       assert.equal(await evaluate('!!' + query('.g-mode')), false, 'Cloud Demo cannot switch to synthetic fixtures');
+      assert.equal(await evaluate('localStorage.getItem("giga_api_mode")'), 'real', 'Cloud Demo replaces a previously stored fixture preference');
       checks.push('Cloud Demo Agent and mock-mode gates');
     }
 
