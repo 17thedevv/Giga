@@ -3,9 +3,9 @@
 **As of:** 2026-11-30 (Asia/Bangkok)
 **Classification:** **NOT READY — BLOCKERS REMAIN**
 **Branch:** `build/17t-12-release-closure`
-**CI-tested release revision:** `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469`
+**CI-tested release revision:** `065cd07318e9c3a2602cae6add982b19699f7d2e`
 **Runtime source tested:** `ddc752c95b5d09b67d3131545e3f02fca042f40f`
-**PR checkpoint:** #55 open, Draft, head `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469`
+**PR checkpoint:** #55 open, Draft, head `065cd07318e9c3a2602cae6add982b19699f7d2e`
 
 This record distinguishes local tests and account preflight from a public
 deployment. No Droplet was provisioned and no production or paid cloud writes
@@ -57,8 +57,8 @@ Sources: [Droplet pricing](https://www.digitalocean.com/pricing/droplets),
 | Chat provider | Deterministic local fixture only; no Gemini request or provider spend |
 | Browser | Local Chrome, loopback HTTP; no public deployment or HTTPS endpoint |
 | Docker / Podman availability on this workstation | Neither executable was present on PATH |
-| Exact-head GitHub Actions | **PASS** on `5d3b4f0`; backend, frontend, Git workflow and Docker Compose workflows all completed successfully |
-| Docker Compose config/build/start, migration upgrade, container roles/restart, HTTPS proxy, backup/restore | **PASS** in isolated GitHub Actions Docker run #25; see details below |
+| Exact-head GitHub Actions | **PASS** on `065cd07`; backend, frontend, Git workflow and Docker Compose workflows all completed successfully |
+| Docker Compose config/build/start, migration upgrade, container roles/restart, HTTPS proxy, backup/restore | **PASS** in isolated GitHub Actions Docker run #26; see details below |
 | PR #55 | Open, Draft; no review requested or claimed |
 | PR #49 / D16 independent gates | **PENDING** |
 | PR #53 operations changes | Separate open Draft stacked on PR #49; not integrated into this candidate |
@@ -83,13 +83,14 @@ local fixture evidence, not live-provider or deployed browser acceptance.
 ## Exact-head GitHub Actions evidence
 
 The release branch was published and PR #55 was open as Draft at the tested
-head `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469`. All four pull-request
-workflows completed successfully:
+head `065cd07318e9c3a2602cae6add982b19699f7d2e`. The migration smoke fix was
+introduced in commit `5d3b4f0`; the later documentation-only head also passed
+all four pull-request workflows:
 
-- [Backend CI run #119](https://github.com/17thedevv/Giga/actions/runs/46300769284) — success.
-- [Frontend CI run #93](https://github.com/17thedevv/Giga/actions/runs/46300769279) — success.
-- [Git workflow validation #283](https://github.com/17thedevv/Giga/actions/runs/46300769274) — success.
-- [Docker Compose smoke #25](https://github.com/17thedevv/Giga/actions/runs/46300769306) — success; redacted artifact `docker-smoke-5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469` (artifact ID `15324959260`, expires 2026-12-13).
+- [Backend CI run #120](https://github.com/17thedevv/Giga/actions/runs/46301908121) — success.
+- [Frontend CI run #94](https://github.com/17thedevv/Giga/actions/runs/46301908176) — success.
+- [Git workflow validation #284](https://github.com/17thedevv/Giga/actions/runs/46301908093) — success.
+- [Docker Compose smoke #26](https://github.com/17thedevv/Giga/actions/runs/46301908181) — success; redacted artifact `docker-smoke-065cd07318e9c3a2602cae6add982b19699f7d2e` (artifact ID `15326009167`, expires 2026-12-13).
 
 The Docker workflow passed 19 infrastructure configuration tests; clean
 multi-stage build and startup; fresh and migration-016 upgrade paths; role and

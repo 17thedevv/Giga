@@ -1,6 +1,6 @@
 # Giga known limitations
 
-**As of:** 2026-11-30 · **CI-tested release revision:** `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469`
+**As of:** 2026-11-30 · **CI-tested release revision:** `065cd07318e9c3a2602cae6add982b19699f7d2e`
 
 ## Release blockers
 
@@ -9,7 +9,7 @@
 - **No current deployment:** the candidate has no public URL or deployed FE/API SHA. No cloud resources were provisioned in this sprint.
 - **No live-provider acceptance:** all Chat browser streaming used a deterministic local fixture; no Gemini/provider response was requested. Real-provider error, latency, quota and cost behavior remain unverified.
 - **No public browser acceptance:** deployed HTTPS cookies, CSRF/CORS, session invalidation, account A/B isolation, cloud persistence/restart and secret redaction have not been tested on this exact candidate.
-- **Exact-head CI:** backend, frontend, Git workflow and Docker Compose Actions passed on release revision `5d3b4f0`. The later documentation refresh is not a runtime change; see exact run links in [test evidence](GIGA_TEST_EVIDENCE.md).
+- **Exact-head CI:** backend, frontend, Git workflow and Docker Compose Actions passed on release revision `065cd07`; see exact run links in [test evidence](GIGA_TEST_EVIDENCE.md).
 - **Docker and restore:** isolated GitHub Actions passed on the CI-tested release revision, including fresh/016-upgrade migrations through 019, role checks, restart persistence, disposable backup/restore and HTTPS. Docker/Podman remain unavailable locally; the independent D16 startup/restore drill is pending.
 - **No independent review:** no human peer review, cross-training sign-off or approval is claimed.
 

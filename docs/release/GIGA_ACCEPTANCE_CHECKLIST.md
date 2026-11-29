@@ -2,7 +2,7 @@
 
 **As of:** 2026-11-30
 
-**CI-tested release revision:** `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469` (PR #55, open Draft)
+**CI-tested release revision:** `065cd07318e9c3a2602cae6add982b19699f7d2e` (PR #55, open Draft)
 
 **Overall:** **NOT READY — BLOCKERS REMAIN**
 
@@ -24,7 +24,7 @@ All P0 rows below are required before claiming GigaChat demo acceptance.
 | Skills and personalization persistence/use | P0 | PASS (local fixture) | Exact-candidate deployed acceptance remains open. |
 | BYOK create, preference, validation, masking and delete | P0 | PASS (local fixture) | Confirm real provider use and no key exposure on exact deployed candidate; no live key was used in this sprint. |
 | Safe Markdown and browser/mobile recovery UX | P0 | PASS (local tests) | Local component/browser evidence only; public browser accessibility review remains open. |
-| Exact-candidate build, test CI and independent code review | P0 | CI PASS; REVIEW PENDING | Backend, frontend, workflow and Docker Actions passed on `5d3b4f0`; independent peer review remains pending. |
+| Exact-candidate build, test CI and independent code review | P0 | CI PASS; REVIEW PENDING | Backend, frontend, workflow and Docker Actions passed on `065cd07`; independent peer review remains pending. |
 | Docker HTTP/HTTPS, migration upgrade and restart persistence | P0 | PASS (isolated CI) | Docker Compose smoke passed on the release revision, including fresh/016-upgrade migrations through 019, roles, persistence, browser fixtures and HTTPS. |
 | Backup and disposable restore on current candidate | P0 | PASS (isolated CI); D16 PENDING | CI restored to a disposable database; complete the separate independent D16 rehearsal. |
 | Authorized public HTTPS deployment and real-provider streamed response | P0 | NOT RUN | No approved deploy/test environment was used; do not report a URL or live response. |

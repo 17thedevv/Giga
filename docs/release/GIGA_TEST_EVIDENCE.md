@@ -3,7 +3,7 @@
 **Evidence updated:** 2026-11-30
 
 **Release branch:** `build/17t-12-release-closure`
-**CI-tested release revision:** `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469`
+**CI-tested release revision:** `065cd07318e9c3a2602cae6add982b19699f7d2e`
 **Runtime source tested locally:** `ddc752c95b5d09b67d3131545e3f02fca042f40f`
 
 **GitHub `main` observed:** `7cacaaaa61cb7ee2542ad2d12b6a275a0f8d811c`
@@ -67,7 +67,7 @@ Gemini request or provider spend occurred.
 
 | Check | Status | Reason |
 | --- | --- | --- |
-| Exact-SHA GitHub Actions CI | PASS | All four workflows passed on `5d3b4f0`; see run links below |
+| Exact-SHA GitHub Actions CI | PASS | All four workflows passed on `065cd07`; see run links below |
 | Docker Compose build/start and HTTP/HTTPS smoke | PASS in CI; NOT RUN locally | Isolated GitHub Actions runner; Docker and Podman executables remain unavailable on this workstation |
 | Candidate backup and disposable restore | PASS in Docker CI | Isolated disposable database; independent D16 startup/restore rehearsal remains pending |
 | Public HTTPS browser acceptance | NOT RUN | No authorized deployment environment used |
@@ -94,14 +94,15 @@ release PR #55.
 
 ## Exact-revision GitHub Actions
 
-PR #55 was open as Draft at commit `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469`.
-Backend CI, Frontend CI, Git workflow validation and Docker Compose smoke all
-completed successfully on that commit:
+PR #55 was open as Draft at commit `065cd07318e9c3a2602cae6add982b19699f7d2e`.
+The smoke assertion fix was introduced in `5d3b4f0`; the subsequent
+documentation-only release head passed Backend CI, Frontend CI, Git workflow
+validation and Docker Compose smoke:
 
-- [Backend CI #119](https://github.com/17thedevv/Giga/actions/runs/46300769284)
-- [Frontend CI #93](https://github.com/17thedevv/Giga/actions/runs/46300769279)
-- [Git workflow validation #283](https://github.com/17thedevv/Giga/actions/runs/46300769274)
-- [Docker Compose smoke #25 and its redacted artifact](https://github.com/17thedevv/Giga/actions/runs/46300769306) — artifact ID `15324959260`, expires 2026-12-13.
+- [Backend CI #120](https://github.com/17thedevv/Giga/actions/runs/46301908121)
+- [Frontend CI #94](https://github.com/17thedevv/Giga/actions/runs/46301908176)
+- [Git workflow validation #284](https://github.com/17thedevv/Giga/actions/runs/46301908093)
+- [Docker Compose smoke #26 and its redacted artifact](https://github.com/17thedevv/Giga/actions/runs/46301908181) — artifact ID `15326009167`, expires 2026-12-13.
 
 Docker CI passed the fresh-database and upgrade-from-016 startup checks through
 migration 019; PostgreSQL role and denied-write checks; restart persistence;

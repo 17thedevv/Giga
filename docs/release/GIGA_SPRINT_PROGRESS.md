@@ -1,6 +1,6 @@
 # Giga final sprint progress
 
-**Checkpoint:** 2026-11-30 · **CI-tested release revision:** `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469` · **Classification:** NOT READY — BLOCKERS REMAIN
+**Checkpoint:** 2026-11-30 · **CI-tested release revision:** `065cd07318e9c3a2602cae6add982b19699f7d2e` · **Classification:** NOT READY — BLOCKERS REMAIN
 
 ## Baseline and integration
 
@@ -34,7 +34,7 @@ is disabled.
 - Infrastructure unit/configuration tests reported **19/19 passed** and shell syntax checks **4/4 passed** with Git Bash configured. Docker and Podman were unavailable locally.
 - Native browser history: an earlier paired run exposed stale selectors in the deterministic profile; after the harness fix, that profile passed separately with `--fixture-only`.
 - Follow-up on 2026-11-30: both the Chat-disabled and deterministic-provider profiles passed together in one `--cloud-demo` invocation against a fresh disposable PostgreSQL 18 database. The PostgreSQL cluster was stopped and removed after the run.
-- Exact-revision GitHub Actions on `5d3b4f0`: backend, frontend, Git workflow validation and Docker Compose smoke all passed. Docker CI passed clean build/startup, fresh and 016-upgrade migrations, role boundaries, restart persistence, disposable backup/restore, browser fixtures, operations checks and HTTPS. The artifact is linked in [test evidence](GIGA_TEST_EVIDENCE.md).
+- Exact-revision GitHub Actions on `065cd07`: backend, frontend, Git workflow validation and Docker Compose smoke all passed. Docker CI passed clean build/startup, fresh and 016-upgrade migrations, role boundaries, restart persistence, disposable backup/restore, browser fixtures, operations checks and HTTPS. The artifact is linked in [test evidence](GIGA_TEST_EVIDENCE.md).
 - Browser test scope covered signup/sign-in, protected deep links, HttpOnly cookie handling, streamed multi-turn conversations, controls, history persistence on refresh, rename/search/delete, Skills, personalization, BYOK, mobile navigation/theme, session recovery, and Agent/mock gating. The fixture provider was local and made no Gemini call.
 - Local command evidence is in [test evidence](GIGA_TEST_EVIDENCE.md); GitHub Actions results are linked there separately. CI and local fixtures are not public-cloud acceptance.
 
@@ -43,7 +43,7 @@ is disabled.
 - PR #49: open, Draft; head `35321bcd8291b7d234e7a406add7d6fe08135de2`; independent review and D16 remain pending. Historical Docker/CI evidence is from a different revision and its artifact expired 2026-11-23.
 - PR #53: open, Draft; head `d3711fb58775bd726650907c0573e69be465b111`; still based on PR #49 and not included in this candidate.
 - PR #54: open, Draft; head `19962acd3791b7061cec6afd2bc648df0d372293`; Agent-only and excluded from the Chat candidate.
-- PR #55: open, Draft; release branch published; CI-tested head `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469`; no review has been requested or claimed.
+- PR #55: open, Draft; release branch published; CI-tested head `065cd07318e9c3a2602cae6add982b19699f7d2e`; no review has been requested or claimed.
 - Linear 17T-12: In Progress. 17T-92: In Progress. 17T-87: Todo. 17T-54: In Review.
 - Linear 17T-65 browser E2E is In Progress; assignee is unchanged. Docker CI now records the Chat/browser and HTTPS fixture journeys, while Agent blank-workspace/run replay and repeated stable-run evidence remain outstanding.
 

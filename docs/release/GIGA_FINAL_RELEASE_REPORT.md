@@ -4,7 +4,7 @@
 
 **Release branch:** `build/17t-12-release-closure`
 
-**CI-tested release revision:** `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469` (PR #55, open Draft)
+**CI-tested release revision:** `065cd07318e9c3a2602cae6add982b19699f7d2e` (PR #55, open Draft)
 
 **Runtime source tested locally:** `ddc752c95b5d09b67d3131545e3f02fca042f40f`
 
