@@ -40,10 +40,10 @@ is disabled.
 
 ## External status checked
 
-- PR #49: open, Draft; head `35321bcd8291b7d234e7a406add7d6fe08135de2`; independent review and D16 remain pending. Historical Docker/CI evidence is from a different revision and its artifact expired 2026-11-23.
+- PR #49: open, Draft; head `35321bcd8291b7d234e7a406add7d6fe08135de2`; exact-head Backend/Docker/Git Workflow passed. Review requested from `17thedevv`; formal review and D16 remain pending.
 - PR #53: open, Draft; head `d3711fb58775bd726650907c0573e69be465b111`; stacked on PR #49 and diverged from #55. The candidate has a newer operations implementation; remaining 17T-87 scope is open.
 - PR #54: open, Draft; head `19962acd3791b7061cec6afd2bc648df0d372293`; Agent-only and excluded from the Chat candidate.
-- PR #55: open, Draft; release branch published; CI-tested head `275894658225bc01a31454bc8a783d3307a00a34`; no review has been requested or claimed.
+- PR #55: open, Draft; code checkpoint `275894658225bc01a31454bc8a783d3307a00a34`; documentation checkpoint `663ebccd070586da803ca78bdfc0709512c74fbe` passed all four exact-head workflows. Review requested from `Edtc235200732-create`; formal review remains pending. Check the latest PR SHA before deployment.
 - Linear 17T-12: In Progress. 17T-92: In Progress. 17T-87: Todo. 17T-54: In Review.
 - Linear 17T-65 browser E2E is In Progress; assignee is unchanged. Docker CI now records the Chat/browser and HTTPS fixture journeys, while Agent blank-workspace/run replay and repeated stable-run evidence remain outstanding.
 
@@ -52,8 +52,10 @@ is disabled.
 DigitalOcean read-only preflight on 2026-11-30 showed $0.00 month-to-date
 usage, a $0.00 estimated balance, and $5.00 Inference Cloud Trial credit.
 The Droplets page showed no current inventory, and the default project had no
-attached resources. No hosting budget, domain, SSH key, Gemini key/spend cap,
-or reviewed storage decision was available. See the deployment evidence file.
+attached resources. The owner later conditionally approved USD 40 inclusive
+for a seven-day academic demo and the bounded self-managed storage policy.
+Domain/TLS, SSH, Gemini ceilings, backup-host details, reviewer approval, and
+D16 remain pending. See the deployment evidence file.
 
 1. Obtain independent peer review on PR #55; keep it Draft until review is complete.
 2. Complete the remaining 17T-65 Agent replay and stable-run/CI evidence; keep the issue In Progress until acceptance and review are complete.

@@ -5,7 +5,7 @@
 **Branch:** `build/17t-12-release-closure`
 **CI-tested release revision:** `275894658225bc01a31454bc8a783d3307a00a34`
 **Runtime source tested:** `ddc752c95b5d09b67d3131545e3f02fca042f40f`
-**PR checkpoint:** #55 open, Draft, head `275894658225bc01a31454bc8a783d3307a00a34`; the next reviewed deployment candidate must be rechecked after approval-package documentation changes.
+**PR checkpoint:** #55 open, Draft at previously verified documentation checkpoint `663ebccd070586da803ca78bdfc0709512c74fbe`; code checkpoint `275894658225bc01a31454bc8a783d3307a00a34`. Verify the exact current head and its checks before deployment.
 
 This record distinguishes local tests and account preflight from a public
 deployment. No Droplet was provisioned and no production or paid cloud writes
@@ -39,7 +39,11 @@ On 2026-11-30, DigitalOcean's public pricing page showed a Basic 2 vCPU / 4 GiB
 Droplet at $24/month ($0.03571/hour), 80 GiB SSD and 4,000 GiB outbound
 transfer. Singapore (SGP1) was listed as available. Weekly backups were listed
 at 20% of Droplet price, daily backups at 30%, and snapshots at $0.06/GB-month.
-The base Spaces subscription is listed at $5/month, making the proposed Droplet-plus-backup-storage subtotal $29/month before taxes, domain or Gemini. Cloud Firewalls and Monitoring are listed at no additional charge. The pricing page and account selector must be checked again before deployment; there is no account quote or approved budget in this evidence.
+The owner explicitly approved a USD 40 inclusive total for a seven-day academic demo, conditional on the remaining human and operator gates. At the listed $0.03571/hour rate, the Droplet alone is about $6 for 168 hours; domain, Gemini, taxes and other applicable costs must fit the inclusive amount. No Spaces or other paid DigitalOcean add-on is approved. Cloud Firewalls and Monitoring are listed at no additional charge. The order page must be checked before provisioning; this is not an account quote or a provider-enforced spending cap.
+
+## Owner approval status
+
+On 2026-11-30 (Asia/Bangkok), the 17T-12 project owner explicitly approved the bounded USD 40/seven-day policy, synthetic-only data, self-managed PostgreSQL, Agent disabled, RPO 24 hours, RTO 60 minutes, and encrypted daily plus pre-demo backups to an operator-controlled machine. The approval is recorded conditionally in [ADR-009](../decisions/ADR-009-academic-demo-storage-boundary.md). Exact dates, retention, host/path, encryption/key recovery, SSH source/key, hostname/TLS, Gemini ceilings, and independent reviewer approval remain pending. No resource was created.
 
 Sources: [Droplet pricing](https://www.digitalocean.com/pricing/droplets), [regional availability](https://docs.digitalocean.com/platform/regional-availability/), [Spaces pricing](https://docs.digitalocean.com/products/spaces/details/pricing/), [backup pricing](https://docs.digitalocean.com/products/backups/details/pricing/), [snapshot pricing](https://docs.digitalocean.com/products/snapshots/details/), [Cloud Firewall details](https://docs.digitalocean.com/products/networking/firewalls/details/), and [Insights pricing](https://docs.digitalocean.com/products/insights/details/pricing/).
 
@@ -52,9 +56,9 @@ Sources: [Droplet pricing](https://www.digitalocean.com/pricing/droplets), [regi
 | Chat provider | Deterministic local fixture only; no Gemini request or provider spend |
 | Browser | Local Chrome, loopback HTTP; no public deployment or HTTPS endpoint |
 | Docker / Podman availability on this workstation | Neither executable was present on PATH |
-| Exact-head GitHub Actions | **PASS** on `2758946`; backend, frontend, Git workflow and Docker Compose workflows all completed successfully |
+| Exact-head GitHub Actions | **PASS** on code checkpoint `2758946` and documentation checkpoint `663ebcc`; all four required workflows succeeded on both |
 | Docker Compose config/build/start, migration upgrade, container roles/restart, HTTPS proxy, backup/restore | **PASS** in isolated GitHub Actions Docker run #27; see details below |
-| PR #55 | Open, Draft; no review requested or claimed; independent approval remains pending |
+| PR #55 | Open, Draft; independent review requested from `Edtc235200732-create`; formal review remains pending |
 | PR #49 / D16 independent gates | **PENDING** |
 | PR #53 operations changes | Separate, diverged Draft stacked on PR #49; its latest commit is not an ancestor of #55, while #55 contains newer operations/readiness code and smoke coverage. Broader 17T-87 acceptance remains open. |
 | PR #54 | Agent-only Draft, outside GigaChat release scope |
@@ -77,15 +81,18 @@ local fixture evidence, not live-provider or deployed browser acceptance.
 
 ## Exact-head GitHub Actions evidence
 
-The release branch was published and PR #55 was open as Draft at the tested
-head `275894658225bc01a31454bc8a783d3307a00a34`. The migration smoke fix was
-introduced in commit `5d3b4f0`; the later documentation-only head also passed
-all four pull-request workflows:
+The release branch was published and PR #55 was open as Draft at code
+checkpoint `275894658225bc01a31454bc8a783d3307a00a34`. That checkpoint passed
+the four runs below. The subsequent documentation checkpoint
+`663ebccd070586da803ca78bdfc0709512c74fbe` also passed all four exact-head
+workflows. Later documentation changes must be checked on their resulting PR SHA.
 
 - [Backend CI run #121](https://github.com/17thedevv/Giga/actions/runs/46302485767) — success.
 - [Frontend CI run #95](https://github.com/17thedevv/Giga/actions/runs/46302485845) — success.
 - [Git workflow validation #285](https://github.com/17thedevv/Giga/actions/runs/46302485843) — success.
 - [Docker Compose smoke #27](https://github.com/17thedevv/Giga/actions/runs/46302485842) — success; redacted artifact `docker-smoke-275894658225bc01a31454bc8a783d3307a00a34` (artifact ID `15326741040`, expires 2026-12-13).
+
+Current-head runs: [Backend #122](https://github.com/17thedevv/Giga/actions/runs/46307106025), [Frontend #96](https://github.com/17thedevv/Giga/actions/runs/46307106114), [Git Workflow #287](https://github.com/17thedevv/Giga/actions/runs/46307106047), and [Docker Compose smoke #28](https://github.com/17thedevv/Giga/actions/runs/46307106031) — all success.
 
 The Docker workflow passed 19 infrastructure configuration tests; clean
 multi-stage build and startup; fresh and migration-016 upgrade paths; role and
@@ -102,7 +109,7 @@ deployment or independent D16 review.
 
 | Requirement | Status / evidence needed |
 | --- | --- |
-| Droplet and Ubuntu 24.04 configuration | NOT PROVISIONED; approved budget required |
+| Droplet and Ubuntu 24.04 configuration | NOT PROVISIONED; owner-approved conditional budget exists, but operator gates remain |
 | Cloud Firewall and reachable ports | NOT CONFIGURED / NOT VERIFIED |
 | DNS and trusted TLS | NOT PROVIDED / NOT VERIFIED |
 | Running containers and database migration | NOT RUN |

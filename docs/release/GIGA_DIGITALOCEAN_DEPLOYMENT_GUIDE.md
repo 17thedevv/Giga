@@ -1,6 +1,6 @@
 # Giga DigitalOcean deployment guide
 
-**Status:** Prepared; deployment is not authorized or live as of 2026-11-30.
+**Status:** Owner approved the bounded USD 40/seven-day plan conditionally; deployment remains blocked and is not live as of 2026-11-30.
 
 See the [consolidated operator checklist](../cloud/runbooks/DO_FINAL_OPERATOR_CHECKLIST_V1.md) and [proposed academic-demo storage decision](../decisions/ADR-009-academic-demo-storage-boundary.md).
 
@@ -25,25 +25,28 @@ wallet showed $0.00 available. The Droplets page showed its introductory
 with no attached resources. No Droplet or hosting URL was found. These checks
 do not prove that every resource category in the account is empty.
 
-No budget approval, hostname/DNS record, operator SSH key, Gemini API key or
-provider spend limit was provided. No paid resource was created. The account
-preflight is recorded in [live deployment evidence](GIGA_LIVE_DEPLOYMENT_EVIDENCE.md).
+The owner subsequently approved a USD 40 inclusive seven-day demo budget and
+the bounded academic storage policy, conditionally on the remaining gates.
+Hostname/DNS or trusted TLS, SSH key/source range, Gemini quota/spend ceilings,
+and the reachable encrypted backup destination are not provided. No paid
+resource was created. See [live deployment evidence](GIGA_LIVE_DEPLOYMENT_EVIDENCE.md).
 
 ## Cost estimate and target
 
 The public DigitalOcean pricing page listed the Basic Droplet 2 vCPU / 4 GiB
 configuration at **$24/month** or **$0.03571/hour**, with 80 GiB SSD and 4,000
-GiB outbound transfer included, when checked on 2026-11-30. This is a planning
-estimate only; it is not an account quote or approved spend limit. Singapore
+GiB outbound transfer included, when checked on 2026-11-30. Seven days of
+continuous runtime is about $6 at that list rate. This is not an account quote.
+The owner approved an inclusive USD 40 total for the seven-day demo, conditional
+on the remaining gates; Singapore
 (SGP1) appeared in the provider's availability list. Check the account's
 region/plan selector again before ordering. [Droplet pricing](https://www.digitalocean.com/pricing/droplets) ·
 [Droplet availability](https://docs.digitalocean.com/products/droplets/details/availability/).
 
-Budget separately for off-host storage, domain registration, Gemini usage, and traffic beyond included transfer. DigitalOcean Spaces is listed at $5/month for its base subscription; with the $24 Droplet the proposed base subtotal is $29/month before taxes, domain or Gemini. The $30 proposal therefore needs an inclusive owner-approved ceiling that covers all applicable charges. The public page lists
-weekly Droplet backups at 20% of Droplet cost, daily backups at 30%, and
-snapshots at $0.06/GB-month. DigitalOcean Cloud Firewalls have no additional
-charge. Platform metrics are not billable ingestion, while logs/traces can
-exceed the included allowance and incur charges. [Droplet pricing](https://www.digitalocean.com/pricing/droplets) ·
+The USD 40 total must cover any taxes, domain, Gemini, and transfer overages.
+The owner did not approve DigitalOcean Spaces, managed databases, Droplet
+backups, snapshots, or other paid services. DigitalOcean Cloud Firewalls and
+Monitoring are listed free; log/trace ingestion can incur charges. [Droplet pricing](https://www.digitalocean.com/pricing/droplets) ·
 [Firewall pricing](https://docs.digitalocean.com/products/networking/firewalls/details/) ·
 [Insights pricing](https://docs.digitalocean.com/products/insights/details/pricing/).
 
@@ -55,9 +58,9 @@ reviewed storage-policy decision before treating this as production-ready.
 
 ## Required gates before deployment
 
-All of the following are still open:
+The owner-approved budget is recorded; the following gates are still open:
 
-1. Approve the recurring Droplet and associated service budget.
+1. Confirm the current account order price and keep all demo charges within the approved USD 40 inclusive total; do not add unapproved paid services.
 2. Provide an approved domain/hostname and DNS control, or a reviewed trusted
    TLS alternative.
 3. Provide a dedicated operator SSH public key and confirm off-host encrypted

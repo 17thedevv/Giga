@@ -31,7 +31,7 @@ and [ADR-003](docs/decisions/ADR-003-agentic-workspace-and-isolated-runtime.md).
 Giga uses React and Vite, a Node.js/TypeScript Hono API, PostgreSQL, and
 Server-Sent Events. The repository includes a Docker Compose deployment design
 with Nginx, a one-shot migration service, separated PostgreSQL roles, persistent database storage, and backup and disposable-restore scripts. No live DigitalOcean deployment is verified; see the [current deployment evidence](docs/release/GIGA_LIVE_DEPLOYMENT_EVIDENCE.md) and the [final operator checklist](docs/cloud/runbooks/DO_FINAL_OPERATOR_CHECKLIST_V1.md).
-The reviewed default project had no attached resource rows, and no hosting budget is approved; the displayed trial credit is for Inference Cloud. See the [cloud runbooks](docs/cloud/runbooks/README.md),
+The current deployment status and outstanding acceptance gates are recorded in the [cloud runbooks](docs/cloud/runbooks/README.md),
 [DigitalOcean deployment guide](docs/release/GIGA_DIGITALOCEAN_DEPLOYMENT_GUIDE.md), and
 [deployment evidence](docs/release/GIGA_LIVE_DEPLOYMENT_EVIDENCE.md).
 

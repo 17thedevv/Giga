@@ -5,7 +5,7 @@
 **Evidence status:** account preflight and local browser evidence exist; public
 deployment evidence does not.
 
-The current list estimate is $24/month for the 2-vCPU/4-GiB/80-GiB Basic Droplet plus $5/month for the base Spaces subscription proposed for off-host backups: $29 before taxes, domain registration, Gemini use, or overages. The proposed $30 monthly ceiling is not approved and is not a complete inclusive budget. Firewalls and platform monitoring are listed as free; alerts are notifications, not spending caps. See the linked official pricing sources in the deployment guide.
+The owner explicitly approved a USD 40 inclusive total budget for a seven-day academic demo, conditionally on the remaining operator inputs and independent gates. The listed Basic Droplet price is $0.03571/hour (about $6 for 168 hours); no Spaces, managed database, snapshot, or paid backup service is approved. Domain, Gemini, tax and other costs must remain within the inclusive total. Firewalls and platform monitoring are listed as free; alerts are notifications, not spending caps. See the deployment guide for current official pricing sources.
 
 Use this as the evidence-backed outline for the academic report. The final
 report must retain the distinction between planned architecture, local test
@@ -73,9 +73,9 @@ and [region availability](https://docs.digitalocean.com/products/droplets/detail
 
 **Suitability discussion:** DigitalOcean provides general-purpose Linux VMs,
 network firewalling and account-level resource monitoring suitable for a
-small demonstration. The candidate still needs a reviewed durable-storage
-decision, exact plan confirmation, budget approval, and live acceptance before
-claiming suitability from operational evidence.
+small demonstration. The owner approved the bounded storage policy and budget
+conditionally; independent storage review, exact operator inputs, and live
+acceptance remain necessary before claiming operational suitability.
 
 ## 3. Team responsibilities
 
@@ -138,9 +138,10 @@ secure public cookies, or hosting cost.
 
 The code candidate has meaningful local GigaChat behavior and the paired
 browser profiles pass. The cloud release remains **NOT READY — BLOCKERS REMAIN**
-because no budget, domain, SSH key or provider key/spend cap was supplied;
-exact-candidate Docker/CI, independent review, D16, managed storage decision,
-public HTTPS, real Gemini acceptance, and cloud restore evidence are outstanding.
+because domain, SSH source/key, Gemini quota/spend cap, off-host backup
+destination, independent review, D16, public HTTPS, real Gemini acceptance,
+and cloud restore evidence are outstanding. The owner-approved budget and
+storage exception remain conditional on the independent gates.
 
 Future work, after separate review, includes managed durable storage, stronger
 deployment monitoring and cost controls, provider quotas, and a separately

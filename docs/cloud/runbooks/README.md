@@ -17,4 +17,4 @@ This folder will contain reproducible instructions for deployment, health checks
 - [DigitalOcean Droplet Docker deployment runbook](DO_DROPLET_DEPLOY_V1.md) — release-candidate procedure for Giga Cloud Demo v1, tracked by 17T-12; [architecture overview](../GIGA_CLOUD_DEMO_V1_ARCHITECTURE.md), [demo script](../GIGA_CLOUD_DEMO_V1_SCRIPT.md), and [readiness evidence](../../evidence/17T-12-cloud-demo-v1.md).
 - [Render deployment and verification runbook](RENDER_API_DEPLOY_V0.1.md) — historical DRAFT, tracked by 17T-12; [historical Render evidence](../../evidence/17T-12-demo-deployment.md).
 
-**Status:** draft procedures and preflight evidence only; no live DigitalOcean deployment. Budget, storage policy, domain, SSH, Gemini limits, independent review, and D16 sign-off remain pending.
+**Status:** no live DigitalOcean deployment. The owner conditionally approved USD 40 inclusive for seven days; exact dates, retention, backup destination, SSH, domain/TLS, Gemini limits, independent review, and D16 sign-off remain pending.

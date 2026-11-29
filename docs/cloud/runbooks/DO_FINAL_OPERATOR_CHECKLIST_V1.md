@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Preflight only. No resources are authorized by this checklist. |
+| Status | Owner conditionally approved USD 40 inclusive for seven days; reviewer and operator gates remain. No resource is authorized until those gates close. |
 | Canonical procedure | [Droplet deployment runbook](DO_DROPLET_DEPLOY_V1.md) |
 | Storage decision | [Proposed ADR-009](../../decisions/ADR-009-academic-demo-storage-boundary.md) |
 | Release issue | [17T-12](https://linear.app/17thedev/issue/17T-12/demo-deployment-and-end-to-end-verification-gigachat-full-giga-v02) |
@@ -11,11 +11,9 @@ Complete and record each approval before taking the corresponding action. Keep c
 
 ## 1. Candidate and repository gates
 
-- [x] PR #55 source checkpoint <code>275894658225bc01a31454bc8a783d3307a00a34</code> was verified open, Draft, mergeable, and with all four required GitHub Actions workflows successful.
-- [ ] Confirm required workflows on the exact final reviewed candidate after this approval-package documentation is committed.
-- [ ] Independent human review of PR #49, including closure of its technical comments.
+- [x] PR #55 documentation checkpoint <code>663ebccd070586da803ca78bdfc0709512c74fbe</code> was open and Draft; all four exact-head workflows passed. The code checkpoint is <code>275894658225bc01a31454bc8a783d3307a00a34</code>. Verify workflows against the latest PR SHA before deployment.
+- [ ] Independent formal review of PR #49 by <code>17thedevv</code> and PR #55 by <code>Edtc235200732-create</code>; requests are open, submissions pending.
 - [ ] D16 startup, restart-persistence, backup and disposable-restore rehearsal performed and signed by two humans; see the [D16 record](../../evidence/17T-92-d16-rehearsal.md).
-- [ ] Independent human review of PR #55 and the deployment package.
 - [ ] Review the #53 dependency boundary: #53 remains a separate Draft and its latest head is not an ancestor of #55. The #55 candidate carries the post-start ACL regression: revoking each CRUD grant on public.sessions and database CONNECT makes readiness return 503 while liveness stays 200; restoring grants recovers readiness without restarting API. Broader 17T-87 audit and live Agent cost-reconciliation scope remains open.
 - [ ] Confirm the exact reviewed Git SHA is the one copied to the Droplet. Do not deploy a local uncommitted tree.
 
@@ -23,21 +21,21 @@ Complete and record each approval before taking the corresponding action. Keep c
 
 | Decision | Proposed value | Owner approval / evidence |
 | --- | --- | --- |
-| Droplet | Ubuntu 24.04 LTS, Basic, 2 vCPU, 4 GiB RAM, 80 GiB SSD, Singapore (SGP1) | Pending |
-| Droplet monthly price | $24/month, $0.03571/hour listed; 4,000 GiB transfer included | Re-check at order time; pending |
-| Off-host backup destination | A named, private storage destination; DigitalOcean Spaces is currently listed at $5/month for its base subscription | Destination and recurring-cost approval pending |
-| Proposed base subtotal | $29/month before taxes, domain, Gemini, and any other charges | Owner must set an inclusive ceiling; pending |
-| Total authorized monthly maximum | Must include tax, domain if applicable, backup storage, model usage, transfer overages, and every recurring item | Pending |
-| Demo time window and teardown plan | Start/end dates, data retention, and person authorized to stop or delete resources | Pending |
+| Droplet | Ubuntu 24.04 LTS, Basic, 2 vCPU, 4 GiB RAM, 80 GiB SSD, Singapore (SGP1) | Owner approved conditionally; re-check exact order configuration |
+| Droplet price | $0.03571/hour listed (about $6 for 168 hours); 4,000 GiB transfer included | Confirm current order price; $40 inclusive seven-day demo budget owner-approved conditionally in ADR-009 |
+| Off-host backup destination | Operator-controlled machine; no Spaces or paid DigitalOcean backup | Host, path, reachability, encryption/key custody, retention, and incremental cost pending |
+| Inclusive total demo budget | USD 40 for seven days, including DigitalOcean, taxes, domain, Gemini, and other applicable charges | Owner approved; actual charges and provider ceilings still need to fit this total |
+| Demo window and teardown plan | Seven-day duration | Exact start/end dates, retention date, named operator, and teardown action pending |
 
-Cloud Firewalls and DigitalOcean Monitoring are currently listed as free. Droplet backups and snapshots are paid add-ons and are not included. Do not create a managed database, Volume, snapshot, automated Droplet backup, or additional service unless the owner separately approves its exact cost and purpose. Confirm plan, image, region, transfer, taxes and current billing terms in the account UI before purchase. Avoid relying on introductory trial credit.
+Cloud Firewalls and DigitalOcean Monitoring are currently listed as free. Owner approval excludes Spaces, managed databases, Droplet backups, snapshots, and other paid services. Confirm plan, image, region, transfer, taxes and current billing terms in the account UI; the USD 40 inclusive budget is not a provider-enforced hard cap. Do not rely on introductory trial credit.
 
 ## 3. Storage and data policy
 
-- [ ] Project owner and independent reviewer approve ADR-009, or reject it and select a separately authorized managed-storage plan.
-- [ ] Record demo window, data deletion date, backup schedule, RPO and RTO.
+- [x] Owner approved the bounded non-production storage policy in ADR-009, conditional on independent-review sign-off and completion of operational fields.
+- [ ] Independent reviewer signs ADR-009.
+- [ ] Record exact demo dates, deletion date, backup schedule, RPO, RTO, and named operator. Owner-approved values: 7 days, daily plus pre-demo backup, RPO 24 hours, RTO 60 minutes.
 - [ ] Confirm only synthetic accounts and demonstration content will be used.
-- [ ] Name the off-host destination, estimated recurring/usage cost, encryption method, key custodian, recovery procedure, access policy and retention.
+- [ ] Name the operator-controlled off-host machine and path; record reachability/access, incremental cost, encryption method, key custodian, recovery procedure, and retention.
 - [ ] Confirm one successful encrypted off-host copy and disposable restore before public demonstration.
 - [ ] Keep PostgreSQL private to the Compose network; never expose port 5432.
 
