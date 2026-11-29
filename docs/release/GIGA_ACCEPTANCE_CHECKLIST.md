@@ -2,7 +2,7 @@
 
 **As of:** 2026-11-30
 
-**Candidate:** `ddc752c95b5d09b67d3131545e3f02fca042f40f`
+**CI-tested release revision:** `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469` (PR #55, open Draft)
 
 **Overall:** **NOT READY — BLOCKERS REMAIN**
 
@@ -24,9 +24,9 @@ All P0 rows below are required before claiming GigaChat demo acceptance.
 | Skills and personalization persistence/use | P0 | PASS (local fixture) | Exact-candidate deployed acceptance remains open. |
 | BYOK create, preference, validation, masking and delete | P0 | PASS (local fixture) | Confirm real provider use and no key exposure on exact deployed candidate; no live key was used in this sprint. |
 | Safe Markdown and browser/mobile recovery UX | P0 | PASS (local tests) | Local component/browser evidence only; public browser accessibility review remains open. |
-| Exact-candidate build, test CI and independent code review | P0 | PENDING | Check the latest published release PR head for CI; independent peer review remains pending. |
-| Docker HTTP/HTTPS, migration upgrade and restart persistence | P0 | NOT RUN for this candidate | Docker/Podman unavailable locally. Historical PR #49 CI is on `01c21d2…`, not candidate HEAD. |
-| Backup and disposable restore on current candidate | P0 | NOT RUN | Run using exact candidate and a disposable target; preserve production data. |
+| Exact-candidate build, test CI and independent code review | P0 | CI PASS; REVIEW PENDING | Backend, frontend, workflow and Docker Actions passed on `5d3b4f0`; independent peer review remains pending. |
+| Docker HTTP/HTTPS, migration upgrade and restart persistence | P0 | PASS (isolated CI) | Docker Compose smoke passed on the release revision, including fresh/016-upgrade migrations through 019, roles, persistence, browser fixtures and HTTPS. |
+| Backup and disposable restore on current candidate | P0 | PASS (isolated CI); D16 PENDING | CI restored to a disposable database; complete the separate independent D16 rehearsal. |
 | Authorized public HTTPS deployment and real-provider streamed response | P0 | NOT RUN | No approved deploy/test environment was used; do not report a URL or live response. |
 | Native browser profiles together | P0 | PASS (local) | Both Chat-disabled and deterministic-provider profiles passed together on 2026-11-30 against disposable PostgreSQL. This does not satisfy public HTTPS or real-provider gates. |
 
@@ -55,9 +55,7 @@ SHAs, timestamp with timezone, action, expected and actual result, status,
 redacted evidence link, operator, reviewer and blockers. Never include live
 credentials or private conversation content.
 
-1. Publish the reviewed issue-based candidate branch/PR and run CI on its exact SHA.
-2. Obtain independent peer review; do not treat author checks as peer approval.
-3. Run Docker Compose config/build, clean startup and populated upgrade, HTTP and HTTPS browser cases, role checks, restart persistence, backup and disposable restore.
-4. Complete the independent D16 startup/restore rehearsal recorded in the PR #49 runbook.
-5. Deploy to an authorized, budget-approved test environment; verify public HTTPS auth/CSRF, account A/B, real provider streaming, persistence, errors and bounded usage.
-6. Keep the Full Giga decision separate. Enable no real Agent execution until ADR-003, threat model, isolated execution, quota and artifact gates pass.
+1. Keep PR #55 in Draft until independent peer review is complete; do not treat author checks or CI as peer approval.
+2. Complete the independent D16 startup/restore rehearsal recorded in the PR #49 runbook.
+3. Deploy only to an approved, budgeted test environment; collect public HTTPS and bounded real-provider evidence.
+4. Keep the Full Giga decision separate. Enable no real Agent execution until ADR-003, threat model, isolated execution, quota and artifact gates pass.

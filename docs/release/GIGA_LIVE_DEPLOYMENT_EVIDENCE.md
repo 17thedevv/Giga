@@ -3,8 +3,9 @@
 **As of:** 2026-11-30 (Asia/Bangkok)
 **Classification:** **NOT READY — BLOCKERS REMAIN**
 **Branch:** `build/17t-12-release-closure`
+**CI-tested release revision:** `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469`
 **Runtime source tested:** `ddc752c95b5d09b67d3131545e3f02fca042f40f`
-**Checkout HEAD at this evidence refresh:** `66073471784b82e8398b7f0b8022233a0b659c2e`
+**PR checkpoint:** #55 open, Draft, head `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469`
 
 This record distinguishes local tests and account preflight from a public
 deployment. No Droplet was provisioned and no production or paid cloud writes
@@ -55,9 +56,10 @@ Sources: [Droplet pricing](https://www.digitalocean.com/pricing/droplets),
 | Disposable database | Fresh PostgreSQL 18 cluster in a newly created workspace temp directory; migrations 001–019 applied; server stopped and temp directory removed |
 | Chat provider | Deterministic local fixture only; no Gemini request or provider spend |
 | Browser | Local Chrome, loopback HTTP; no public deployment or HTTPS endpoint |
-| Docker / Podman availability | Neither executable was present on PATH |
-| Docker Compose config/build/start, migration upgrade, container roles/restart, HTTPS proxy, backup/restore | **NOT RUN**; Docker Engine/Podman unavailable |
-| Exact-HEAD GitHub Actions | Check the latest release PR head; do not infer from historical PR #49 CI |
+| Docker / Podman availability on this workstation | Neither executable was present on PATH |
+| Exact-head GitHub Actions | **PASS** on `5d3b4f0`; backend, frontend, Git workflow and Docker Compose workflows all completed successfully |
+| Docker Compose config/build/start, migration upgrade, container roles/restart, HTTPS proxy, backup/restore | **PASS** in isolated GitHub Actions Docker run #25; see details below |
+| PR #55 | Open, Draft; no review requested or claimed |
 | PR #49 / D16 independent gates | **PENDING** |
 | PR #53 operations changes | Separate open Draft stacked on PR #49; not integrated into this candidate |
 | PR #54 | Agent-only Draft, outside GigaChat release scope |
@@ -77,6 +79,28 @@ links, HttpOnly session handling, multi-turn fixture SSE and persistence,
 controls, history, Skills, personalization, BYOK fixture behavior, session
 recovery, responsive navigation, and the Cloud Demo Agent/mock gate. This is
 local fixture evidence, not live-provider or deployed browser acceptance.
+
+## Exact-head GitHub Actions evidence
+
+The release branch was published and PR #55 was open as Draft at the tested
+head `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469`. All four pull-request
+workflows completed successfully:
+
+- [Backend CI run #119](https://github.com/17thedevv/Giga/actions/runs/46300769284) — success.
+- [Frontend CI run #93](https://github.com/17thedevv/Giga/actions/runs/46300769279) — success.
+- [Git workflow validation #283](https://github.com/17thedevv/Giga/actions/runs/46300769274) — success.
+- [Docker Compose smoke #25](https://github.com/17thedevv/Giga/actions/runs/46300769306) — success; redacted artifact `docker-smoke-5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469` (artifact ID `15324959260`, expires 2026-12-13).
+
+The Docker workflow passed 19 infrastructure configuration tests; clean
+multi-stage build and startup; fresh and migration-016 upgrade paths; role and
+privilege checks; persistence across restart; backup and restore into a
+disposable database; real browser login and deterministic Chat/SSE fixtures;
+operations readiness/outage checks; and the HTTPS redirect, TLS health,
+security headers, secure-cookie, CSRF and logout checks. The stale test
+expectation that startup stopped at migration 017 was corrected; production
+startup applies through migration 019. The fixture used no real model-provider
+calls. This is CI evidence from an isolated runner, not a live DigitalOcean
+deployment or independent D16 review.
 
 ## Live deployment status
 

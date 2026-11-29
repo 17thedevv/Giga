@@ -12,8 +12,9 @@ Markdown rendering, Skills, personalization, and Bring Your Own Key (BYOK)
 credential management. Provider credentials stay server-side; BYOK values are
 encrypted at rest and are not returned to the browser.
 
-These capabilities have local test evidence. The candidate has not passed live
-provider and public deployment acceptance; see the [release report](docs/release/GIGA_FINAL_RELEASE_REPORT.md)
+These capabilities have local test and exact-revision GitHub Actions evidence.
+The candidate has not passed live provider and public deployment acceptance;
+see the [release report](docs/release/GIGA_FINAL_RELEASE_REPORT.md)
 and [acceptance checklist](docs/release/GIGA_ACCEPTANCE_CHECKLIST.md).
 
 ## GigaAgent

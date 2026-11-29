@@ -1,6 +1,6 @@
 # Giga final sprint progress
 
-**Checkpoint:** 2026-11-30 · **Candidate:** `ddc752c95b5d09b67d3131545e3f02fca042f40f` · **Classification:** NOT READY — BLOCKERS REMAIN
+**Checkpoint:** 2026-11-30 · **CI-tested release revision:** `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469` · **Classification:** NOT READY — BLOCKERS REMAIN
 
 ## Baseline and integration
 
@@ -21,6 +21,7 @@
 | `8c29124` | Sign in before session smoke checks. |
 | `d64dd11` | Repair native browser Chat acceptance selectors and diagnostics; add stable Skill-instructions selector and fail-fast stream check. |
 | `ddc752c` | Make the Chat stream unit-test model fixture deterministic and independent of test order. |
+| `5d3b4f0` | Fix the Docker startup smoke expectation to check the latest defined migration (019), not stop at migration 017. |
 
 The candidate preserves Agent source and historical migrations. Cloud Demo hides
 unfinished Agent navigation and rejects direct access; actual Agent execution
@@ -33,16 +34,18 @@ is disabled.
 - Infrastructure unit/configuration tests reported **19/19 passed** and shell syntax checks **4/4 passed** with Git Bash configured. Docker and Podman were unavailable locally.
 - Native browser history: an earlier paired run exposed stale selectors in the deterministic profile; after the harness fix, that profile passed separately with `--fixture-only`.
 - Follow-up on 2026-11-30: both the Chat-disabled and deterministic-provider profiles passed together in one `--cloud-demo` invocation against a fresh disposable PostgreSQL 18 database. The PostgreSQL cluster was stopped and removed after the run.
+- Exact-revision GitHub Actions on `5d3b4f0`: backend, frontend, Git workflow validation and Docker Compose smoke all passed. Docker CI passed clean build/startup, fresh and 016-upgrade migrations, role boundaries, restart persistence, disposable backup/restore, browser fixtures, operations checks and HTTPS. The artifact is linked in [test evidence](GIGA_TEST_EVIDENCE.md).
 - Browser test scope covered signup/sign-in, protected deep links, HttpOnly cookie handling, streamed multi-turn conversations, controls, history persistence on refresh, rename/search/delete, Skills, personalization, BYOK, mobile navigation/theme, session recovery, and Agent/mock gating. The fixture provider was local and made no Gemini call.
-- Evidence for each command, environment and limitation is in [test evidence](GIGA_TEST_EVIDENCE.md). These results are local; none is public-cloud acceptance.
+- Local command evidence is in [test evidence](GIGA_TEST_EVIDENCE.md); GitHub Actions results are linked there separately. CI and local fixtures are not public-cloud acceptance.
 
 ## External status checked
 
 - PR #49: open, Draft; head `35321bcd8291b7d234e7a406add7d6fe08135de2`; independent review and D16 remain pending. Historical Docker/CI evidence is from a different revision and its artifact expired 2026-11-23.
 - PR #53: open, Draft; head `d3711fb58775bd726650907c0573e69be465b111`; still based on PR #49 and not included in this candidate.
 - PR #54: open, Draft; head `19962acd3791b7061cec6afd2bc648df0d372293`; Agent-only and excluded from the Chat candidate.
+- PR #55: open, Draft; release branch published; CI-tested head `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469`; no review has been requested or claimed.
 - Linear 17T-12: In Progress. 17T-92: In Progress. 17T-87: Todo. 17T-54: In Review.
-- Linear 17T-65 browser E2E is now In Progress; assignee is unchanged. The issue records the local candidate and partial browser evidence. Agent blank-workspace/run replay coverage, two successive stable runs, CI artifact, issue branch/PR and review remain outstanding.
+- Linear 17T-65 browser E2E is In Progress; assignee is unchanged. Docker CI now records the Chat/browser and HTTPS fixture journeys, while Agent blank-workspace/run replay and repeated stable-run evidence remain outstanding.
 
 ## Remaining blockers and next actions
 
@@ -52,13 +55,12 @@ The Droplets page showed no current inventory, and the default project had no
 attached resources. No hosting budget, domain, SSH key, Gemini key/spend cap,
 or reviewed storage decision was available. See the deployment evidence file.
 
-1. Review the completed deployment guide, live evidence, report materials, demo script, and release-summary updates.
-2. Run `git diff --check`, review the exact documentation diff, and commit only the requested docs/README files.
-3. Complete the remaining 17T-65 Agent replay and stable-run/CI evidence; keep the issue In Progress until acceptance and review are complete.
-4. Obtain independent review, exact-candidate CI and the D16 Docker startup/restore drill.
-5. Complete approved public HTTPS and real-provider GigaChat acceptance. Keep Full Giga blocked until isolated Agent execution is independently verified.
+1. Obtain independent peer review on PR #55; keep it Draft until review is complete.
+2. Complete the remaining 17T-65 Agent replay and stable-run/CI evidence; keep the issue In Progress until acceptance and review are complete.
+3. Complete the independent D16 Docker startup/restore rehearsal.
+4. Complete approved public HTTPS and bounded real-provider GigaChat acceptance. Keep Full Giga blocked until isolated Agent execution is independently verified.
 
-Public deployment, real provider, current-candidate Docker, exact-candidate CI,
-independent review and backup/restore are **NOT RUN or PENDING** as detailed in
+Public deployment, real provider, independent review, the D16 rehearsal and
+public-cloud backup/restore remain **NOT RUN or PENDING** as detailed in
 the [acceptance checklist](GIGA_ACCEPTANCE_CHECKLIST.md). No completion percentage
 is claimed.

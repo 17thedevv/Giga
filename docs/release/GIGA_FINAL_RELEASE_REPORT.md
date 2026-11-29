@@ -2,11 +2,20 @@
 
 **Report date:** 2026-11-30
 
-**Candidate:** `build/17t-12-release-closure` at `ddc752c95b5d09b67d3131545e3f02fca042f40f`
+**Release branch:** `build/17t-12-release-closure`
+
+**CI-tested release revision:** `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469` (PR #55, open Draft)
+
+**Runtime source tested locally:** `ddc752c95b5d09b67d3131545e3f02fca042f40f`
 
 **Release classification:** **NOT READY — BLOCKERS REMAIN**
 
-Checkout HEAD at the account and browser preflight was `66073471784b82e8398b7f0b8022233a0b659c2e`; the runtime code tested is `ddc752c95b5d09b67d3131545e3f02fca042f40f`. The documentation refresh is a local working-tree change and does not alter runtime code.
+The account and paired-browser preflight used the runtime source above. PR #55
+publishes the release candidate as a Draft. Backend, frontend, Git workflow and
+Docker Compose Actions passed on the CI-tested release revision. The Docker
+smoke covered migration upgrade through 019, roles, restart persistence,
+disposable backup/restore, browser fixtures, operations checks and HTTPS. See
+the [exact-head CI evidence](GIGA_TEST_EVIDENCE.md) and [deployment evidence](GIGA_LIVE_DEPLOYMENT_EVIDENCE.md).
 
 ## 1. Project overview
 
@@ -24,7 +33,7 @@ The sprint started from `590611b28ec055e0162caf87c479b6b41c1cc960`. At initial r
 | Search, rename and delete conversations | Implemented and locally exercised |
 | Safe Markdown, Skills and personalization | Implemented and locally exercised |
 | BYOK credential management | Implemented with encrypted server-side storage; exact-candidate live provider acceptance remains open |
-| Docker deployment, upgrade, persistence and recovery | Configuration and scripts exist; historical PR #49 has CI evidence on a prior SHA; current candidate was not run in Docker |
+| Docker deployment configuration, upgrade, persistence and recovery | Exact-revision GitHub Actions passed isolated Compose, fresh/016-upgrade migrations, role checks, restart persistence, backup/restore and HTTPS; no public deployment was made |
 | Real Agent execution in an isolated runtime | Not available; feature remains disabled/gated |
 | Public cloud deployment and real-provider browser acceptance | Not run |
 

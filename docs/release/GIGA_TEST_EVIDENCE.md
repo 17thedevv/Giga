@@ -2,13 +2,14 @@
 
 **Evidence updated:** 2026-11-30
 
-**Candidate:** `build/17t-12-release-closure`, executable/tested product SHA `ddc752c95b5d09b67d3131545e3f02fca042f40f`
+**Release branch:** `build/17t-12-release-closure`
+**CI-tested release revision:** `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469`
+**Runtime source tested locally:** `ddc752c95b5d09b67d3131545e3f02fca042f40f`
 
 **GitHub `main` observed:** `7cacaaaa61cb7ee2542ad2d12b6a275a0f8d811c`
 
-At initial validation the candidate branch was local and no GitHub Actions run
-was available. The local results below prove only the named environments;
-check the current release PR for exact-head CI status.
+The local results below prove only the named environments. PR #55 was later
+published as Draft; exact-revision GitHub Actions evidence is recorded below.
 
 ## Local source checks
 
@@ -66,9 +67,9 @@ Gemini request or provider spend occurred.
 
 | Check | Status | Reason |
 | --- | --- | --- |
-| Exact-SHA GitHub Actions CI | NOT RUN | Candidate is local and unpushed |
-| Docker Compose build/start and HTTP/HTTPS smoke | NOT RUN locally | Docker and Podman executables were unavailable |
-| Current-candidate backup and disposable restore | NOT RUN | Requires the Docker-capable operations rehearsal |
+| Exact-SHA GitHub Actions CI | PASS | All four workflows passed on `5d3b4f0`; see run links below |
+| Docker Compose build/start and HTTP/HTTPS smoke | PASS in CI; NOT RUN locally | Isolated GitHub Actions runner; Docker and Podman executables remain unavailable on this workstation |
+| Candidate backup and disposable restore | PASS in Docker CI | Isolated disposable database; independent D16 startup/restore rehearsal remains pending |
 | Public HTTPS browser acceptance | NOT RUN | No authorized deployment environment used |
 | Real Gemini/provider response | NOT RUN | Fixture provider only |
 | Real Agent sandbox, output artifact and isolation | NOT RUN | Agent execution is disabled and no sandbox was provisioned |
@@ -88,5 +89,23 @@ GitHub Actions evidence recorded in
   cloud recovery were not covered.
 
 PR #49 remains Draft, and that evidence predates this candidate. PR #53's
-operations work is also still a separate Draft. Neither is a CI result for the
-current branch.
+operations work is also still a separate Draft. Neither is a CI result for
+release PR #55.
+
+## Exact-revision GitHub Actions
+
+PR #55 was open as Draft at commit `5d3b4f0ed81cc221e62d2521eb8bd5c4bb438469`.
+Backend CI, Frontend CI, Git workflow validation and Docker Compose smoke all
+completed successfully on that commit:
+
+- [Backend CI #119](https://github.com/17thedevv/Giga/actions/runs/46300769284)
+- [Frontend CI #93](https://github.com/17thedevv/Giga/actions/runs/46300769279)
+- [Git workflow validation #283](https://github.com/17thedevv/Giga/actions/runs/46300769274)
+- [Docker Compose smoke #25 and its redacted artifact](https://github.com/17thedevv/Giga/actions/runs/46300769306) — artifact ID `15324959260`, expires 2026-12-13.
+
+Docker CI passed the fresh-database and upgrade-from-016 startup checks through
+migration 019; PostgreSQL role and denied-write checks; restart persistence;
+backup/restore; deterministic browser and SSE checks; operations checks; and
+HTTPS, Secure/HttpOnly/SameSite cookies, CSRF and logout checks. The smoke test
+had expected migration 017 as the final schema version; it now asserts the
+latest defined migration. The isolated fixtures made no live provider calls.
