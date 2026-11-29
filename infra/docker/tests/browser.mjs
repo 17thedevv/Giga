@@ -109,7 +109,7 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
       await fill('#email', email);
       await fill('#password', password);
       await click(query('button[type="submit"]:not(:disabled)'), 'submit login form');
-      await waitFor('location.pathname.startsWith("/chat") && ' + signedIn, 'real login completes');
+      await waitFor('!(' + locationIs('/login') + ') && ' + signedIn, 'real login completes');
       assert.equal(await evaluate(sessionStatus), 200, 'Browser sends real session cookie');
     }
     async function viewport(width, height) {
@@ -137,8 +137,9 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
     checks.push('form login', 'HttpOnly cookie');
 
     if (fixtureChat) {
+      const beforeCreate = await evaluate('location.pathname');
       await click(buttonText('New Chat'), 'create chat from sidebar');
-      await waitFor('location.pathname.startsWith("/chat/") && ' + signedIn, 'created conversation is selected');
+      await waitFor('location.pathname.startsWith("/chat/") && !(' + locationIs(beforeCreate) + ') && ' + signedIn, 'created conversation is selected');
       const created = await evaluate('location.pathname');
       const model = '[aria-label="Select model"]';
       const reasoning = '[aria-label="Reasoning effort"]';
@@ -277,6 +278,13 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
     } else {
       await goto(route, locationIs(route) + ' && ' + signedIn, 'authenticated deep link and reload');
       checks.push('authenticated reload');
+      if (cloudDemo) {
+        const composer = query('textarea[aria-label="Message Giga"]');
+        const unavailable = query('.g-chat-availability [role="alert"]');
+        await waitFor(composer + '?.disabled === true && ' + text(unavailable) +
+          '?.includes("no configured streaming model")', 'Cloud Demo Chat disabled profile explains why the composer is disabled');
+        checks.push('disabled Chat composer');
+      }
     }
 
     if (cloudDemo) {
