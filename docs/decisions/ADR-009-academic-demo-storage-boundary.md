@@ -15,13 +15,19 @@ Encrypted off-host backups reduce the chance of permanent data loss, but they do
 
 ## Owner decision — conditional approval recorded
 
-On 2026-11-30 (Asia/Bangkok), the project owner explicitly approved this bounded **non-production academic demonstration** in response to the owner-approval request in the active Codex task:
+On 2026-11-30 (Asia/Bangkok), the project owner approved this bounded **non-production academic demonstration** in response to the owner-approval request in the active Codex task. The later USD 20 maximum supersedes the earlier conditional USD 40 budget:
 
-- USD 40 inclusive total budget for seven days, using one Basic Droplet; no Spaces, managed database, snapshots, automated Droplet backups, or other paid service.
+- USD 20 inclusive maximum for the seven-day demo, covering DigitalOcean, Gemini (up to USD 5), taxes, and other applicable charges. One Basic Droplet only; no domain purchase, Spaces, managed database, snapshots, automated Droplet backups, or other paid service.
 - Self-managed <code>pgdata</code> on the Droplet; synthetic demo accounts/content only; Agent execution disabled; no production or customer-facing use.
 - RPO 24 hours, RTO 60 minutes, encrypted daily backups and an additional pre-demo backup to an operator-controlled machine.
+- Demo window: 2026-11-30 00:00 UTC to 2026-12-07 00:00 UTC. Retain encrypted backups through 2026-12-14 00:00 UTC. The owner authorized Droplet/database deletion at demo end only after encrypted backup and restore verification.
+- Operator: project owner (17thedev). Independent reviewer/D16 verifier: Thư (Edtc235200732-create); participation and approval remain pending.
+- The owner authorized detection of the operator's current public IPv4 and a /32 SSH allow rule. A dedicated SSH key was generated locally and its public half registered in the DigitalOcean account; the private key remains local.
+- The owner approved a trusted Let's Encrypt IP-address certificate if supported, with automatic renewal and verification; no domain purchase is approved.
+- Gemini acceptance is limited to at most 20 provider requests including retries, 1,024 output tokens per request and 20,480 combined output tokens. The credential will be configured privately by the owner.
+- Encrypted backups are to the owner's Windows workstation at <code>%USERPROFILE%\GigaBackups</code> over SSH/SCP, with restricted local permissions and owner custody of the encryption key.
 
-This is a conditional owner decision. The exact dates, retention/deletion date, named operator, off-host host/path/connectivity, encryption/key-recovery details, Gemini ceilings, SSH source range, and hostname/TLS choice remain pending. No provisioning is authorized until those fields are completed and the independent reviewer approves.
+This remains conditional on the independent reviewer approving this ADR and the required PR reviews/D16 rehearsal. The runbook now proposes age X25519 encryption, with the private identity kept by the owner outside the backup directory and a separately stored offline recovery copy. The owner must confirm and test that recovery copy. The Gemini project/credential, actual provider quota and spending controls, current /32 detection, certificate issuance/renewal, and successful off-host backup/restore remain unverified. Do not provision or make live Gemini requests until the applicable gates are satisfied. The USD 20 owner ceiling is not a provider-enforced hard cap.
 
 The following conditions remain binding:
 
@@ -46,19 +52,21 @@ This conditional decision does **not** amend, waive, or reinterpret the locked p
 
 | Role | Name | Decision | Date/time and evidence |
 | --- | --- | --- | --- |
-| Project owner | 17thedev (17T-12 owner) | APPROVE CONDITIONALLY | Explicit approval selection in the active Codex task response, 2026-11-30 Asia/Bangkok; operational fields remain pending |
-| Independent reviewer | Pending | ☐ Approve ☐ Reject | Pending |
+| Project owner | 17thedev (17T-12 owner) | APPROVE WITH CONDITIONS; USD 20 maximum supersedes prior USD 40 | Explicit task responses, 2026-11-30 Asia/Bangkok; deletion only after verified backup/restore |
+| Independent reviewer | Thư (Edtc235200732-create) | ☐ Approve ☐ Reject | Pending; no signature recorded |
 
 ### Required approval details
 
 | Approval detail | Value |
 | --- | --- |
-| Inclusive total budget | USD 40 for seven days — owner approved conditionally; no third-party paid backup service |
-| Approved demo window | Seven-day duration approved; exact start/end dates pending |
-| Data retention / deletion date | Pending |
-| Backup destination and approved cost | Operator-controlled machine approved in principle; host, path, access method, and any incremental cost pending |
+| Inclusive total budget | USD 20 maximum for seven days, including DigitalOcean, up to USD 5 Gemini, taxes and applicable costs; no additional paid service |
+| Approved demo window | 2026-11-30 00:00 UTC through 2026-12-07 00:00 UTC; if gates delay the start, obtain revised dates |
+| Data retention / deletion date | Delete Droplet/database at demo end only after verified encrypted backup and restore; retain backup through 2026-12-14 00:00 UTC |
+| Backup destination and approved cost | Owner's Windows workstation, <code>%USERPROFILE%\GigaBackups</code>; SSH/SCP; no paid backup service |
 | Backup cadence / RPO / RTO | Daily plus pre-demo; RPO 24 hours; RTO 60 minutes — owner approved |
-| Encryption and key recovery plan | Encrypted off-host backup approved; method, key custodian, and recovery procedure pending |
-| Named operator | Pending |
+| Encryption and key recovery plan | age X25519 is proposed in the runbook; owner retains the private identity and must confirm/test a separate offline recovery copy and disposable restore |
+| SSH and TLS | Dedicated public key registered; private key remains local. Owner authorized a detected source /32. Trusted Let's Encrypt IP certificate and automatic renewal approved conditionally on support |
+| Gemini | Up to USD 5; 20 calls total including retries; 1,024 output tokens/call, 20,480 aggregate. Project, credential, quota and provider spending controls pending |
+| Named operator | Project owner (17thedev); independent reviewer/D16 verifier Thư (Edtc235200732-create), participation pending |
 
 The owner has approved the policy boundary, but the storage exception is not effective for provisioning until the independent reviewer signs and all required operational fields are recorded.

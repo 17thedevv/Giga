@@ -4,7 +4,7 @@
 
 ## Release blockers
 
-- **DigitalOcean preflight:** the signed-in account showed $0.00 November usage, $0.00 estimated balance, and a $5.00 Inference Cloud Trial credit; no Droplet was visible in the default project view. The owner has conditionally approved a USD 40 inclusive, seven-day academic demo and the self-managed storage boundary. Exact dates/retention, domain/DNS or trusted TLS, SSH/source range, Gemini quota/spend limit, backup destination/key plan, independent ADR-009 approval, and D16 remain open. The trial credit is not hosting budget. See [live deployment evidence](GIGA_LIVE_DEPLOYMENT_EVIDENCE.md).
+- **DigitalOcean preflight:** the signed-in account showed $0.00 November usage, $0.00 estimated balance, and a $5.00 Inference Cloud Trial credit; no Droplet was visible in the default project view. The owner superseded the earlier USD 40 proposal with a USD 20 inclusive seven-day maximum and supplied the dates, deletion condition, SSH-source policy, direct-IP TLS alternative, Gemini request/token ceilings and Windows backup destination. The trial credit is not hosting budget. Independent ADR/PR review, D16, Gemini project credential/quota controls, encryption-key recovery, and live deployment checks remain open. See [live deployment evidence](GIGA_LIVE_DEPLOYMENT_EVIDENCE.md).
 
 - **No current deployment:** the candidate has no public URL or deployed FE/API SHA. No cloud resources were provisioned in this sprint.
 - **No live-provider acceptance:** all Chat browser streaming used a deterministic local fixture; no Gemini/provider response was requested. Real-provider error, latency, quota and cost behavior remain unverified.

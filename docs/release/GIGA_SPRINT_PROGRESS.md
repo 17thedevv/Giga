@@ -52,10 +52,11 @@ is disabled.
 DigitalOcean read-only preflight on 2026-11-30 showed $0.00 month-to-date
 usage, a $0.00 estimated balance, and $5.00 Inference Cloud Trial credit.
 The Droplets page showed no current inventory, and the default project had no
-attached resources. The owner later conditionally approved USD 40 inclusive
-for a seven-day academic demo and the bounded self-managed storage policy.
-Domain/TLS, SSH, Gemini ceilings, backup-host details, reviewer approval, and
-D16 remain pending. See the deployment evidence file.
+attached resources. The owner superseded the former USD 40 budget with a USD 20
+inclusive maximum and confirmed dates, deletion after verified backup/restore,
+SSH/TLS choices, Gemini call/token limits and the Windows backup destination.
+Independent review, D16, Gemini credential/provider controls, encryption-key
+recovery and live acceptance remain pending. See the deployment evidence file.
 
 1. Obtain independent peer review on PR #55; keep it Draft until review is complete.
 2. Complete the remaining 17T-65 Agent replay and stable-run/CI evidence; keep the issue In Progress until acceptance and review are complete.

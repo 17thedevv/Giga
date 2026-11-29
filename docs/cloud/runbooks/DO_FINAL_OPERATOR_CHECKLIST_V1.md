@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Owner conditionally approved USD 40 inclusive for seven days; reviewer and operator gates remain. No resource is authorized until those gates close. |
+| Status | Owner approved a USD 20 inclusive maximum for the seven-day demo, superseding the earlier USD 40 figure. Independent review, D16, provider controls and operational verification remain mandatory before provisioning. |
 | Canonical procedure | [Droplet deployment runbook](DO_DROPLET_DEPLOY_V1.md) |
 | Storage decision | [Proposed ADR-009](../../decisions/ADR-009-academic-demo-storage-boundary.md) |
 | Release issue | [17T-12](https://linear.app/17thedev/issue/17T-12/demo-deployment-and-end-to-end-verification-gigachat-full-giga-v02) |
@@ -21,46 +21,45 @@ Complete and record each approval before taking the corresponding action. Keep c
 
 | Decision | Proposed value | Owner approval / evidence |
 | --- | --- | --- |
-| Droplet | Ubuntu 24.04 LTS, Basic, 2 vCPU, 4 GiB RAM, 80 GiB SSD, Singapore (SGP1) | Owner approved conditionally; re-check exact order configuration |
-| Droplet price | $0.03571/hour listed (about $6 for 168 hours); 4,000 GiB transfer included | Confirm current order price; $40 inclusive seven-day demo budget owner-approved conditionally in ADR-009 |
-| Off-host backup destination | Operator-controlled machine; no Spaces or paid DigitalOcean backup | Host, path, reachability, encryption/key custody, retention, and incremental cost pending |
-| Inclusive total demo budget | USD 40 for seven days, including DigitalOcean, taxes, domain, Gemini, and other applicable charges | Owner approved; actual charges and provider ceilings still need to fit this total |
-| Demo window and teardown plan | Seven-day duration | Exact start/end dates, retention date, named operator, and teardown action pending |
+| Droplet | Ubuntu 24.04 LTS, Basic, 2 vCPU, 4 GiB RAM, 80 GiB SSD, Singapore (SGP1) | Owner authorized conditionally; re-check exact order price before create |
+| Droplet price | $0.03571/hour listed (about $6 for 168 hours); 4,000 GiB transfer included | Verify actual order price and taxes; list price is not an account quote |
+| Off-host backup destination | Owner's Windows workstation at <code>%USERPROFILE%\GigaBackups</code>; SSH/SCP; no paid DigitalOcean backup | Destination and restricted local permissions approved; key-recovery setup and verified transfer/restore pending |
+| Inclusive total demo budget | USD 20 maximum for seven days, including DigitalOcean, up to USD 5 Gemini, taxes and other applicable costs | Owner approved; supersedes USD 40. Notifications are not hard caps; stay within the ceiling and delete on the approved date after verified backup/restore |
+| Demo window and teardown plan | 2026-11-30 00:00 UTC through 2026-12-07 00:00 UTC; backup retained through 2026-12-14 00:00 UTC | Owner approved; operator is project owner; Droplet/database deletion authorized only after backup and restore pass. Revise dates if gates delay start |
 
-Cloud Firewalls and DigitalOcean Monitoring are currently listed as free. Owner approval excludes Spaces, managed databases, Droplet backups, snapshots, and other paid services. Confirm plan, image, region, transfer, taxes and current billing terms in the account UI; the USD 40 inclusive budget is not a provider-enforced hard cap. Do not rely on introductory trial credit.
+Cloud Firewalls and DigitalOcean Monitoring are listed as free. Owner approval excludes Spaces, managed databases, Droplet backups, snapshots, domains and other paid services. Confirm plan, image, region, transfer, taxes and current billing terms in the account UI. The USD 20 ceiling is an owner limit, not a provider-enforced hard cap; billing alerts are notifications. Do not rely on introductory trial credit.
 
 ## 3. Storage and data policy
 
-- [x] Owner approved the bounded non-production storage policy in ADR-009, conditional on independent-review sign-off and completion of operational fields.
+- [x] Owner approved the bounded non-production storage policy and USD 20 inclusive maximum in ADR-009, conditional on independent-review sign-off.
 - [ ] Independent reviewer signs ADR-009.
-- [ ] Record exact demo dates, deletion date, backup schedule, RPO, RTO, and named operator. Owner-approved values: 7 days, daily plus pre-demo backup, RPO 24 hours, RTO 60 minutes.
-- [ ] Confirm only synthetic accounts and demonstration content will be used.
-- [ ] Name the operator-controlled off-host machine and path; record reachability/access, incremental cost, encryption method, key custodian, recovery procedure, and retention.
+- [x] Record owner-approved dates, teardown condition, backup schedule, RPO, RTO, and named operator: 2026-11-30 to 2026-12-07 UTC, delete only after verified encrypted backup/restore, retain backup to 2026-12-14, daily plus pre-demo, 24-hour RPO, 60-minute RTO; operator 17thedev.
+- [x] Owner restricted the demo to synthetic accounts and non-sensitive demonstration content; Agent execution remains disabled.
+- [x] Owner approved the Windows workstation destination and path. The canonical runbook proposes age encryption; still confirm/test the separate owner-held recovery copy, restricted permissions, reachability and a successful encrypted copy/restore.
 - [ ] Confirm one successful encrypted off-host copy and disposable restore before public demonstration.
 - [ ] Keep PostgreSQL private to the Compose network; never expose port 5432.
 
 The self-managed PostgreSQL named volume is not managed durable storage. A backup does not change that classification or authorize production use.
 
-## 4. Account, SSH, DNS and TLS
+## 4. Account, SSH and TLS
 
-- [ ] Account owner confirms the target DigitalOcean project and that the approved spend limit is active. The last read-only dashboard check showed no resource rows in the default project; this is not a full-account inventory.
-- [ ] Operator creates and retains their own SSH private key locally; share only its public key with the account. Never send the private key or DigitalOcean token in chat.
-- [ ] Record operator name, SSH source IP range, access recovery path, and approved maintainers.
-- [ ] Domain owner approves the exact hostname and points its A record directly to the Droplet IPv4. Avoid a proxy that buffers SSE.
-- [ ] Provide a certificate renewal contact address and verify automated TLS renewal plus Nginx certificate reload using the canonical runbook.
-- [ ] Confirm the hostname remains under owner control through the demo and cleanup window.
+- [ ] Confirm `first-project` remains the intended target and recheck the order price/billing details immediately before provisioning. Prior read-only checks were not a full-account inventory or a spending cap.
+- [x] Dedicated public SSH key is registered in DigitalOcean; its private half remains on the operator's workstation. Never send the private key or DigitalOcean token in chat.
+- [x] Owner authorized detecting the operator's current public IPv4 and restricting SSH to that /32. Re-detect immediately before applying the Cloud Firewall; do not record the address in public evidence.
+- [x] Owner approved a trusted Let's Encrypt IP-address certificate if supported; no domain purchase or DNS change is authorized.
+- [ ] Install Certbot 5.4+; issue the short-lived IP certificate, configure automatic renewal and Nginx reload, and pass renewal dry-run. See the canonical runbook.
 
 ## 5. Gemini limits and test authorization
 
-- [ ] Provider owner creates or selects a server-only Gemini credential and configures it privately on the host.
-- [ ] Confirm model <code>gemini-3.1-flash-lite</code>, account access, provider quota, spending controls, and a hard provider-side budget/limit where available.
-- [ ] Record the approved live-test call count and total output-token ceiling. Current application request limits and <code>CHAT_MAX_OUTPUT_TOKENS</code> bound individual requests; they are not a hard billing cap.
+- [ ] Owner privately configures the server-only Gemini credential; no key may be pasted into chat, shell output, docs or logs.
+- [x] Owner approved preferred model <code>gemini-3.1-flash-lite</code>, up to USD 5, no more than 20 provider calls including retries, 1,024 output tokens/call and 20,480 combined output tokens.
+- [ ] Verify the selected Gemini project, account quota and provider spending controls before live requests. Application request limits are not a hard billing cap; include provider usage in the USD 20 total.
 - [ ] Confirm who may run the public live-chat smoke, the approved test window, and the synthetic prompts/accounts.
 - [ ] Keep Agent execution disabled and confirm no sandbox provider key, token, allocation or paid Agent runtime is configured.
 
 ## 6. Network, monitoring and backup operation
 
-- [ ] Attach a Cloud Firewall before public service use: SSH 22 only from the approved operator IP range; HTTP 80 and HTTPS 443 from the intended public audience. Keep PostgreSQL, API, operations and debug ports closed.
+- [ ] Attach a Cloud Firewall before public service use: SSH 22 only from the just-detected operator /32; HTTP 80 and HTTPS 443 public. Keep PostgreSQL, API, operations and debug ports closed.
 - [ ] Configure UFW to match the Cloud Firewall and verify the public port surface externally.
 - [ ] Enable the free host metrics agent and configure CPU, memory, disk and bandwidth alerts to the approved owner contact. Alerts do not cap spend.
 - [ ] Configure the repository operations collector using the canonical observability runbook; retain bounded, sanitized output.

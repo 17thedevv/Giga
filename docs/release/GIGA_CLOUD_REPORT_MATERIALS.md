@@ -5,7 +5,7 @@
 **Evidence status:** account preflight and local browser evidence exist; public
 deployment evidence does not.
 
-The owner explicitly approved a USD 40 inclusive total budget for a seven-day academic demo, conditionally on the remaining operator inputs and independent gates. The listed Basic Droplet price is $0.03571/hour (about $6 for 168 hours); no Spaces, managed database, snapshot, or paid backup service is approved. Domain, Gemini, tax and other costs must remain within the inclusive total. Firewalls and platform monitoring are listed as free; alerts are notifications, not spending caps. See the deployment guide for current official pricing sources.
+The owner superseded the earlier conditional USD 40 figure with a USD 20 inclusive maximum for the seven-day demo. The listed Basic Droplet price is $0.03571/hour (about $6 for 168 hours); Gemini is limited to USD 5, and no domain, Spaces, managed database, snapshot, or paid backup service is approved. Taxes and other applicable costs must remain within the total. Firewalls and platform monitoring are listed as free; alerts are notifications, not spending caps. Independent reviews, D16, Gemini provider controls and encrypted backup/restore verification remain pending. See the deployment guide for current official pricing sources.
 
 Use this as the evidence-backed outline for the academic report. The final
 report must retain the distinction between planned architecture, local test

@@ -8,22 +8,22 @@ Gemini Chat enabled and Agent Cloud execution remaining disabled.
 
 No live DigitalOcean provisioning or hosted acceptance is claimed by this
 document until an authorized operator executes these steps on a funded Droplet
-with DNS and TLS configured and records the live smoke output.
+with the approved public IP and trusted TLS configured and records live output.
 
 ## Pre-Deploy Operator Approval & Authorization Checklist
 
 Do not start cloud provisioning or live deployment until all items below are explicitly approved by the responsible owner/reviewer:
 
-- [ ] **PR #49 & D16 Gate:** Independent human peer review completed on [PR #49](https://github.com/17thedevv/Giga/pull/49) and D16 local startup + disposable restore rehearsal completed and signed off.
-- [ ] **GitHub CI Green:** Push release-candidate commits and confirm CI workflows (`Build, Typecheck and Test Backend`, `Frontend CI`, `compose-smoke`, `Validate Git Workflow`) pass on GitHub Actions.
-- [ ] **Cloud Budget & Compute Approval:** Account owner authorizes creation and billing of a DigitalOcean Ubuntu 24.04 LTS Droplet (2 vCPU / 4 GiB RAM recommended).
-- [ ] **Domain & DNS Ownership:** Public demo hostname approved and `A` record points directly to the Droplet's public IPv4 address (no upstream buffering proxy ahead of Nginx SSE).
-- [ ] **Provider Credentials & Cost Limits:** Approved server-only `GEMINI_API_KEY` (or `GEMINI_API_KEYS` pool) and reviewed `CHAT_MODEL_ID` (`gemini-3.1-flash-lite`) with usage/billing cap configured.
-- [ ] **Operational Security:** Dedicated operator SSH key (no password SSH), off-host destination for `.dump` backups, and confirmation that `AGENT_CLOUD_EXECUTION_ENABLED` stays `'false'`.
-- [x] **Academic-demo storage decision:** The owner conditionally approved [ADR-009](../../decisions/ADR-009-academic-demo-storage-boundary.md) for the bounded non-production demo.
+- [ ] **PR reviews & D16:** Independent formal reviews on [PR #49](https://github.com/17thedevv/Giga/pull/49) and [PR #55](https://github.com/17thedevv/Giga/pull/55), plus the signed D16 startup/restart/backup/disposable-restore rehearsal.
+- [ ] **Exact-head CI:** Recheck required workflows on the final reviewed PR #55 head before deployment; prior head `cbce5f9` passed all four required workflows.
+- [x] **Cloud budget & compute approval:** Owner approved a USD 20 inclusive maximum for seven days, one Basic Droplet only, and no other paid service. Creation remains gated on independent review, D16 and provider/security checks.
+- [x] **Public HTTPS choice:** Owner approved direct-IP Let's Encrypt TLS if supported, with automated renewal; no domain/DNS purchase is approved.
+- [ ] **Gemini credentials & provider controls:** Owner-approved limit is USD 5, 20 provider requests including retries, 1,024 output tokens/request and 20,480 combined. Verify actual project quota/spending controls and privately configure the owner credential before any live call.
+- [x] **Operational decisions:** Owner named 17thedev as operator, authorized an SSH source /32 detected at deployment, and approved the Windows off-host backup path. Agent execution remains disabled.
+- [x] **Academic-demo storage decision:** Owner conditionally approved [ADR-009](../../decisions/ADR-009-academic-demo-storage-boundary.md) for bounded synthetic-data use; independent approval remains pending.
 - [ ] Obtain the independent reviewer’s ADR-009 approval and complete its operational fields before using self-managed PostgreSQL. This does not satisfy INV-05 for production; production use still requires managed durable storage.
 
-**Preflight approval pack:** The owner conditionally approved a USD 40 inclusive, seven-day academic-demo plan in [ADR-009](../../decisions/ADR-009-academic-demo-storage-boundary.md). Complete the [operator checklist](DO_FINAL_OPERATOR_CHECKLIST_V1.md), obtain the independent reviewer’s ADR signature, and record dates, retention, SSH source, hostname/TLS, Gemini ceilings, and the operator-controlled encrypted backup destination before provisioning. The listed Droplet price is $0.03571/hour (about $6 for 168 hours); taxes and other costs must fit the approved inclusive total. No Spaces or other paid add-on is approved. Billing alerts are notifications, not hard spending caps.
+**Preflight approval pack:** The owner replaced the prior USD 40 budget with a USD 20 inclusive maximum in [ADR-009](../../decisions/ADR-009-academic-demo-storage-boundary.md). The approved window is 2026-11-30 00:00 UTC–2026-12-07 00:00 UTC; if independent gates delay launch, obtain revised dates before provisioning. Delete the Droplet/database at the approved end only after verifying the encrypted off-host backup and restore; retain that backup through 2026-12-14 00:00 UTC. The listed Droplet price is $0.03571/hour (about $6 for 168 hours), not an account quote. No domain or other paid add-on is approved. Billing alerts are notifications, not hard spending caps.
 
 ## 1. Prerequisites and Host Sizing
 
@@ -35,13 +35,18 @@ Do not start cloud provisioning or live deployment until all items below are exp
   PostgreSQL `pgdata` volume, and encrypted/restricted backups under
   `/var/backups/giga` (copied off-host before demos; see single-VM caveats in
   [Cloud Demo v1 Architecture](../GIGA_CLOUD_DEMO_V1_ARCHITECTURE.md)).
-- **DNS:** An `A` record resolving your public demo hostname (for example
-  `demo.example.com`) to the Droplet's public IPv4 address.
+- **Public URL:** The owner approved using the Droplet's public IPv4 directly if
+  trusted Let's Encrypt IP-address TLS is supported. No domain or DNS purchase
+  is approved for this demo.
 - **Software on the Droplet:**
   - Docker Engine + Docker Compose v2.30+ (`docker compose version`)
   - Node.js 22+ (`node --version`)
-  - Certbot (`certbot --version`)
+  - Certbot 5.4 or later (`certbot --version`) for Let's Encrypt IP issuance
+  - `age` encryption utility from the official project
   - `curl`, `git`, `ufw`
+- **Operator workstation:** PowerShell 7.4+, OpenSSH client, and the official
+  `age`/`age-keygen` utilities. Docker Engine/Compose is required on the
+  operator/reviewer machine for the D16 local rehearsal.
 - **Credentials & Approvals:**
   - Approved `GEMINI_API_KEY` or `GEMINI_API_KEYS` JSON array and reviewed
     `CHAT_MODEL_ID` (for example `gemini-3.1-flash-lite`)
@@ -68,26 +73,32 @@ Compose publishes Nginx directly on `${GIGA_BIND_IP}:80:8080` and
 `${GIGA_BIND_IP}:443:8443`. PostgreSQL and the API remain on internal Docker
 networks with zero published host ports.
 
-## 3. TLS Certificate Issuance and Dereferencing
+## 3. Trusted IP TLS Issuance, Renewal and Dereferencing
 
 `compose.yaml` bind-mounts `${TLS_CERT_DIR}:/etc/nginx/tls:ro` and Nginx runs
-as UID `101`. Standard Certbot files under `/etc/letsencrypt/live/<domain>/`
+as UID `101`. Let's Encrypt IP-address certificates require the `shortlived`
+profile and are valid for about 160 hours. Certbot 5.4+ supports IP issuance
+with the standalone plugin; renewal automation is mandatory. See [Let's Encrypt's
+Certbot IP certificate instructions](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)
+and [short-lived certificate profile](https://letsencrypt.org/docs/profiles/).
+Standard Certbot files under `/etc/letsencrypt/live/<IP>/`
 are relative symlinks into `../../archive/...`, which do **not** resolve inside
 the Nginx container namespace.
 
 Issue the certificate before starting Nginx (so port `80` is free for
 standalone HTTP-01 verification) and dereference the certificates into
-`/etc/giga/tls`:
+`/etc/giga/tls`. Set `GIGA_HOST` to the Droplet's actual public IPv4:
 
 ```bash
-export GIGA_DOMAIN=demo.example.com
+export GIGA_HOST=203.0.113.10 # Replace with the current Droplet IPv4 before running.
 
 sudo certbot certonly --standalone --non-interactive --agree-tos \
-  -m ops@example.com -d "$GIGA_DOMAIN"
+  --register-unsafely-without-email \
+  --preferred-profile shortlived --ip-address "$GIGA_HOST"
 
 sudo install -d -m 0750 -o root -g 101 /etc/giga/tls
-sudo cp -L "/etc/letsencrypt/live/$GIGA_DOMAIN/fullchain.pem" /etc/giga/tls/fullchain.pem
-sudo cp -L "/etc/letsencrypt/live/$GIGA_DOMAIN/privkey.pem" /etc/giga/tls/privkey.pem
+sudo cp -L "/etc/letsencrypt/live/$GIGA_HOST/fullchain.pem" /etc/giga/tls/fullchain.pem
+sudo cp -L "/etc/letsencrypt/live/$GIGA_HOST/privkey.pem" /etc/giga/tls/privkey.pem
 sudo chown root:101 /etc/giga/tls/fullchain.pem /etc/giga/tls/privkey.pem
 sudo chmod 0644 /etc/giga/tls/fullchain.pem
 sudo chmod 0640 /etc/giga/tls/privkey.pem
@@ -106,9 +117,9 @@ EOF
 sudo tee /etc/letsencrypt/renewal-hooks/deploy/giga-sync-tls.sh >/dev/null <<'EOF'
 #!/bin/sh
 set -eu
-for domain in $RENEWED_DOMAINS; do
-  cp -L "/etc/letsencrypt/live/$domain/fullchain.pem" /etc/giga/tls/fullchain.pem
-  cp -L "/etc/letsencrypt/live/$domain/privkey.pem" /etc/giga/tls/privkey.pem
+for identifier in $RENEWED_DOMAINS; do
+  cp -L "/etc/letsencrypt/live/$identifier/fullchain.pem" /etc/giga/tls/fullchain.pem
+  cp -L "/etc/letsencrypt/live/$identifier/privkey.pem" /etc/giga/tls/privkey.pem
   chown root:101 /etc/giga/tls/fullchain.pem /etc/giga/tls/privkey.pem
   chmod 0644 /etc/giga/tls/fullchain.pem
   chmod 0640 /etc/giga/tls/privkey.pem
@@ -125,7 +136,17 @@ sudo chmod +x \
   /etc/letsencrypt/renewal-hooks/pre/giga-stop-nginx.sh \
   /etc/letsencrypt/renewal-hooks/deploy/giga-sync-tls.sh \
   /etc/letsencrypt/renewal-hooks/post/giga-start-nginx.sh
+
+# Verify the package's automatic renewal timer/job and run its staging dry-run.
+systemctl list-timers --all | grep -i certbot || grep -R 'certbot renew' /etc/cron.* /etc/crontab
+sudo certbot renew --dry-run
 ```
+
+The Certbot package must provide a scheduled renewal job (systemd timer or
+cron). Do not declare TLS ready unless `certbot renew --dry-run` succeeds and
+the deploy hook reloads Nginx with the renewed certificate. The certificate
+validity is shorter than the seven-day demo window, so check timer health during
+the demo.
 
 ## 4. Environment Configuration (Secrets Protected)
 
@@ -137,7 +158,7 @@ files or paste secrets into shell history/logs.
 ```bash
 cd /opt/giga
 node infra/docker/configure.mjs \
-  --origin="https://$GIGA_DOMAIN" \
+  --origin="https://$GIGA_HOST" \
   --tls-dir=/etc/giga/tls \
   --bind-public \
   --output=.env
@@ -212,7 +233,7 @@ Verify:
 - Health check succeeds externally:
 
 ```bash
-curl --fail "https://$GIGA_DOMAIN/health"
+curl --fail "https://$GIGA_HOST/health"
 ```
 
 Expected JSON:
@@ -228,7 +249,7 @@ sanitized JSON report outside the Git repository, with zero cookies or secrets):
 
 ```bash
 GIGA_LIVE_CLOUD_SMOKE=1 node infra/docker/tests/cloud-demo-smoke.mjs \
-  --origin="https://$GIGA_DOMAIN" \
+  --origin="https://$GIGA_HOST" \
   --live-chat \
   --cleanup \
   --output="/tmp/giga-cloud-smoke-$(date -u +%Y%m%dT%H%M%SZ).json"
@@ -243,35 +264,99 @@ This checks:
 - Agent Cloud capability remains explicitly unavailable (`cloudRuntime.available === false`).
 - Real Gemini Chat SSE streaming, conversation reload persistence, mid-stream Stop, Retry, and Regenerate.
 
-## 7. Backup and Disposable Restore Validation
+## 7. Encrypted Off-host Backup and Disposable Restore
 
-Take a pre-demo backup and verify recovery into a disposable database without
-touching the live `giga` database:
+The owner-approved destination is the operator's Windows workstation at
+`%USERPROFILE%\GigaBackups`. Use [age](https://github.com/FiloSottile/age) to
+encrypt on the Droplet before transferring with SSH/SCP. Keep only the encrypted
+archive in the destination directory; keep the age identity outside that
+directory and outside Git. The owner must keep and test a separate recovery copy
+of the identity offline before relying on any backup.
+
+Create the age identity once on the Windows operator workstation. Restrict the
+identity file and backup directory to the owner account. Never copy the private
+identity to the Droplet or include it with backups:
+
+```powershell
+$KeyDir = Join-Path $env:USERPROFILE '.config\giga-backup'
+$BackupDir = Join-Path $env:USERPROFILE 'GigaBackups'
+New-Item -ItemType Directory -Force -Path $KeyDir, $BackupDir | Out-Null
+$AgeIdentity = Join-Path $KeyDir 'identity.txt'
+icacls $KeyDir /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F"
+icacls $BackupDir /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)M"
+age-keygen -o $AgeIdentity
+age-keygen -y $AgeIdentity
+```
+
+Store the public `age1...` recipient shown by `age-keygen -y` on the Droplet at
+`/etc/giga/backup-age-recipient` (public key only). Keep the identity file and
+its separate owner-controlled recovery copy offline and verify decryption before
+the demonstration. Loss of every private identity copy makes these archives
+unrecoverable.
+
+Run this backup from the operator workstation once per UTC day and once more
+immediately before the demonstration. Keep the workstation online for the
+transfer; a missed daily run violates the proposed 24-hour RPO. No backup
+schedule or successful encrypted copy is claimed until it is configured and
+observed.
+
+Take the daily or pre-demo backup and encrypt it before transfer:
 
 ```bash
+set -eu
+umask 077
 sudo install -d -m 0700 -o "$USER" -g "$USER" /var/backups/giga
 GIGA_DUMP="/var/backups/giga/giga-$(date -u +%Y%m%dT%H%M%SZ).dump"
-sh infra/docker/backup.sh --env-file .env "$GIGA_DUMP" &&
-  sh infra/docker/restore-disposable.sh --env-file .env "$GIGA_DUMP"
+sh infra/docker/backup.sh --env-file .env "$GIGA_DUMP"
+AGE_RECIPIENT="$(sudo cat /etc/giga/backup-age-recipient)"
+case "$AGE_RECIPIENT" in age1*) ;; *) echo 'Invalid age recipient.' >&2; exit 1 ;; esac
+test ! -e "$GIGA_DUMP.age"
+age -r "$AGE_RECIPIENT" -o "$GIGA_DUMP.age" "$GIGA_DUMP"
+test -s "$GIGA_DUMP.age" && test "$(cat "$GIGA_DUMP.status")" = complete
+rm -f -- "$GIGA_DUMP"
 ```
 
-Record the restored disposable database name from the last line of
-`restore-disposable.sh` output, verify grants with `infra/docker/postgres/roles-check.sql`
-using `giga_admin`, and verify the disposable fixture row counts.
+From the Windows workstation, copy the encrypted archive and completion sidecar
+using the dedicated SSH key. Replace the example host/user with the verified
+Droplet endpoint and operator SSH account that has Docker access:
 
-```bash
-read -r -p 'Exact disposable database name from restore: ' GIGA_RESTORE_DB
-if [[ "$GIGA_RESTORE_DB" =~ ^giga_restore_test_[0-9a-f]{32}$ ]]; then
-  docker compose --env-file .env exec -T postgres \
-    psql --username=giga_admin --dbname="$GIGA_RESTORE_DB" --set ON_ERROR_STOP=1 < infra/docker/postgres/roles-check.sql
-else
-  printf 'Invalid disposable database name.\n' >&2
-fi
+```powershell
+$BackupDir = Join-Path $env:USERPROFILE 'GigaBackups'
+$GigaHost = '<DROPLET_IPV4>'
+$GigaUser = '<OPERATOR_USER>'
+$SshKey = Join-Path $env:USERPROFILE '.ssh\giga-do-academic-demo-ed25519'
+$Stamp = '<UTC_TIMESTAMP>'
+$RemoteBase = "/var/backups/giga/giga-$Stamp.dump"
+$LocalBase = Join-Path $BackupDir "giga-$Stamp.dump"
+scp -i $SshKey "${GigaUser}@${GigaHost}:$RemoteBase.age" "$LocalBase.age"
+scp -i $SshKey "${GigaUser}@${GigaHost}:$RemoteBase.status" "$LocalBase.status"
 ```
 
-Copy the completed `.dump` and its `.status` file to off-host encrypted storage.
-Keep the archive out of Git. Retain the disposable database until its checks
-are recorded, then use the [local rehearsal cleanup procedure](IAAS_LOCAL_DOCKER_V0.1.md#backup-and-recovery).
+Confirm the local sidecar says `complete`, the encrypted archive is non-empty,
+and the backup directory ACL is owner-only. Retain backups through the
+owner-approved date, 2026-12-14 00:00 UTC. Do not store an unencrypted dump in
+`GigaBackups`.
+
+For disposable restore, decrypt on the Windows workstation into a restricted
+temporary file, transfer it to the Droplet over SSH, and use the existing
+restore script. This never targets or drops the configured live `giga` database:
+
+```powershell
+$BackupDir = Join-Path $env:USERPROFILE 'GigaBackups'
+$AgeIdentity = Join-Path $env:USERPROFILE '.config\giga-backup\identity.txt'
+$RestoreDump = Join-Path $env:TEMP "giga-restore-$Stamp.dump"
+age -d -i $AgeIdentity -o $RestoreDump "$LocalBase.age"
+scp -i $SshKey $RestoreDump "${GigaUser}@${GigaHost}:/var/backups/giga/restore-$Stamp.dump"
+ssh -i $SshKey "${GigaUser}@${GigaHost}" "cd /opt/giga && sh infra/docker/restore-disposable.sh --env-file .env /var/backups/giga/restore-$Stamp.dump"
+Remove-Item -LiteralPath $RestoreDump
+```
+
+Record the disposable database name, verify grants with
+`infra/docker/postgres/roles-check.sql` using `giga_admin`, check fixture rows,
+record elapsed recovery time, then remove only the temporary restore dump and
+use the [local rehearsal cleanup procedure](IAAS_LOCAL_DOCKER_V0.1.md#backup-and-recovery).
+Do not delete the live Droplet or PostgreSQL volume before the owner-approved
+end time and a passing encrypted backup and restore.
 
 ## 8. Logs, Troubleshooting, and Rollback
 

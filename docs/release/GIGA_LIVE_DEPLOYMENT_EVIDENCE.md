@@ -23,15 +23,16 @@ Read-only review of the signed-in account dashboard and billing pages on
 | Credits applied / prepayments | $0.00 / $0.00 |
 | Available promotional credit | $5.00, labeled **Inference Cloud Trial**, expires 2027-01-31 |
 | Inference & Agents prepaid wallet | $0.00 available; auto reload not enabled |
-| Droplets page | Introductory “Droplets in minutes” page; no existing Droplet list was shown |
-| Default project | “first-project” welcome state; no attached resource rows were shown |
-| Public app / domain / SSH access | Not provided or verified |
+| Droplets / firewall inventory | Read-only `doctl` query: 0 Droplets and 0 existing Cloud Firewalls |
+| Default project | `first-project` (`5025dffa-f2c4-4a7a-af87-5a99607f378c`), no Droplet resources |
+| SSH key | Owner-authorized public key `giga-academic-demo-2026` registered; private key remains local |
+| Public app / domain / firewall access | No public app or domain; owner approved direct-IP HTTPS. The SSH `/32` firewall rule is not yet applied. |
 
 The trial credit is not treated as hosting budget. The billing estimate is not
 a future spend cap. Account billing details and payment identifiers are
-intentionally omitted. The project check covered the default project's
-resource page; it does not assert every resource category in the account is
-empty.
+intentionally omitted. The CLI showed an active account, one default project,
+no Droplets, no existing SSH keys, and no Cloud Firewalls before the authorized
+public-key registration. This is not a complete inventory of every product.
 
 ## Public pricing reference
 
@@ -39,11 +40,11 @@ On 2026-11-30, DigitalOcean's public pricing page showed a Basic 2 vCPU / 4 GiB
 Droplet at $24/month ($0.03571/hour), 80 GiB SSD and 4,000 GiB outbound
 transfer. Singapore (SGP1) was listed as available. Weekly backups were listed
 at 20% of Droplet price, daily backups at 30%, and snapshots at $0.06/GB-month.
-The owner explicitly approved a USD 40 inclusive total for a seven-day academic demo, conditional on the remaining human and operator gates. At the listed $0.03571/hour rate, the Droplet alone is about $6 for 168 hours; domain, Gemini, taxes and other applicable costs must fit the inclusive amount. No Spaces or other paid DigitalOcean add-on is approved. Cloud Firewalls and Monitoring are listed at no additional charge. The order page must be checked before provisioning; this is not an account quote or a provider-enforced spending cap.
+The read-only CLI recheck found the requested `s-2vcpu-4gb` plan at $24/month or $0.03571/hour (2 vCPU, 4 GiB RAM, 80 GiB SSD), with `sgp1` available. The owner initially conditionally approved USD 40, then superseded it with a USD 20 inclusive maximum for seven days on 2026-11-30. The listed rate makes the Droplet about $6 for 168 hours; Gemini is capped by owner decision at USD 5, leaving the rest for taxes and any other applicable charges. No domain, Spaces, managed database, snapshots, Droplet backup service, or other paid DigitalOcean add-on is approved. Cloud Firewalls and Monitoring are listed at no additional charge. Check the order page before provisioning; this is not an account quote or provider-enforced spending cap.
 
 ## Owner approval status
 
-On 2026-11-30 (Asia/Bangkok), the 17T-12 project owner explicitly approved the bounded USD 40/seven-day policy, synthetic-only data, self-managed PostgreSQL, Agent disabled, RPO 24 hours, RTO 60 minutes, and encrypted daily plus pre-demo backups to an operator-controlled machine. The approval is recorded conditionally in [ADR-009](../decisions/ADR-009-academic-demo-storage-boundary.md). Exact dates, retention, host/path, encryption/key recovery, SSH source/key, hostname/TLS, Gemini ceilings, and independent reviewer approval remain pending. No resource was created.
+On 2026-11-30 (Asia/Bangkok), the project owner approved a USD 20 inclusive maximum, the 2026-11-30 00:00 UTC–2026-12-07 00:00 UTC window, backup retention through 2026-12-14 00:00 UTC, and Droplet/database deletion at demo end only after verified encrypted backup and restore. The owner also approved the self-managed academic-only database boundary, synthetic data, Agent disabled, RPO 24 hours, RTO 60 minutes, daily and pre-demo backup, operator 17thedev, SSH restricted to the detected operator /32, trusted Let’s Encrypt IP TLS with renewal, Gemini USD 5/20-call/token ceilings, and encrypted SSH/SCP backup to the owner’s Windows workstation at `%USERPROFILE%\GigaBackups`. The initial USD 40 ceiling is superseded. The dedicated public SSH key is registered. Independent ADR/PR review, D16, Gemini project/credential/quota controls, encryption-key recovery setup, current /32 firewall rule, TLS and backup/restore verification remain pending. No Droplet or paid service was created.
 
 Sources: [Droplet pricing](https://www.digitalocean.com/pricing/droplets), [regional availability](https://docs.digitalocean.com/platform/regional-availability/), [Spaces pricing](https://docs.digitalocean.com/products/spaces/details/pricing/), [backup pricing](https://docs.digitalocean.com/products/backups/details/pricing/), [snapshot pricing](https://docs.digitalocean.com/products/snapshots/details/), [Cloud Firewall details](https://docs.digitalocean.com/products/networking/firewalls/details/), and [Insights pricing](https://docs.digitalocean.com/products/insights/details/pricing/).
 
@@ -55,7 +56,7 @@ Sources: [Droplet pricing](https://www.digitalocean.com/pricing/droplets), [regi
 | Disposable database | Fresh PostgreSQL 18 cluster in a newly created workspace temp directory; migrations 001–019 applied; server stopped and temp directory removed |
 | Chat provider | Deterministic local fixture only; no Gemini request or provider spend |
 | Browser | Local Chrome, loopback HTTP; no public deployment or HTTPS endpoint |
-| Docker / Podman availability on this workstation | Neither executable was present on PATH |
+| Docker / Podman / WSL availability on this workstation | Docker and Podman are absent; WSL is not installed. Local D16 has not run. |
 | Exact-head GitHub Actions | **PASS** on code checkpoint `2758946` and documentation checkpoint `663ebcc`; all four required workflows succeeded on both |
 | Docker Compose config/build/start, migration upgrade, container roles/restart, HTTPS proxy, backup/restore | **PASS** in isolated GitHub Actions Docker run #27; see details below |
 | PR #55 | Open, Draft; independent review requested from `Edtc235200732-create`; formal review remains pending |

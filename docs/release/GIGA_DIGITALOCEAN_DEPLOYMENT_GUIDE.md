@@ -1,6 +1,6 @@
 # Giga DigitalOcean deployment guide
 
-**Status:** Owner approved the bounded USD 40/seven-day plan conditionally; deployment remains blocked and is not live as of 2026-11-30.
+**Status:** Owner approved a USD 20 inclusive maximum for the 2026-11-30–2026-12-07 UTC academic demo, superseding the earlier USD 40 figure. Deployment remains blocked and is not live as of 2026-11-30.
 
 See the [consolidated operator checklist](../cloud/runbooks/DO_FINAL_OPERATOR_CHECKLIST_V1.md) and [proposed academic-demo storage decision](../decisions/ADR-009-academic-demo-storage-boundary.md).
 
@@ -8,7 +8,7 @@ See the [consolidated operator checklist](../cloud/runbooks/DO_FINAL_OPERATOR_CH
 **Runtime source verified:** `ddc752c95b5d09b67d3131545e3f02fca042f40f`.
 
 This guide describes the existing Compose-based Giga Cloud Demo v1 deployment.
-It does not claim that a Droplet, domain, TLS certificate, Gemini request, or
+It does not claim that a Droplet, TLS certificate, Gemini request, or
 production database exists. Follow the [canonical DigitalOcean runbook](../cloud/runbooks/DO_DROPLET_DEPLOY_V1.md)
 for the full certificate renewal, environment, firewall, backup, restore, and
 rollback procedures. That runbook contains details deliberately not repeated
@@ -25,11 +25,13 @@ wallet showed $0.00 available. The Droplets page showed its introductory
 with no attached resources. No Droplet or hosting URL was found. These checks
 do not prove that every resource category in the account is empty.
 
-The owner subsequently approved a USD 40 inclusive seven-day demo budget and
-the bounded academic storage policy, conditionally on the remaining gates.
-Hostname/DNS or trusted TLS, SSH key/source range, Gemini quota/spend ceilings,
-and the reachable encrypted backup destination are not provided. No paid
-resource was created. See [live deployment evidence](GIGA_LIVE_DEPLOYMENT_EVIDENCE.md).
+The owner approved a USD 20 inclusive seven-day demo budget and the bounded
+academic storage policy, with deployment still gated on independent review and
+verification. The owner supplied the dates, deletion-after-backup condition,
+SSH /32 policy, direct-IP trusted TLS alternative, Gemini request/token limits,
+and Windows encrypted backup destination. No paid resource was created. Gemini
+project credentials/provider controls, key recovery, D16, and formal reviews
+remain pending. See [live deployment evidence](GIGA_LIVE_DEPLOYMENT_EVIDENCE.md).
 
 ## Cost estimate and target
 
@@ -37,13 +39,15 @@ The public DigitalOcean pricing page listed the Basic Droplet 2 vCPU / 4 GiB
 configuration at **$24/month** or **$0.03571/hour**, with 80 GiB SSD and 4,000
 GiB outbound transfer included, when checked on 2026-11-30. Seven days of
 continuous runtime is about $6 at that list rate. This is not an account quote.
-The owner approved an inclusive USD 40 total for the seven-day demo, conditional
-on the remaining gates; Singapore
+The owner approved an inclusive USD 20 maximum for the seven-day demo, including
+up to USD 5 for Gemini; the earlier USD 40 figure is superseded. Singapore
 (SGP1) appeared in the provider's availability list. Check the account's
 region/plan selector again before ordering. [Droplet pricing](https://www.digitalocean.com/pricing/droplets) ·
 [Droplet availability](https://docs.digitalocean.com/products/droplets/details/availability/).
 
-The USD 40 total must cover any taxes, domain, Gemini, and transfer overages.
+The USD 20 maximum includes taxes, Gemini and any applicable transfer charges;
+the approved plan uses no domain purchase. The listed Droplet and Gemini
+ceilings do not guarantee provider-side hard caps.
 The owner did not approve DigitalOcean Spaces, managed databases, Droplet
 backups, snapshots, or other paid services. DigitalOcean Cloud Firewalls and
 Monitoring are listed free; log/trace ingestion can incur charges. [Droplet pricing](https://www.digitalocean.com/pricing/droplets) ·
@@ -58,19 +62,26 @@ reviewed storage-policy decision before treating this as production-ready.
 
 ## Required gates before deployment
 
-The owner-approved budget is recorded; the following gates are still open:
+The owner-approved budget and operational choices are recorded; the following
+gates are still open:
 
-1. Confirm the current account order price and keep all demo charges within the approved USD 40 inclusive total; do not add unapproved paid services.
-2. Provide an approved domain/hostname and DNS control, or a reviewed trusted
-   TLS alternative.
-3. Provide a dedicated operator SSH public key and confirm off-host encrypted
-   backup storage.
-4. Provide a server-only Gemini key and provider account spend/quota limits for
-   a bounded demo; the application request limits are not a billing cap.
-5. Complete PR #49 independent review, D16 startup/restore rehearsal, and
-   exact-candidate repository CI.
-6. Review the production storage policy against INV-05.
-7. Confirm `AGENT_CLOUD_EXECUTION_ENABLED` remains `false`.
+1. Confirm the actual order price and no-add-on invoice estimate remain within
+   the USD 20 owner ceiling. Delete only at the approved end after verified
+   encrypted backup and restore.
+2. Confirm the authorized dedicated public SSH key remains registered; detect
+   and apply the operator's current IPv4 /32 immediately before firewall setup.
+3. Install Certbot 5.4+, issue the approved trusted IP certificate, and pass
+   automatic-renewal and Nginx reload checks.
+4. Privately configure the owner Gemini credential and verify project quota and
+   spending controls before up to 20 bounded acceptance requests (USD 5 owner
+   limit; 1,024 output tokens per request, 20,480 combined).
+5. Complete formal independent reviews of PR #49, PR #55 and ADR-009; conduct
+   and record the independent D16 startup/restart/backup/restore rehearsal; rerun
+   required CI on the final reviewed candidate.
+6. Complete owner-custodied encryption-key recovery and verify encrypted
+   off-host transfer and disposable restore to the approved Windows path.
+7. Preserve synthetic-only data, Agent disabled, and the production INV-05
+   invariant.
 
 ## Deployment procedure after approval
 
@@ -88,7 +99,7 @@ sequence is:
    ```bash
    cd /opt/giga
    node infra/docker/configure.mjs \
-     --origin="https://$GIGA_DOMAIN" \
+     --origin="https://$GIGA_HOST" \
      --tls-dir=/etc/giga/tls \
      --bind-public \
      --output=.env
@@ -104,7 +115,7 @@ sequence is:
    docker compose --env-file .env config --quiet
    docker compose --env-file .env up -d --build --wait
    docker compose --env-file .env ps -a
-   curl --fail "https://$GIGA_DOMAIN/health"
+   curl --fail "https://$GIGA_HOST/health"
    ```
 
    PostgreSQL and the API are private; only SSH, HTTP redirect, and HTTPS
@@ -117,7 +128,7 @@ sequence is:
 
    ```bash
    GIGA_LIVE_CLOUD_SMOKE=1 node infra/docker/tests/cloud-demo-smoke.mjs \
-     --origin="https://$GIGA_DOMAIN" \
+     --origin="https://$GIGA_HOST" \
      --live-chat \
      --cleanup \
      --output="/tmp/giga-cloud-smoke-$(date -u +%Y%m%dT%H%M%SZ).json"
