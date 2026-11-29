@@ -65,7 +65,9 @@ try {
         });
         const registered = await request('/auth/register', { email, password, displayName: 'Browser smoke' });
         assert.equal(registered.status, 201, 'Create disposable account for the disabled profile');
-        const cookie = registered.headers.getSetCookie().find(value => value.startsWith('giga_session='))?.split(';')[0];
+        const signedIn = await request('/auth/login', { email, password });
+        assert.equal(signedIn.status, 200, 'Sign in to seed the disabled browser profile');
+        const cookie = signedIn.headers.getSetCookie().find(value => value.startsWith('giga_session='))?.split(';')[0];
         assert.ok(cookie, 'Disposable account has an authenticated session');
         const created = await request('/conversations', { title: 'Native browser disabled fixture' }, cookie);
         assert.equal(created.status, 201, 'Create disposable conversation for deep links');

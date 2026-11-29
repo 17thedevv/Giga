@@ -27,10 +27,10 @@ export function parseCloudSmokeArgs(argv, env = process.env) {
   try {
     parsed = new URL(rawOrigin);
   } catch {
-    throw new Error(`Invalid --origin URL: ${rawOrigin}`);
+    throw new Error('Invalid --origin URL');
   }
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash) {
-    throw new Error(`--origin must be an exact clean https://host origin: ${rawOrigin}`);
+    throw new Error('--origin must be an exact clean https://host origin');
   }
   const rawTimeout = value('timeout-ms');
   const timeoutMs = rawTimeout ? Number(rawTimeout) : 45000;
@@ -70,7 +70,7 @@ async function readJson(response) {
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(`Expected JSON response (status ${response.status}), received: ${text.slice(0, 120)}`);
+    throw new Error(`Expected JSON response (status ${response.status})`);
   }
 }
 
@@ -176,6 +176,16 @@ async function main() {
     ...(json ? { 'Content-Type': 'application/json' } : {}),
     ...(cookie ? { Cookie: cookie } : {}),
   });
+  async function login(email, password, label) {
+    const response = await fetch(origin + '/api/v1/auth/login', {
+      method: 'POST',
+      headers: apiHeaders(undefined),
+      body: JSON.stringify({ email, password }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    assert(response.status === 200, 'Login ' + label + ' returned ' + response.status);
+    return extractSessionCookie(response);
+  }
 
   if (!skipRedirectCheck) {
     await runCheck('HTTP redirects to HTTPS and untrusted Host is rejected', async () => {
@@ -248,7 +258,7 @@ async function main() {
       signal: AbortSignal.timeout(timeoutMs),
     });
     assert(regA.status === 201, `Register A returned ${regA.status}`);
-    cookieA = extractSessionCookie(regA);
+    cookieA = await login(emailA, passwordA, 'A');
 
     const regB = await fetch(`${origin}/api/v1/auth/register`, {
       method: 'POST',
@@ -257,7 +267,7 @@ async function main() {
       signal: AbortSignal.timeout(timeoutMs),
     });
     assert(regB.status === 201, `Register B returned ${regB.status}`);
-    const cookieB = extractSessionCookie(regB);
+    const cookieB = await login(emailB, passwordB, 'B');
 
     const convRes = await fetch(`${origin}/api/v1/conversations`, {
       method: 'POST',
@@ -288,14 +298,7 @@ async function main() {
     });
     assert(staleMeB.status === 401, `Logged-out session must return 401, got ${staleMeB.status}`);
 
-    const loginA = await fetch(`${origin}/api/v1/auth/login`, {
-      method: 'POST',
-      headers: apiHeaders(undefined),
-      body: JSON.stringify({ email: emailA, password: passwordA }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    assert(loginA.status === 200, `Login A returned ${loginA.status}`);
-    cookieA = extractSessionCookie(loginA);
+    cookieA = await login(emailA, passwordA, 'A after B signs out');
 
     const meA = await fetch(`${origin}/api/v1/auth/me`, {
       headers: { Cookie: cookieA },
