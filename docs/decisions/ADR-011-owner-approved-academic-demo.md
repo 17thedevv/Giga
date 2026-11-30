@@ -1,6 +1,6 @@
 # ADR-011 — Owner approval for the GigaChat academic demo
 
-**Adoption:** [PR #57](https://github.com/17thedevv/Giga/pull/57) introduced this decision. The decision takes effect once an authorized independent project peer approves the exact head of the ratification PR, applicable CI passes, and an authorized maintainer then merges that PR. The ratification PR records the reviewer, approval, and merge. Until then, the prior release rules apply.
+**Adoption:** [PR #57](https://github.com/17thedevv/Giga/pull/57) introduced this decision. The decision takes effect once an authorized independent project peer approves the exact head of the ratification PR, applicable CI passes, and an authorized maintainer then merges that PR. The ratification PR records the reviewer, approval, and merge. [PR #58](https://github.com/17thedevv/Giga/pull/58) merged before its [formal independent approval](https://github.com/17thedevv/Giga/pull/58#pullrequestreview-6107906361). That review records approval of the decision text. Adopt ADR-011 through a reviewed merge of this ratification record. Until then, the prior release rules apply.
 
 ## Decision
 
