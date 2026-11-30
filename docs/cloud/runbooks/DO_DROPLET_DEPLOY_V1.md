@@ -14,6 +14,8 @@ with the approved public IP and trusted TLS configured and records live output.
 
 Do not start cloud provisioning or live deployment until all items below are explicitly approved by the responsible owner/reviewer:
 
+The [one-demo review proposal in ADR-010](../../decisions/ADR-010-academic-demo-review-governance.md) affects these gates only after independent peer approval, authorized merge, and a recorded activation under that ADR. Until then, follow every gate below as written.
+
 - [ ] **PR reviews & D16:** Independent formal reviews on [PR #49](https://github.com/17thedevv/Giga/pull/49) and [PR #55](https://github.com/17thedevv/Giga/pull/55), plus the signed D16 startup/restart/backup/disposable-restore rehearsal.
 - [ ] **Exact-head CI:** Recheck required workflows on the final reviewed PR #55 head before deployment; prior head `cbce5f9` passed all four required workflows.
 - [x] **Cloud budget & compute approval:** Owner approved a USD 20 inclusive maximum for seven days, one Basic Droplet only, and no other paid service. Creation remains gated on independent review, D16 and provider/security checks.
