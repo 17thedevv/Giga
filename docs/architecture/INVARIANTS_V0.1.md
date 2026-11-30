@@ -20,7 +20,7 @@
 | INV-06 | No LLM provider or GitHub secret may be exposed to browser, committed to repository, or printed into public logs. | Server env, secret scanning, test reviews |
 | INV-07 | Remote code writes require exact authenticated approval of a reviewed proposal/diff. No arbitrary agent-generated shell/terminal execution on the API host in v0.1. | Approval/state tests, tool permission allowlist |
 | INV-08 | Public deployment uses HTTPS, restricted origins, authenticated protected routes, health checks and actionable non-sensitive logs. | Cloud preflight, deployed security/E2E tests |
-| INV-09 | All significant architecture/API changes require a documented PR and review. Cloud changes require reproducible evidence, with at least one cross-training rehearsal. | GitHub PR + Linear acceptance checklist |
+| INV-09 | All significant architecture/API changes require a documented PR and review. Cloud changes require reproducible evidence and a cross-training rehearsal. After [ADR-011 adoption](../decisions/ADR-011-owner-approved-academic-demo.md), its single owner-approved academic demo requires a technical rehearsal, with independent release review and cross-training recommended. | GitHub PR + Linear acceptance checklist |
 
 A proposed, time-bounded academic-demo treatment for self-managed PostgreSQL is documented in [ADR-009](../decisions/ADR-009-academic-demo-storage-boundary.md). Its pending proposal does not amend or satisfy INV-05 for production.
 

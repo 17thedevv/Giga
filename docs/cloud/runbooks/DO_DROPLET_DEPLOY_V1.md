@@ -12,20 +12,18 @@ with the approved public IP and trusted TLS configured and records live output.
 
 ## Pre-Deploy Operator Approval & Authorization Checklist
 
-Do not start cloud provisioning or live deployment until all items below are explicitly approved by the responsible owner/reviewer:
+Use the owner approval path below only after [ADR-011 is validly adopted](../../decisions/ADR-011-owner-approved-academic-demo.md). Before adoption, existing independent PR #49/#55 review, two-human D16 sign-off and independent ADR-009 approval still apply, subject only to a validly activated ADR-010 exception.
 
-The [one-demo review proposal in ADR-010](../../decisions/ADR-010-academic-demo-review-governance.md) affects these gates only after independent peer approval, authorized merge, and a recorded activation under that ADR. Until then, follow every gate below as written.
 
-- [ ] **PR reviews & D16:** Independent formal reviews on [PR #49](https://github.com/17thedevv/Giga/pull/49) and [PR #55](https://github.com/17thedevv/Giga/pull/55), plus the signed D16 startup/restart/backup/disposable-restore rehearsal.
-- [ ] **Exact-head CI:** Recheck required workflows on the final reviewed PR #55 head before deployment; prior head `cbce5f9` passed all four required workflows.
-- [x] **Cloud budget & compute approval:** Owner approved a USD 20 inclusive maximum for seven days, one Basic Droplet only, and no other paid service. Creation remains gated on independent review, D16 and provider/security checks.
+- [ ] **Local technical rehearsal:** Link reproducible startup, restart-persistence, backup, disposable restore and database role checks for the exact candidate. Record independent participation if it occurred.
+- [ ] **Candidate CI:** Record the exact application revision approved by the owner and the applicable CI evidence.
+- [ ] **Owner release approval:** Record the approved revision, dates, storage boundary and residual risk acceptance. The limit is USD 20 inclusive for at most seven days, one Basic Droplet, and no extra paid services.
 - [x] **Public HTTPS choice:** Owner approved direct-IP Let's Encrypt TLS if supported, with automated renewal; no domain/DNS purchase is approved.
 - [ ] **Gemini credentials & provider controls:** Owner-approved limit is USD 5, 20 provider requests including retries, 1,024 output tokens/request and 20,480 combined. Verify actual project quota/spending controls and privately configure the owner credential before any live call.
 - [x] **Operational decisions:** Owner named 17thedev as operator, authorized an SSH source /32 detected at deployment, and approved the Windows off-host backup path. Agent execution remains disabled.
-- [x] **Academic-demo storage decision:** Owner conditionally approved [ADR-009](../../decisions/ADR-009-academic-demo-storage-boundary.md) for bounded synthetic-data use; independent approval remains pending.
-- [ ] Obtain the independent reviewer’s ADR-009 approval and complete its operational fields before using self-managed PostgreSQL. This does not satisfy INV-05 for production; production use still requires managed durable storage.
+- [ ] **Academic-demo storage:** Verify the separate offline recovery key and complete the storage items in the [operator checklist](DO_FINAL_OPERATOR_CHECKLIST_V1.md). Production still requires managed durable storage under INV-05.
 
-**Preflight approval pack:** The owner replaced the prior USD 40 budget with a USD 20 inclusive maximum in [ADR-009](../../decisions/ADR-009-academic-demo-storage-boundary.md). The approved window is 2026-11-30 00:00 UTC–2026-12-07 00:00 UTC; if independent gates delay launch, obtain revised dates before provisioning. Delete the Droplet/database at the approved end only after verifying the encrypted off-host backup and restore; retain that backup through 2026-12-14 00:00 UTC. The listed Droplet price is $0.03571/hour (about $6 for 168 hours), not an account quote. No domain or other paid add-on is approved. Billing alerts are notifications, not hard spending caps.
+**Preflight approval record:** Record the valid owner-approved start, end and backup retention dates before provisioning. Obtain revised dates if the prior window elapsed or its conditions were unmet. Delete the Droplet and its data at the approved end only after verifying the encrypted off-host backup and restore. Verify account pricing. No domain or other paid add-on is approved. Billing alerts are notifications, not hard spending caps.
 
 ## 1. Prerequisites and Host Sizing
 
@@ -48,12 +46,12 @@ The [one-demo review proposal in ADR-010](../../decisions/ADR-010-academic-demo-
   - `curl`, `git`, `ufw`
 - **Operator workstation:** PowerShell 7.4+, OpenSSH client, and the official
   `age`/`age-keygen` utilities. Docker Engine/Compose is required on the
-  operator/reviewer machine for the D16 local rehearsal.
+  rehearsal workstation for the local technical checks.
 - **Credentials & Approvals:**
   - Approved `GEMINI_API_KEY` or `GEMINI_API_KEYS` JSON array and reviewed
     `CHAT_MODEL_ID` (for example `gemini-3.1-flash-lite`)
-  - Explicit human approval for DigitalOcean Droplet budget, DNS hostname, and
-    required repository gates (PR #49 independent review and D16 rehearsal).
+  - Recorded approval for the DigitalOcean budget, public origin and applicable
+    release gates above.
 
 ## 2. Firewall and Host Hardening
 
@@ -152,7 +150,7 @@ the demo.
 
 ## 4. Environment Configuration (Secrets Protected)
 
-Clone/checkout the reviewed release branch in `/opt/giga`. Never commit `.env`
+Clone/checkout the approved exact application revision in `/opt/giga`. Never commit `.env`
 files or paste secrets into shell history/logs.
 
 1. Generate base HTTPS environment with public interface bind (`0.0.0.0`):
@@ -336,7 +334,7 @@ scp -i $SshKey "${GigaUser}@${GigaHost}:$RemoteBase.status" "$LocalBase.status"
 
 Confirm the local sidecar says `complete`, the encrypted archive is non-empty,
 and the backup directory ACL is owner-only. Retain backups through the
-owner-approved date, 2026-12-14 00:00 UTC. Do not store an unencrypted dump in
+owner-approved retention date. Do not store an unencrypted dump in
 `GigaBackups`.
 
 For disposable restore, decrypt on the Windows workstation into a restricted

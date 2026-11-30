@@ -42,4 +42,4 @@ This file governs **development coding agents** operating inside Giga (Codex, An
 | Git branches, commits, pushes, PRs, history sync, merges | `giga-git-workflow` (**required before any Git mutation**) |
 | Linear/PR task delivery and cross-training | `giga-task-handoff` |
 
-**Team rules do not replace permission checks or human peer review.**
+Use [ADR-011](docs/decisions/ADR-011-owner-approved-academic-demo.md) for the bounded GigaChat demo only after valid adoption. Verify actual owner authorization, technical evidence and operational controls. The exception does not change PR review, permission checks, or production requirements.

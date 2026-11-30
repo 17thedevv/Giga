@@ -17,6 +17,8 @@
 
 ## Weekly reviews
 
+Once adopted, [ADR-011](decisions/ADR-011-owner-approved-academic-demo.md) governs deployment approval for the bounded GigaChat demo. The PR review rules above still apply to changes to the project.
+
 - 15–20 minute joint plan/risks review, plus 45–60 minute cloud cross-training.
 - Cloud evidence includes operator, reviewer, date, environment, sanitized logs/screenshots, runbook and pass/fail.
 - Track contributions by completed deliverables and actual effort, not by line count or commit count.

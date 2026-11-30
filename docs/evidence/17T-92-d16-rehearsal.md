@@ -1,5 +1,7 @@
 # 17T-92 D16 Independent Startup and Restore Rehearsal
 
+This record tracks the original two-human exercise. The separate [technical rehearsal results](https://github.com/17thedevv/Giga/pull/55#issuecomment-7269345683) remain available to the owner under [ADR-011](../decisions/ADR-011-owner-approved-academic-demo.md) after adoption. Leave the human fields pending unless the named participants complete them.
+
 | Field | Value |
 | --- | --- |
 | Status | PENDING — no independent human rehearsal or sign-off recorded. |

@@ -383,6 +383,8 @@ human peer records their result in the independent rehearsal below.
 
 ### D16 independent startup and restore
 
+For the bounded demo after [ADR-011 adoption](../../decisions/ADR-011-owner-approved-academic-demo.md), the technical procedure and reproducible results below are required. The independent human participation and signature workflow described here remains recommended for that demo and required under the standard process.
+
 Use a clean checkout of the proposed PR revision, a new Compose project with
 an empty volume, and disposable data. One of Trà and Thư performs the drill
 independently. The other verifies the evidence and records their review.

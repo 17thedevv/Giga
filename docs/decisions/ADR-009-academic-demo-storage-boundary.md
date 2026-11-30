@@ -1,5 +1,7 @@
 # ADR-009 — Self-Managed PostgreSQL for a Time-Bounded Academic Demo
 
+> The historical decision below is preserved. Upon [ADR-011 adoption](ADR-011-owner-approved-academic-demo.md), use ADR-011 for this demo's approvals. The storage boundary and safeguards below still apply.
+
 | Field | Value |
 | --- | --- |
 | Status | OWNER APPROVED CONDITIONALLY — independent reviewer approval and operational details pending |
