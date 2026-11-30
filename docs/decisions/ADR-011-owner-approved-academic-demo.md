@@ -1,6 +1,6 @@
 # ADR-011 — Owner approval for the GigaChat academic demo
 
-**Adoption:** This revision takes effect only after an authorized independent project peer approves its exact PR revision, applicable CI passes, and an authorized maintainer merges it. The PR records the approver, decision, and merge. Until then, the prior release rules apply.
+**Adoption:** [PR #57](https://github.com/17thedevv/Giga/pull/57) introduced this decision. The decision takes effect once an authorized independent project peer approves the exact head of the ratification PR, applicable CI passes, and an authorized maintainer then merges that PR. The ratification PR records the reviewer, approval, and merge. Until then, the prior release rules apply.
 
 ## Decision
 
@@ -20,4 +20,4 @@ This rule supersedes the approval conditions for this demo in [ADR-009](ADR-009-
 
 Changing locked INV-09 requires this explicit ADR, peer review, and a documented transition. Under the current Giga team workflow, the other independent project developer reviews the change (Thư when Trà is the owner and author). A substitute may do so only if the project has formally authorized that person to serve under its current governance. A maintainer can merge after the required approval; owner approval of the demo is separate from adoption of this revision. These are project rules. This ADR asserts no independent-review requirement from DigitalOcean or external law.
 
-The transition is the coordinated update of INV-09, the runbooks, and agent instructions in this PR. Keep historical decisions and evidence. After adoption, use this decision for the bounded demo and the standard workflow for everything outside its scope.
+PR #57 updated INV-09, the runbooks, and agent instructions together. Ratification activates that transition. After adoption, use this decision for the bounded demo and the standard workflow for everything outside its scope.
