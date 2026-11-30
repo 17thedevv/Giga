@@ -169,7 +169,7 @@ export const LoginView: React.FC = () => {
             label="Email Address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="user@demo.giga.dev"
+            placeholder="you@example.com"
             error={clientErrors.email}
             autoComplete="email"
             disabled={isSubmitting}

@@ -43,7 +43,7 @@ export const AppRoutes: React.FC = () => {
         {isSettings && <SettingsView />}
         {(agentUnavailable || notFound) && (
           <section className="g-route-notice">
-            <h1>{agentUnavailable ? 'GigaAgent is unavailable in Cloud Demo' : 'Page not found'}</h1>
+            <h1>{agentUnavailable ? 'GigaAgent is unavailable in this deployment' : 'Page not found'}</h1>
             <Button onClick={() => navigate('/chat')}>Go to Chat</Button>
           </section>
         )}
