@@ -47,9 +47,12 @@ recording attempt time. Disabled encryption/decryption failures return 503
 `CHAT_CREDENTIAL_UNAVAILABLE`. Response envelopes use the common `{error:{code,message}}`.
 
 For Chat generation failures after stream start, the existing `stream.error` then
-`message.failed` events retain the same generic safe message. Additive BYOK codes:
-`CHAT_CREDENTIAL_UNAVAILABLE`, `BYOK_CREDENTIAL_INVALID`, `PROVIDER_RATE_LIMIT`,
-`PROVIDER_UNAVAILABLE`, `PROVIDER_TIMEOUT`. No raw provider response is included.
+`message.failed` events retain the same fixed, redacted message. Safe provider
+classifications apply to both platform and BYOK requests: `PROVIDER_RATE_LIMIT`,
+`PROVIDER_UNAVAILABLE`, and `PROVIDER_TIMEOUT`. BYOK also uses
+`CHAT_CREDENTIAL_UNAVAILABLE` and `BYOK_CREDENTIAL_INVALID`. No raw provider
+response is included. These error-code additions remain a DRAFT compatibility
+candidate pending joint review; API v1 is not frozen.
 The public alias remains `giga-chat-default`. Source selection occurs once at
 provider invocation; each Retry/Regenerate resolves current preference again.
 

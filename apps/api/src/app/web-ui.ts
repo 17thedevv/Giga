@@ -14,9 +14,12 @@ export function createWebUi(root = WEB_ROOT): Hono {
   const web = new Hono();
   web.get('/assets/*', serveStatic({ root }));
   web.get('/giga/*', serveStatic({ root }));
+  web.get('/favicon.ico', serveStatic({ root }));
+  web.get('/favicon.svg', serveStatic({ root }));
   const index = serveStatic({ root, path: 'index.html' });
   for (const route of [
     '/', '/login', '/chat', '/chat/:conversationId', '/agent', '/agent/runs/:runId',
+    '/agent/workspaces/:workspaceId',
     '/skills', '/skills/*', '/personalization', '/personalization/*', '/settings', '/settings/*',
   ]) {
     web.get(route, (c, next) => {

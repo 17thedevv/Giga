@@ -255,6 +255,7 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
             rows={5}
             helperText="Instructions will be stored as Version 1. Additional versions can be published later."
             disabled={isSubmitting}
+            data-testid="skill-instructions-input"
           />
         )}
 

@@ -357,7 +357,7 @@ describe('Provider-agnostic Model Reasoning Capability', () => {
 
     it('rejects provider-native fields such as thinkingLevel or raw token budgets in request body', async () => {
       const repo = new PostgresGenerationRepository(db.pool);
-      const runtime = new ChatRuntime(repo, undefined);
+      const runtime = new ChatRuntime(repo, undefined, { requestsPerMinute: 100 });
 
       // Unknown fields must be rejected with 400
       for (const badField of ['thinkingLevel', 'thinkingBudget', 'reasoning.effort', 'output_config.effort', 'rawBudget',
@@ -572,6 +572,8 @@ describe('Provider-agnostic Model Reasoning Capability', () => {
         const streamRes = await streamPromise;
         const streamText = await streamRes.text();
         assert.match(streamText, /message.stopped/);
+        // Provider reader cancellation settles asynchronously after the durable terminal event.
+        for (let i = 0; i < 50 && !stopped; i++) await new Promise((resolve) => setTimeout(resolve, 10));
         assert.equal(stopped, true);
 
         // Check persisted state

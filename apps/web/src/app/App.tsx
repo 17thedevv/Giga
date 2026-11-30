@@ -11,28 +11,42 @@ import { AgentLauncherView } from '../features/agent/AgentLauncherView.js';
 import { AgentRunView } from '../features/agent/AgentRunView.js';
 import { SkillsView } from '../features/skills/SkillsView.js';
 import { SettingsView } from '../features/settings/SettingsView.js';
+import { Button } from '../components/Button.js';
+import { cloudDemo } from './release-config.js';
 
 export const AppRoutes: React.FC = () => {
-  const { path } = useRouter();
+  const { path, params, navigate } = useRouter();
+  const route = path.split('?')[0].replace(/\/+$/, '') || '/';
 
-  if (path === '/login') {
+  if (route === '/login') {
     return <LoginView />;
   }
 
-  const isSkills = path.startsWith('/skills');
-  const isPersonalization = path.startsWith('/personalization');
-  const isSettings = path.startsWith('/settings');
+  const isChat = route === '/' || route === '/chat' || Boolean(params.conversationId);
+  const isAgent = route === '/agent' || route.startsWith('/agent/');
+  const isAgentLauncher = route === '/agent' || Boolean(params.workspaceId);
+  const isAgentRun = Boolean(params.runId);
+  const isSkills = route === '/skills';
+  const isPersonalization = route === '/personalization';
+  const isSettings = route === '/settings';
+  const agentUnavailable = cloudDemo && isAgent;
+  const notFound = !isChat && !isSkills && !isPersonalization && !isSettings && !isAgentLauncher && !isAgentRun;
 
   return (
     <AuthGuard>
       <Layout>
-        {path.startsWith('/chat') && <ChatView />}
-        {path.startsWith('/agent/runs/') && <AgentRunView />}
-        {path.startsWith('/agent') && !path.startsWith('/agent/runs/') && <AgentLauncherView />}
+        {isChat && <ChatView />}
+        {!cloudDemo && isAgentRun && <AgentRunView />}
+        {!cloudDemo && isAgentLauncher && <AgentLauncherView />}
         {isSkills && <SkillsView initialTab="skills" />}
         {isPersonalization && <SkillsView initialTab="personalization" />}
         {isSettings && <SettingsView />}
-        {!path.startsWith('/chat') && !path.startsWith('/agent') && !isSkills && !isPersonalization && !isSettings && <ChatView />}
+        {(agentUnavailable || notFound) && (
+          <section className="g-route-notice">
+            <h1>{agentUnavailable ? 'GigaAgent is unavailable in this deployment' : 'Page not found'}</h1>
+            <Button onClick={() => navigate('/chat')}>Go to Chat</Button>
+          </section>
+        )}
       </Layout>
     </AuthGuard>
   );

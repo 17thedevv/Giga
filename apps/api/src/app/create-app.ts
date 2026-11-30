@@ -15,6 +15,8 @@ import { PostgresUserPreferencesStorage } from '../modules/skills/preferences-st
 import { SkillsService } from '../modules/skills/skills-service.js';
 import { createSkillsRoutes } from '../modules/skills/skills-routes.js';
 import { createPreferencesRoutes } from '../modules/skills/preferences-routes.js';
+import { InstructionComposer } from '../modules/skills/composer.js';
+import { SkillResolver } from '../modules/skills/resolver.js';
 import { SkillError } from '../modules/skills/types.js';
 import type { LLMEngine } from '../modules/llm/engine.js';
 import { ChatRuntime } from '../modules/chat/chat-runtime.js';
@@ -28,6 +30,7 @@ import type { ProviderTransport } from '../modules/llm/providers/gemini/gemini-p
 import { AgentRepository } from '../modules/agent/repository.js';
 import { AgentService } from '../modules/agent/service.js';
 import { createAgentRoutes } from '../modules/agent/routes.js';
+import { requestLogging, type LogSink } from './observability.js';
 
 export interface HealthResponse {
   readonly status: 'ok';
@@ -53,10 +56,12 @@ export interface AppDependencies {
   readonly llmEngine?: LLMEngine;
   readonly chatRuntime?: ChatRuntime;
   readonly config?: Partial<AppConfig>;
+  readonly logSink?: LogSink;
 }
 
 export function createApp(dependencies: AppDependencies = {}): Hono {
   const app = new Hono();
+  app.use('*', requestLogging(dependencies.config?.nodeEnv ?? 'development', dependencies.logSink));
 
   const isProduction = dependencies.config?.nodeEnv === 'production';
   const cookieConfig = {
@@ -129,17 +134,6 @@ export function createApp(dependencies: AppDependencies = {}): Hono {
       ? new ProviderCredential(dependencies.config.chat.apiKey, 'platform') : undefined, dependencies.providerTransport) : undefined;
   if (credentials && authService) app.route('/api/v1/me', createCredentialRoutes(credentials, authService));
 
-  // Chat uses only the explicitly injected LLM Engine; unconfigured admission fails closed.
-  const chatRuntime = dependencies.chatRuntime ?? (dependencies.pool
-    ? new ChatRuntime(new PostgresGenerationRepository(dependencies.pool), dependencies.llmEngine,
-      { maxOutputTokens: dependencies.config?.chat?.maxOutputTokens,
-        resolveCredential: credentials ? (ownerId) => credentials.resolve(ownerId) : undefined })
-    : undefined);
-  if (chatRuntime && authService) {
-    app.route('/api/v1/conversations', createChatRoutes(chatRuntime, authService));
-    app.route('/api/v1/models', createModelRoutes(chatRuntime, authService));
-  }
-
   // Mount Skills and Preferences modules if dependencies/pool are available
   let skillStorage = dependencies.skillStorage;
   let preferencesStorage = dependencies.preferencesStorage;
@@ -153,6 +147,30 @@ export function createApp(dependencies: AppDependencies = {}): Hono {
   let skillsService = dependencies.skillsService;
   if (!skillsService && skillStorage && preferencesStorage) {
     skillsService = new SkillsService(skillStorage, preferencesStorage);
+  }
+
+  const resolver = skillStorage ? new SkillResolver(skillStorage) : undefined;
+  const composer = new InstructionComposer();
+  const chatRuntime = dependencies.chatRuntime ?? (dependencies.pool
+    ? new ChatRuntime(new PostgresGenerationRepository(dependencies.pool, dependencies.config?.chat?.maxActivePerUser ?? 2), dependencies.llmEngine, {
+      maxOutputTokens: dependencies.config?.chat?.maxOutputTokens,
+      maxPromptBytes: dependencies.config?.chat?.maxPromptBytes,
+      requestsPerMinute: dependencies.config?.chat?.requestsPerMinute,
+      resolveCredential: credentials ? (ownerId) => credentials.resolve(ownerId) : undefined,
+      composeInstructions: resolver && skillsService ? async (userId, selectedSkillIds, userPrompt) => {
+        const [resolvedSkills, preferences] = await Promise.all([
+          resolver.resolveSkills({ userId, product: 'chat', selectedSkillIds }),
+          skillsService.getPreferences(userId),
+        ]);
+        return composer.composeInstructions({
+          resolvedSkills, product: 'chat', userId, userPrompt,
+          userPreferences: preferences.revision ? preferences : undefined,
+        });
+      } : undefined,
+    }) : undefined);
+  if (chatRuntime && authService) {
+    app.route('/api/v1/conversations', createChatRoutes(chatRuntime, authService));
+    app.route('/api/v1/models', createModelRoutes(chatRuntime, authService));
   }
 
   if (authService && skillsService) {
@@ -210,8 +228,6 @@ export function createApp(dependencies: AppDependencies = {}): Hono {
       };
       return c.json(errorBody, statusCode as 400 | 403 | 404 | 409);
     }
-
-    console.error('[giga-api] Unexpected unhandled error:', err);
 
     const errorBody: ErrorResponse = {
       error: {

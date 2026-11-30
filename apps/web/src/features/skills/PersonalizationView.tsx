@@ -70,7 +70,7 @@ export const PersonalizationView: React.FC = () => {
       }
     } catch (err: unknown) {
       if (err instanceof ApiException && mode === 'real') {
-        setErrorBanner(`Backend preferences endpoint returned status ${err.status}: ${err.message}. Switch to MOCK mode for live testing.`);
+        setErrorBanner('Could not load your preferences. Please try again.');
       } else {
         setErrorBanner(err instanceof Error ? err.message : 'Failed to load preferences.');
       }

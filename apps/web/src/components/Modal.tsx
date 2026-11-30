@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { XIcon } from './Icons.js';
 
 export interface ModalProps {
@@ -9,15 +9,39 @@ export interface ModalProps {
 }
 
 export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
+  const id = useId();
+  const dialog = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
+    if (!isOpen || !dialog.current) return;
+    const panel = dialog.current;
+    const previous = document.activeElement;
+    const focusable = () => Array.from(panel.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
+    ));
+    if (!panel.contains(previous)) (focusable()[0] ?? panel).focus();
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close.current();
+      }
+      if (e.key === 'Tab') {
+        const items = focusable();
+        const first = items[0] ?? panel;
+        const last = items.at(-1) ?? panel;
+        if (!panel.contains(document.activeElement) || document.activeElement === (e.shiftKey ? first : last)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      if (previous instanceof HTMLElement && previous.isConnected && !panel.contains(previous)) previous.focus();
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -27,7 +51,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 50,
+        zIndex: 100,
         backgroundColor: 'rgba(0, 0, 0, 0.75)',
         display: 'flex',
         alignItems: 'center',
@@ -36,7 +60,9 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
       }}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
+      aria-labelledby={id}
+      ref={dialog}
+      tabIndex={-1}
     >
       <div
         className="g-modal"
@@ -60,7 +86,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
             borderBottom: '1px solid var(--giga-border, #1E293B)',
           }}
         >
-          <h3 id="modal-title" style={{ fontSize: '16px', fontWeight: 600, color: 'var(--giga-text, #F8FAFC)', margin: 0 }}>
+          <h3 id={id} style={{ fontSize: '16px', fontWeight: 600, color: 'var(--giga-text, #F8FAFC)', margin: 0 }}>
             {title}
           </h3>
           <button

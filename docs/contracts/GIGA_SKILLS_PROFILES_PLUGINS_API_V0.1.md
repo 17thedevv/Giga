@@ -1,6 +1,6 @@
 # Giga Skills / Profiles / Plugins — Candidate REST and Activation API v0.1
 
-> **DRAFT / NOT IMPLEMENTED / NOT FROZEN**. [17T-26](https://linear.app/17thedev/issue/17T-26/design-giga-skills-profiles-and-plugin-architecture). See [Skills Architecture](../architecture/GIGA_SKILLS_ENGINE_V0.1.md), [Data Model](../architecture/GIGA_SKILLS_DATA_MODEL_V0.1.md), [UX](../design/frontend/GIGA_SKILLS_UX_V0.1.md) and ADR-001.
+> **DRAFT / P0 implementation exists / NOT FROZEN**. P0 Skills and Preferences handlers, persistence, resolver and Chat request selection are implemented. Named AI Profiles and Plugins remain proposals. [17T-26](https://linear.app/17thedev/issue/17T-26/design-giga-skills-profiles-and-plugin-architecture). See [Skills Architecture](../architecture/GIGA_SKILLS_ENGINE_V0.1.md), [Data Model](../architecture/GIGA_SKILLS_DATA_MODEL_V0.1.md), [UX](../design/frontend/GIGA_SKILLS_UX_V0.1.md) and ADR-001.
 
 ## 1. Conventions / compatibility
 
@@ -146,7 +146,7 @@ Skill version hash is server-computed. PATCH with expectedRevision rejects stale
 
 ## 4. Hook into Chat and Agent without changing identity boundaries
 
-**Chat**: candidate additive optional field on existing POST /api/v1/conversations/:id/messages:stream:
+**Chat**: implemented additive optional field on both POST `/api/v1/conversations/:id/messages:stream` and POST `/api/v1/conversations/:id/generations:stream`:
 ~~~json
 {
   "content": "Explain this code.",
@@ -154,7 +154,7 @@ Skill version hash is server-computed. PATCH with expectedRevision rejects stale
   "skillIds": ["selected-installed-skill-uuid"]
 }
 ~~~
-No skillIds means no request-specific manual Skill. Any explicitly configured Chat default must be visible to the user and separately authorized. Chat must not read Agent Workspace defaults. The new optional field must be reviewed together with 17T-25 PR #12 to prevent divergent streaming contracts.
+For a generation variant, the body also includes `userMessageId` and `action`; `content` is absent. `skillIds` is optional, accepts at most three unique UUIDs, and each ID must resolve for the authenticated owner to an installed, enabled Skill that supports Chat. Omission means no request-specific manual Skill. Chat must not read Agent Workspace defaults. Runtime ownership, instruction budgeting and conflict checks remain server-side. This additive field is documented in the canonical [API Contract v0.1](API_CONTRACT_V0.1.md); joint review remains pending.
 
 **Agent**: candidate additive optional skillIds on POST /api/v1/agent/runs while workspace defaults are loaded through an authorized Workspace mapping. The Agent still requires Workspace and uses its own Tool/Permission Engine. A Skill cannot add an agent tool, grant GitHub scopes or bypass Ask/Plan/Execute. If a selected Skill is not installed/enabled, reject before LLM invocation.
 

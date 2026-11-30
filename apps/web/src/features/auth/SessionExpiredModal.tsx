@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../app/context/AuthContext.js';
 import { Modal } from '../../components/Modal.js';
 import { Input } from '../../components/Input.js';
@@ -6,27 +6,35 @@ import { Button } from '../../components/Button.js';
 import { Alert } from '../../components/Alert.js';
 
 export const SessionExpiredModal: React.FC = () => {
-  const { sessionExpired, dismissSessionExpired, login } = useAuth();
+  const { user, sessionExpired, dismissSessionExpired, login } = useAuth();
+  const [email, setEmail] = useState(user?.email ?? '');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user?.email) {
+      setEmail(user.email);
+    }
+  }, [user?.email]);
 
   if (!sessionExpired) return null;
 
   const handleReauth = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password) {
-      setErrorMsg('Please enter your password to restore session');
+    const targetEmail = email.trim();
+    if (!targetEmail || !password) {
+      setErrorMsg('Please enter your email and password to restore session');
       return;
     }
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
-      await login('trangthu@demo.giga.dev', password);
+      await login(targetEmail, password);
       dismissSessionExpired();
       setPassword('');
     } catch {
-      setErrorMsg('Incorrect password. Please verify your credentials.');
+      setErrorMsg('Incorrect credentials. Please verify your email and password.');
     } finally {
       setIsSubmitting(false);
     }
@@ -40,6 +48,14 @@ export const SessionExpiredModal: React.FC = () => {
         </p>
 
         {errorMsg && <Alert type="error" message={errorMsg} />}
+
+        <Input
+          type="email"
+          label="Email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@example.com"
+        />
 
         <Input
           type="password"

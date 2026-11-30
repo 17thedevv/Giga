@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import type { AuthService } from '../auth/auth-service.js';
 import { createAuthMiddleware } from '../auth/auth-middleware.js';
 import type { ConversationsService } from './conversations-service.js';
@@ -6,6 +7,7 @@ import {
   ValidationError,
   validateCreateConversationInput,
   validatePaginationParams,
+  validateRenameConversationTitle,
   validateUuid,
 } from './conversations-validation.js';
 
@@ -64,6 +66,23 @@ export function createConversationRoutes(options: ConversationRoutesOptions): Ho
     const id = validateUuid(c.req.param('id'), 'conversation ID');
     const result = await options.conversationsService.getConversationWithMessages(id, user.id);
     return c.json(result, 200);
+  });
+
+  router.patch('/:id', bodyLimit({
+    maxSize: 2048,
+    onError: () => { throw new ValidationError('Request body is too large'); },
+  }), async (c) => {
+    const user = c.get('user');
+    const id = validateUuid(c.req.param('id'), 'conversation ID');
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      throw new ValidationError('Invalid JSON payload');
+    }
+    const title = validateRenameConversationTitle(body);
+    const conversation = await options.conversationsService.renameConversation(id, user.id, title);
+    return c.json({ conversation }, 200);
   });
 
   /**
