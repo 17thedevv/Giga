@@ -35,6 +35,8 @@ Branch/PR and Linear links:
 ```
 
 ## Acceptance and role-swap
+After [ADR-011 adoption](../../../docs/decisions/ADR-011-owner-approved-academic-demo.md), use its owner approval and technical rehearsal requirements for the bounded GigaChat demo. Record recommended peer participation only when it occurs.
+
 - Both developers review contract changes; routine frontend/backend changes get peer review when required by repository policy.
 - Cloud work requires operator and a separate peer who can reproduce deployment/troubleshooting; neither screenshot nor a written checklist alone proves cross-training.
 - If the reviewer cannot access the issue/repository, report that fact and leave approval status open.

@@ -30,6 +30,8 @@ Cloud deployment is a **core course deliverable**, not an afterthought. This ski
 - Plan reversible rollback for application deployment and **separately** for database migrations; never conflate redeploy with DB restore.
 
 ## Cross-training deliverable
+For the bounded academic demo after [ADR-011 adoption](../../../docs/decisions/ADR-011-owner-approved-academic-demo.md), require reproducible technical rehearsal evidence and recorded owner approval. Independent participation is recommended. Use the standard requirements below for other releases.
+
 - Primary owner demonstrates; secondary member independently performs the cloud operation on test environment and explains what they verified.
 - Require an evidence record: issue ID, operator, reviewer, environment, commit SHA, URLs, redacted screenshots/logs, checks and outcome.
 - Use `giga-task-handoff` to link the runbook/evidence to Linear and PR. Fail the gate if peer cannot reproduce or if the resource has not actually been deployed.

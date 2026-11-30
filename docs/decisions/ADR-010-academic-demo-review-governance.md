@@ -1,5 +1,7 @@
 # ADR-010 — Review governance for one GigaChat academic demo
 
+> Historical proposal. Upon [ADR-011 adoption](ADR-011-owner-approved-academic-demo.md), ADR-011 supersedes this proposal and its activation process.
+
 **Status:** Proposed. No deployment authorization follows from this draft.
 
 **Scope:** [17T-12](https://linear.app/17thedev/issue/17T-12/demo-deployment-and-end-to-end-verification-gigachat-full-giga-v02), release candidate `916d064a554cf379aad8f7e8bf0d30aca5018353` (same tree as PR #55 head `e7daa697a60f260362be1b3dcf3b45c364fc2fa4`).
