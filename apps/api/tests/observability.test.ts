@@ -140,7 +140,7 @@ test('readiness requires both the ACL and Chat context migrations', async () => 
   } as unknown as pg.Pool;
   const response = await createOperationsApp(pool, false).request('/ready');
   assert.equal(response.status, 200);
-  assert.deepEqual(parameters, [[17, 18, 19]]);
+  assert.deepEqual(parameters, [[17, 18, 19, 20]]);
 });
 
 test('real PostgreSQL ops snapshot finds a simulated stuck Agent run while optional Cloud remains disabled', async (t) => {

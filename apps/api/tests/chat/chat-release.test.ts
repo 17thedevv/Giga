@@ -165,7 +165,7 @@ describe('Chat release controls', { timeout: 30000 }, () => {
     assert.equal(attempts.filter(({ status }) => status === 'fulfilled').length, 1);
     const rejected = attempts.find(({ status }) => status === 'rejected');
     assert.ok(rejected?.status === 'rejected');
-    assert.equal(rejected.reason.code, 'RATE_LIMITED');
+    assert.equal(rejected.reason.code, 'CHAT_CONCURRENCY_LIMIT');
     assert.equal((await db.pool.query("SELECT id FROM chat_generations WHERE owner_id = $1 AND status = 'pending'", [owner.id])).rowCount, 1);
   });
 

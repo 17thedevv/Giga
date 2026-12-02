@@ -78,7 +78,7 @@ describe('Gemini HTTP adapter', { timeout: 5000 }, () => {
     const events = await collect(new GeminiProvider(async () => providerResponse(stream)));
     assert.deepEqual(events, [{ type: 'text.delta', text: 'Visible' }, { type: 'usage', source: 'provider', inputTokens: 5, outputTokens: 6 }, { type: 'completed', finishReason: 'stop' }]);
   });
-  for (const [status, code] of [[400, 'PROVIDER_FAILURE'], [401, 'PROVIDER_FAILURE'], [403, 'PROVIDER_FAILURE'], [429, 'PROVIDER_RATE_LIMIT'], [500, 'PROVIDER_UNAVAILABLE'], [503, 'PROVIDER_UNAVAILABLE']] as const) {
+  for (const [status, code] of [[400, 'PROVIDER_FAILURE'], [401, 'PROVIDER_UNAVAILABLE'], [403, 'PROVIDER_UNAVAILABLE'], [429, 'PROVIDER_RATE_LIMIT'], [500, 'PROVIDER_UNAVAILABLE'], [503, 'PROVIDER_UNAVAILABLE']] as const) {
     it(`classifies HTTP ${status}, discards its body and makes no automatic retry`, async () => {
       let calls = 0;
       const provider = new GeminiProvider(async () => { calls++; return new Response('PRIVATE_PROMPT key=private-provider-response', { status, headers: { 'Retry-After': '2' } }); });

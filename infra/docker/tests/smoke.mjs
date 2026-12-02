@@ -146,6 +146,10 @@ try {
       method: 'POST', cookie, body: { content: 'Must not call a provider' }, headers: { 'Idempotency-Key': randomUUID() },
     }, 503);
     assert.equal(disabled.error.code, 'SERVICE_UNAVAILABLE');
+    assert.equal((await request('/api/v1/me/chat-usage')).status, 401);
+    const usage = await json('/api/v1/me/chat-usage', { cookie }, 200);
+    assert.equal(usage.platform.availability, 'not_configured');
+    assert.equal(usage.platform.used, 0);
     const capabilities = await json('/api/v1/agent/capabilities', { cookie }, 200);
     for (const key of ['cloudRuntime', 'runExecution', 'ask', 'plan', 'execute']) {
       assert.equal(capabilities.capabilities[key].available, false);
@@ -325,6 +329,10 @@ try {
     assert.equal(capabilities.capabilities.cloudRuntime.available, false, 'Chat fixture cannot enable Agent cloud execution');
     const detail = await json('/api/v1/conversations/' + conversationId, { cookie }, 200);
     assert.ok(detail.messages.some(message => message.role === 'assistant' && message.content === 'Deterministic Docker fixture.'));
+    const usage = await json('/api/v1/me/chat-usage', { cookie }, 200);
+    assert.equal(usage.selectedMode, 'platform');
+    assert.equal(usage.platform.availability, 'available');
+    assert.equal(usage.platform.used, 1);
     return { provider: 'deterministic fixture; zero live provider calls', frames: received.map(({ event, atMs }) => ({ event, atMs })) };
   });
   await check('browser Chat, Skills, preferences and BYOK with a deterministic provider', async () => {
@@ -338,6 +346,7 @@ try {
     docker([...compose, 'up', '-d', '--wait', '--wait-timeout', '120', '--force-recreate', 'api', 'nginx']);
     fixtureActive = false; await health();
     assert.equal((await request('/api/v1/conversations/' + conversationId, { cookie })).status, 200);
+    assert.equal((await json('/api/v1/me/chat-usage', { cookie }, 200)).platform.used, 1);
     assert.equal((await request('/api/v1/conversations/' + conversationId + '/messages:stream', {
       method: 'POST', cookie, body: { content: 'Chat must again be disabled' }, headers: { 'Idempotency-Key': randomUUID() },
     })).status, 503);

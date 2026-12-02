@@ -1,5 +1,6 @@
 import type { GeminiKeyPool } from '../../gemini-key-pool.js';
-import type { ProviderAdapter } from '../../adapter.js';
+import { geminiCredentialRejected } from './credential-response.js';
+import type { ProviderAdapter, StreamAccounting } from '../../adapter.js';
 import type { ProviderCredential } from '../../provider-credential.js';
 import { BYOKCredentialInvalidError, BYOKProviderError } from '../../errors.js';
 import { LLMCancelledError, ProviderFailureError, ProviderRateLimitError, ProviderTimeoutError, ProviderUnavailableError } from '../../errors.js';
@@ -136,7 +137,7 @@ export class GeminiProvider implements ProviderAdapter {
     }
   }
 
-  async *streamText(req: ResolvedLLMRequest, credential?: ProviderCredential): AsyncIterable<LLMStreamEvent> {
+  async *streamText(req: ResolvedLLMRequest, credential?: ProviderCredential, accounting?: StreamAccounting): AsyncIterable<LLMStreamEvent> {
     const controller = new AbortController();
     const abort = (): void => controller.abort();
     req.signal.addEventListener('abort', abort, { once: true });
@@ -152,8 +153,14 @@ export class GeminiProvider implements ProviderAdapter {
       if (req.providerId !== this.providerId || req.modelId !== CHAT_MODEL_ID || !Number.isInteger(req.maxOutputTokens) || req.maxOutputTokens < 1 || req.maxOutputTokens > 2048) throw failure();
       const system = req.messages.filter((m) => m.role === 'system');
       const thinkingConfig = this.mapReasoningEffort(req.reasoningEffort, req.modelId);
-      const send: ProviderTransport = credential.source === 'platform' && this.platformPool
-        ? (url, init) => this.platformPool!.request(this.transport, url, init) : this.transport;
+      const transport: ProviderTransport = accounting ? async (url, init) => {
+        controller.signal.throwIfAborted();
+        await accounting.beforeAttempt();
+        controller.signal.throwIfAborted();
+        return this.transport(url, init);
+      } : this.transport;
+      const pool = credential.source === 'platform' ? this.platformPool : undefined;
+      const send: ProviderTransport = pool ? (url, init) => pool.request(transport, url, init) : transport;
       const pending = send(GEMINI_CHAT_ENDPOINT, {
         method: 'POST', redirect: 'error', signal: controller.signal,
         headers: { ...credential.transportHeaders(), 'Content-Type': 'application/json', Accept: 'text/event-stream' },
@@ -169,8 +176,12 @@ export class GeminiProvider implements ProviderAdapter {
       const response = await abortable(pending, controller.signal);
       if (controller.signal.aborted) { void response.body?.cancel().catch(() => {}); throw new LLMCancelledError(); }
       if (!response.ok) {
-        void response.body?.cancel().catch(() => {}); // Provider error bodies never reach logs/errors.
-        if ((response.status === 401 || response.status === 403) && credential.source === 'user') throw new BYOKCredentialInvalidError();
+        const rejected = pool ? response.status === 403 : await geminiCredentialRejected(response, controller.signal);
+        void response.body?.cancel().catch(() => {}); // Provider error data stays at the transport boundary.
+        if (rejected) {
+          if (credential.source === 'user') throw new BYOKCredentialInvalidError();
+          throw new ProviderUnavailableError('Platform provider access is unavailable');
+        }
         if (response.status === 429) throw new ProviderRateLimitError('Provider rate limit reached', retryAfter(response.headers.get('retry-after')));
         if (response.status >= 500) throw new ProviderUnavailableError('Provider is temporarily unavailable');
         throw new ProviderFailureError('Provider rejected the request');
@@ -185,7 +196,11 @@ export class GeminiProvider implements ProviderAdapter {
         const row = object(JSON.parse(frame));
         if (row.error || (row.promptFeedback && object(row.promptFeedback).blockReason)) throw failure();
         const currentUsage = usage(row.usageMetadata);
-        if (currentUsage) reported = currentUsage; // Metadata is cumulative, never summed per chunk.
+        if (currentUsage) {
+          // Metadata is cumulative, never summed per chunk. Keep the last observation even on failure.
+          reported = currentUsage;
+          accounting?.observeUsage(currentUsage);
+        }
         if (currentUsage && (row.candidates === undefined || (Array.isArray(row.candidates) && row.candidates.length === 0))) continue;
         if (!Array.isArray(row.candidates) || row.candidates.length !== 1 || reason) throw failure();
         const candidate = object(row.candidates[0]);

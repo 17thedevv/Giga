@@ -10,7 +10,10 @@ export interface Migration {
 export const RUNTIME_ACL_MIGRATION_VERSION = 17;
 export const CHAT_SCHEMA_MIGRATION_VERSION = 18;
 export const CHAT_USAGE_COUNTERS_MIGRATION_VERSION = 19;
-export const REQUIRED_RUNTIME_MIGRATION_VERSIONS = [RUNTIME_ACL_MIGRATION_VERSION, CHAT_SCHEMA_MIGRATION_VERSION, CHAT_USAGE_COUNTERS_MIGRATION_VERSION] as const;
+export const CHAT_GENERATION_USAGE_MIGRATION_VERSION = 20;
+export const REQUIRED_RUNTIME_MIGRATION_VERSIONS = [
+  RUNTIME_ACL_MIGRATION_VERSION, CHAT_SCHEMA_MIGRATION_VERSION, CHAT_USAGE_COUNTERS_MIGRATION_VERSION, CHAT_GENERATION_USAGE_MIGRATION_VERSION,
+] as const;
 export const RUNTIME_CRUD_TABLES = [
   'users',
   'sessions',
@@ -1413,6 +1416,45 @@ CREATE TRIGGER trg_chat_instruction_manifest_rewrite BEFORE UPDATE ON chat_gener
     sql: `-- Migration 019 repairs installations where migration 018 was recorded before token counters were added.
 ALTER TABLE chat_generations ADD COLUMN IF NOT EXISTS usage_input_tokens BIGINT CHECK (usage_input_tokens >= 0);
 ALTER TABLE chat_generations ADD COLUMN IF NOT EXISTS usage_output_tokens BIGINT CHECK (usage_output_tokens >= 0);`,
+  },
+  {
+    version: CHAT_GENERATION_USAGE_MIGRATION_VERSION,
+    name: '020_chat_generation_usage',
+    sql: `-- Keep charges after conversation deletion. Account deletion detaches the owner.
+CREATE TABLE chat_generation_usage (
+    generation_id UUID PRIMARY KEY,
+    owner_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    usage_day DATE NOT NULL,
+    credential_mode VARCHAR(10) NOT NULL CHECK (credential_mode IN ('platform', 'byok')),
+    provider_attempts INTEGER NOT NULL DEFAULT 0 CHECK (provider_attempts >= 0),
+    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'streaming', 'completed', 'failed', 'interrupted', 'stopped')),
+    input_tokens BIGINT CHECK (input_tokens >= 0),
+    output_tokens BIGINT CHECK (output_tokens >= 0)
+);
+CREATE INDEX idx_chat_generation_usage_day ON chat_generation_usage (usage_day, credential_mode);
+CREATE INDEX idx_chat_generation_usage_owner_day ON chat_generation_usage (owner_id, usage_day, credential_mode);
+
+CREATE OR REPLACE FUNCTION sync_chat_generation_usage() RETURNS TRIGGER AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        UPDATE chat_generation_usage SET status = CASE
+            WHEN OLD.cancel_requested_at IS NOT NULL THEN 'stopped' ELSE 'interrupted' END
+            WHERE generation_id = OLD.id AND status IN ('pending', 'streaming');
+        RETURN OLD;
+    END IF;
+    UPDATE chat_generation_usage
+        SET status = NEW.status, input_tokens = NEW.usage_input_tokens, output_tokens = NEW.usage_output_tokens
+        WHERE generation_id = NEW.id;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_sync_chat_generation_usage
+    AFTER UPDATE OF status, usage_input_tokens, usage_output_tokens OR DELETE ON chat_generations
+    FOR EACH ROW EXECUTE FUNCTION sync_chat_generation_usage();
+
+GRANT SELECT, INSERT, UPDATE ON chat_generation_usage TO giga_api_runtime;`,
   },
 ];
 

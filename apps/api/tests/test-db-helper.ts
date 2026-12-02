@@ -256,6 +256,15 @@ export async function createTestDatabase(migrations?: readonly Migration[]): Pro
     implementation: () => new Date(),
   });
 
+  // The in-memory fallback does not model advisory locking. Race tests use real PostgreSQL.
+  db.public.registerFunction({
+    name: 'pg_advisory_xact_lock',
+    args: [DataType.integer, DataType.integer],
+    returns: DataType.text,
+    impure: true,
+    implementation: () => '',
+  });
+
   db.public.registerFunction({
     name: 'length',
     args: [DataType.text],
@@ -312,6 +321,7 @@ export async function createTestDatabase(migrations?: readonly Migration[]): Pro
     } catch {
       // Ignore if tables do not exist yet in test
     }
+    try { await pool.query('DELETE FROM chat_generation_usage;'); } catch { /* Pre-quota migration fixtures. */ }
     await pool.query('DELETE FROM skill_installations;');
     await pool.query('DELETE FROM skill_versions;');
     await pool.query('DELETE FROM skill_definitions;');

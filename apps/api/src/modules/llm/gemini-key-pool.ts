@@ -1,5 +1,6 @@
 import { ProviderCredential } from './provider-credential.js';
 import type { ProviderTransport } from './providers/gemini/gemini-provider.js';
+import { geminiCredentialRejected } from './providers/gemini/credential-response.js';
 
 /** Backend-only pool. No retries after accepting a successful HTTP stream. */
 export class GeminiKeyPool {
@@ -36,7 +37,6 @@ export class GeminiKeyPool {
       // they are not replayed because the upstream may have accepted the request.
       const response = await transport(url, { ...init, headers });
       if (init.signal?.aborted) { void response.body?.cancel().catch(() => {}); init.signal.throwIfAborted(); }
-      if (response.status !== 429 && response.status !== 401 && response.status !== 403) return response;
       if (response.status === 429) {
         const raw = response.headers.get('retry-after');
         const receivedAt = this.now();
@@ -45,6 +45,9 @@ export class GeminiKeyPool {
         this.#readyAt = Math.max(this.#readyAt, receivedAt + (Number.isFinite(delay) ? Math.max(1000, delay) : 30000));
         return response; // The adapter disposes of the error body without reading it.
       }
+      const rejected = await geminiCredentialRejected(response, init.signal ?? undefined);
+      if (init.signal?.aborted) { void response.body?.cancel().catch(() => {}); init.signal.throwIfAborted(); }
+      if (!rejected) return response;
       entry.disabled = true;
       void response.body?.cancel().catch(() => {});
     }
