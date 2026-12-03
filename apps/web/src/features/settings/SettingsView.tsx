@@ -62,8 +62,8 @@ export interface SettingsViewProps {
   /** Optional initial section when rendered directly in tests or embedded routes. Defaults to 'providers'. */
   readonly initialSection?: SettingsSection;
   /**
-   * Optional usage loader for contract-fixture tests or post-17T-93 integration.
-   * When omitted in Real mode, Giga Key usage stays explicitly pending 17T-93 (no unmerged API call, no Mock fallback).
+   * Optional usage loader override for deterministic fixture tests.
+   * When omitted in Real mode, calls authenticated GET /api/v1/me/chat-usage via realApiClient.
    */
   readonly usageLoader?: () => Promise<unknown>;
   /** Optional initial demo usage overrides for deterministic UI tests in Mock mode. */
@@ -115,10 +115,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [hasLoaded, setHasLoaded] = useState(false);
   const [initialLoadFailed, setInitialLoadFailed] = useState(false);
 
-  // Giga Key Usage State (17T-93 candidate contract)
-  const [usageState, setUsageState] = useState<GigaKeyUsageState>(() =>
-    mode === 'real' && !usageLoader ? { kind: 'pending-backend' } : { kind: 'loading' }
-  );
+  // Giga Key Usage State (17T-93 GET /api/v1/me/chat-usage)
+  const [usageState, setUsageState] = useState<GigaKeyUsageState>({ kind: 'loading' });
 
   // Action / Modal States
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
@@ -251,8 +249,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }
 
       if (targetMode === 'real') {
-        // Real mode remains fail-closed until Linear 17T-93 (PR #60) merges GET /api/v1/me/chat-usage to main.
-        setUsageState({ kind: 'pending-backend' });
+        setUsageState({ kind: 'loading' });
+        try {
+          const usage = await realApiClient.getChatUsage();
+          if (!isUsageOpActive(opId, targetMode)) return;
+          setUsageState({ kind: 'ready', usage, isDemo: false });
+        } catch (err: unknown) {
+          if (!isUsageOpActive(opId, targetMode)) return;
+          setUsageState({
+            kind: 'error',
+            error: classifySettingsApiError(err, 'Unable to load Giga Key usage metadata.'),
+          });
+        }
         return;
       }
 
@@ -361,7 +369,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setSuccessBanner(null);
     setIsSavingMode(false);
     setIsValidating(false);
-    setUsageState(mode === 'real' && !usageLoader ? { kind: 'pending-backend' } : { kind: 'loading' });
+    setUsageState({ kind: 'loading' });
 
     loadSettings(mode);
   }, [mode, loadSettings, usageLoader]);

@@ -324,6 +324,13 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
           });
         }
 
+        if (url.includes('/api/v1/me/chat-usage') && method === 'GET') {
+          return new Response(JSON.stringify(SAMPLE_USAGE_AVAILABLE), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+
         if (url.includes('/api/v1/me/chat-credential-preference') && method === 'PUT') {
           preferencePutCount += 1;
           authenticated = false;
@@ -438,6 +445,7 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
     it('handles HTTP 403 on mode switch without issuing secondary reconciliation reads', async () => {
       vi.spyOn(realApiClient, 'getMe').mockResolvedValue({ user: MOCK_USER });
       vi.spyOn(realApiClient, 'getProviderCredentials').mockResolvedValue({ items: [VALID_CREDENTIAL] });
+      vi.spyOn(realApiClient, 'getChatUsage').mockResolvedValue(SAMPLE_USAGE_AVAILABLE);
       const getPrefSpy = vi.spyOn(realApiClient, 'getChatCredentialPreference').mockResolvedValue({
         mode: 'platform',
         credentialId: null,
@@ -465,6 +473,7 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
 
     it('handles HTTP 409 conflict on mode switch and offers Refresh Settings recovery', async () => {
       vi.spyOn(realApiClient, 'getMe').mockResolvedValue({ user: MOCK_USER });
+      vi.spyOn(realApiClient, 'getChatUsage').mockResolvedValue(SAMPLE_USAGE_AVAILABLE);
       const getCredsSpy = vi.spyOn(realApiClient, 'getProviderCredentials').mockResolvedValue({
         items: [VALID_CREDENTIAL],
       });
@@ -502,6 +511,7 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
 
     it('does not issue secondary getProviderCredentials after 401/403 on credential validation', async () => {
       vi.spyOn(realApiClient, 'getMe').mockResolvedValue({ user: MOCK_USER });
+      vi.spyOn(realApiClient, 'getChatUsage').mockResolvedValue(SAMPLE_USAGE_AVAILABLE);
       const getCredsSpy = vi.spyOn(realApiClient, 'getProviderCredentials').mockResolvedValue({
         items: [VALID_CREDENTIAL],
       });
@@ -530,8 +540,63 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
     });
   });
 
-  describe('Giga Key Usage Integration (17T-93 Candidate Contract & Fail-Closed Guard)', () => {
-    it('stays fail-closed Pending 17T-93 in Real mode without calling unmerged /api/v1/me/chat-usage or falling back to Mock', async () => {
+  describe('Giga Key Usage Integration (Merged 17T-93 GET /api/v1/me/chat-usage)', () => {
+    it('loads authenticated GET /api/v1/me/chat-usage in Real mode, strips unknown fields, and never shows Demo fixture badge', async () => {
+      const fetchSpy = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/api/v1/auth/me')) {
+          return new Response(JSON.stringify({ user: MOCK_USER }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (url.includes('/api/v1/me/provider-credentials')) {
+          return new Response(JSON.stringify({ items: [VALID_CREDENTIAL] }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (url.includes('/api/v1/me/chat-credential-preference')) {
+          return new Response(JSON.stringify({ mode: 'platform', credentialId: null }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (url.includes('/api/v1/me/chat-usage')) {
+          expect(init?.credentials).toBe('include');
+          return new Response(
+            JSON.stringify({
+              ...SAMPLE_USAGE_AVAILABLE,
+              leakedSecret: 'AIzaSyMustNotLeakFromUsage999',
+            }),
+            {
+              status: 200,
+              headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+            }
+          );
+        }
+        throw new Error(`Unexpected endpoint call: ${url}`);
+      });
+      vi.stubGlobal('fetch', fetchSpy);
+
+      renderSettingsShell({}, { initialPath: '/settings', initialMode: 'real' });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('usage-ready-state')).toBeDefined();
+      });
+      expect(screen.queryByTestId('usage-demo-badge')).toBeNull();
+      expect(screen.queryByTestId('usage-pending-backend-state')).toBeNull();
+      expect(screen.getByTestId('usage-platform-counts').textContent).toContain('7 / 20 used');
+      expect(screen.getByTestId('usage-byok-counts').textContent).toContain('4 admitted requests today');
+      expect(screen.getByTestId('usage-reset-time').textContent).toBe('2026-12-04 00:00 UTC');
+      expect(document.body.innerHTML).not.toContain('AIzaSyMustNotLeakFromUsage999');
+
+      const calledUrls = fetchSpy.mock.calls.map((call) => String(call[0]));
+      expect(calledUrls.some((url) => url.includes('/api/v1/me/chat-usage'))).toBe(true);
+    });
+
+    it('fails closed on malformed Real GET /api/v1/me/chat-usage response and retries cleanly from HTTP 503', async () => {
+      let usageCall = 0;
       const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url.includes('/api/v1/auth/me')) {
@@ -552,21 +617,103 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
             headers: { 'content-type': 'application/json' },
           });
         }
+        if (url.includes('/api/v1/me/chat-usage')) {
+          usageCall += 1;
+          if (usageCall === 1) {
+            return new Response(JSON.stringify({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Policy mismatch' } }), {
+              status: 503,
+              headers: { 'content-type': 'application/json' },
+            });
+          }
+          if (usageCall === 2) {
+            return new Response(JSON.stringify({ bad: 'payload' }), {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            });
+          }
+          return new Response(JSON.stringify(SAMPLE_USAGE_AVAILABLE), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
         throw new Error(`Unexpected endpoint call: ${url}`);
       });
       vi.stubGlobal('fetch', fetchSpy);
 
       renderSettingsShell({}, { initialPath: '/settings', initialMode: 'real' });
 
+      // 1. 503 -> retryable error, never falls back to Demo fixture
       await waitFor(() => {
-        expect(screen.getByTestId('usage-pending-backend-state')).toBeDefined();
+        expect(screen.getByTestId('usage-retry-btn')).toBeDefined();
       });
-      expect(screen.getByTestId('usage-pending-badge').textContent).toContain('Pending 17T-93');
+      expect(screen.getByTestId('usage-error-state').textContent).toMatch(/HTTP 503/i);
       expect(screen.queryByTestId('usage-demo-badge')).toBeNull();
-      expect(screen.queryByTestId('usage-ready-state')).toBeNull();
 
-      const calledUrls = fetchSpy.mock.calls.map((call) => String(call[0]));
-      expect(calledUrls.some((url) => url.includes('chat-usage'))).toBe(false);
+      // 2. Malformed 200 DTO -> rejected as INVALID_RESPONSE (502), retryable, never falls back to Demo fixture
+      fireEvent.click(screen.getByTestId('usage-retry-btn'));
+      await waitFor(() => {
+        expect(screen.getByTestId('usage-error-state').textContent).toMatch(/invalid response/i);
+      });
+      expect(screen.queryByTestId('usage-demo-badge')).toBeNull();
+
+      // 3. Valid 200 -> recovers cleanly to real usage
+      fireEvent.click(screen.getByTestId('usage-retry-btn'));
+      await waitFor(() => {
+        expect(screen.getByTestId('usage-ready-state')).toBeDefined();
+      });
+      expect(usageCall).toBe(3);
+    });
+
+    it('fences stale Account A GET /api/v1/me/chat-usage responses across logout/login so Account B is never contaminated', async () => {
+      let resolveAccountAUsage!: (response: Response) => void;
+      const pendingAccountAUsage = new Promise<Response>((resolve) => {
+        resolveAccountAUsage = resolve;
+      });
+      let usageCalls = 0;
+
+      const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/api/v1/me/chat-usage')) {
+          usageCalls += 1;
+          if (usageCalls === 1) return pendingAccountAUsage;
+          return new Response(
+            JSON.stringify({
+              ...SAMPLE_USAGE_AVAILABLE,
+              platform: { availability: 'available', limit: 20, used: 1, remaining: 19 },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          );
+        }
+        if (url.includes('/api/v1/auth/logout')) {
+          return new Response(null, { status: 204 });
+        }
+        return new Response(JSON.stringify({ user: MOCK_USER }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      });
+      vi.stubGlobal('fetch', fetchSpy);
+
+      const accountARequest = realApiClient.getChatUsage();
+      await realApiClient.logout();
+
+      // Now Account A's delayed usage response arrives after session generation advanced
+      resolveAccountAUsage(
+        new Response(
+          JSON.stringify({
+            ...SAMPLE_USAGE_AVAILABLE,
+            platform: { availability: 'user_quota_exhausted', limit: 20, used: 20, remaining: 0 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      );
+
+      await expect(accountARequest).rejects.toMatchObject({ status: 401, code: 'SESSION_EXPIRED' });
+
+      // Account B's fresh request resolves cleanly with Account B's counts (1 / 20)
+      const accountBUsage = await realApiClient.getChatUsage();
+      expect(accountBUsage.platform.used).toBe(1);
+      expect(accountBUsage.platform.remaining).toBe(19);
     });
 
     it('renders clearly labeled Demo fixture usage in Mock mode aligned with active BYOK/Platform state', async () => {
