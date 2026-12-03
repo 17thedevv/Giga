@@ -125,3 +125,43 @@ The summary status check previously used `String(item.status)`, which accepted a
 The full suite continues to emit unrelated React `act()` warnings from Chat/Auth/BYOK tests; all tests pass. Browser/mobile screenshots remain unavailable because this environment has no browser runner/executable. No deployed Real API integration is claimed. Real diff support remains dependent on 17T-74.
 
 The evidence-only follow-up commit changes no application code; its exact PR head and GitHub checks are verified in the PR and delivery handoff. PR #54 remains Draft and Linear 17T-54 remains In Review. No backend, contract, database, deployment, or merge change was made.
+
+## Review remediation — 5857044887
+
+**Finding review:** [PR review #5857044887](https://github.com/17thedevv/Giga/pull/54#pullrequestreview-5857044887) · **Implementation commit:** `94267288acf58e879e605bf42c559331642377ab`.
+
+### DIFF-LEADING-04 — Leading omitted-span validation at hunk 0
+
+In `parsePreview()` (`apps/web/src/features/agent/agent-diff-model.ts`), boundary tracking previously initialized `priorOldEndBoundary` and `priorNewEndBoundary` to `-1` and enforced equal omitted spans only when `hunkIndex > 0`. As a result, a `complete` patch could silently omit edits before its first hunk — including a `modified` hunk with unequal leading offsets (e.g. `oldStart: 5, newStart: 8`), a `created` file starting past line 1 (`newStart > 1`), a `deleted` file starting past line 1 (`oldStart > 1`), or misaligned zero-count boundary coordinates at hunk 0.
+
+`parsePreview()` now initializes both prior end boundaries to `0` (representing the start-of-file boundary before line 1) and checks `omittedOldLines === omittedNewLines` for every hunk in `complete` patches, including hunk 0:
+
+- `modified` `complete` patches with equal leading offsets (such as `@@ -5,1 +5,2 @@`) and canonical zero-count start/mid-file boundaries (`@@ -0,0 +1,1 @@`, `@@ -4,0 +5,1 @@`, `@@ -1,1 +0,0 @@`, `@@ -5,1 +4,0 @@`) continue to pass without requiring unchanged leading source lines inside the hunk.
+- `modified` `complete` patches with unequal leading spans or misaligned zero-count boundary starts are rejected atomically and produce no renderable diff or copyable patch.
+- `created` `complete` patches must start at `newStart: 1` (because the empty old-side boundary is `0`), and `deleted` `complete` patches must start at `oldStart: 1` (because the empty new-side boundary is `0`).
+- `partial` excerpts continue to allow unequal leading spans and non-initial starts, remaining explicitly labeled as partial and copyable only as excerpts.
+
+### Regression coverage
+
+- `apps/web/tests/agent-diff-model.test.ts`: adds deterministic positive and negative coverage for unequal leading offsets (both directions), valid equal leading context with `modified`, `created` with `newStart > 1`, `deleted` with `oldStart > 1`, valid and invalid zero-count BOF/mid-file boundaries, multi-hunk `created`/`deleted` gaps, and `partial` leading-offset excerpts remaining excerpt-only on copy.
+- `apps/web/tests/agent-diff-viewer.test.tsx`: verifies valid `modified` complete patches with equal leading offsets render accurate line numbers in both unified and side-by-side layouts.
+- `apps/web/tests/agent-change-review.test.tsx`: verifies invalid leading-gap `modified` and late-start `created` complete patches fail atomically with `invalid-changes-message` and expose neither diff content nor copy controls.
+
+### Verification for the DIFF-LEADING-04 fix commit
+
+| Command | Result |
+| --- | --- |
+| `git diff --check` | PASS |
+| `npm run typecheck --prefix apps/web` | PASS |
+| Focused diff tests (`agent-diff-model`, `agent-diff-viewer`, `agent-change-review`) | PASS; 3 files, 57 tests |
+| `npm test --prefix apps/web -- --reporter=dot` | PASS; 26 files, 479 tests |
+| `npm run build --prefix apps/web` | PASS; 84 modules; JS 482.36 kB / 130.51 kB gzip; CSS 39.09 kB |
+| `npm run test:production-security --prefix apps/web` | PASS; scanned 1 JavaScript asset |
+| `npm audit --prefix apps/web --omit=dev --audit-level=moderate` | PASS; 0 production vulnerabilities |
+| `npm audit --prefix apps/web --audit-level=moderate` | FAIL (exit 1): 1 pre-existing devDependency advisory (`ws` 8.22.0, `GHSA-37g9-w4hg-h9qr`, `dev: true` only; lockfile untouched by PR #54) |
+| `node --test .agents/scripts/validate-git-workflow.test.mjs` | PASS; 6 tests |
+| `node .agents/scripts/validate-skills.mjs` | PASS |
+| Frontend lint | Not configured in `apps/web/package.json` |
+| GitHub Actions on updated PR head | Verified on GitHub after push (recorded in PR #54 comment/status) |
+
+The full web suite continues to emit pre-existing unrelated React `act()` warnings in Chat/Auth/BYOK tests; all 479 tests passed. No backend, API contract, lockfile, database, deployment, or merge change was made.
