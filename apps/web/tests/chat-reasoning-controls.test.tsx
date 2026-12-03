@@ -32,6 +32,7 @@ describe('17T-42 — Capability-Driven Reasoning Controls in GigaChat', () => {
       email: 'trangthu@demo.giga.dev',
       displayName: 'Tráng A Thư',
     });
+    vi.spyOn(realApiClient, 'listSkills').mockResolvedValue({ items: [], nextCursor: null });
   });
 
   afterEach(() => {
@@ -1166,24 +1167,17 @@ describe('17T-42 — Capability-Driven Reasoning Controls in GigaChat', () => {
         </ApiModeProvider>
       );
 
-      // Model select should have no options and reasoning select disabled
+      // Model discovery failure keeps Chat fail-closed and reasoning unavailable.
       await waitFor(() => {
         const reasoningSelect = screen.getByTestId('composer-reasoning-select') as HTMLSelectElement;
         expect(reasoningSelect.disabled).toBe(true);
       });
 
-      // Submit message
-      const textarea = screen.getByPlaceholderText(/Message Giga/);
-      fireEvent.change(textarea, { target: { value: 'Testing stale model resilience' } });
-      fireEvent.click(screen.getByRole('button', { name: /Send Message/i }));
-
-      await waitFor(() => {
-        expect(streamSpy).toHaveBeenCalled();
-      });
-
-      // modelId and reasoningEffort MUST be undefined (never send stale or unverified modelId)
-      expect(capturedOptions.modelId).toBeUndefined();
-      expect(capturedOptions.reasoningEffort).toBeUndefined();
+      const textarea = screen.getByRole('textbox', { name: 'Message Giga' }) as HTMLTextAreaElement;
+      expect(textarea.disabled).toBe(true);
+      expect((screen.getByRole('button', { name: 'Send Message' }) as HTMLButtonElement).disabled).toBe(true);
+      expect(streamSpy).not.toHaveBeenCalled();
+      expect(capturedOptions).toBeUndefined();
     });
 
     it('Scenario 18: Handles empty models discovery by clearing selections and disabling reasoning controls', async () => {
@@ -1258,19 +1252,13 @@ describe('17T-42 — Capability-Driven Reasoning Controls in GigaChat', () => {
         expect(reasoningSelect.disabled).toBe(true);
       });
 
-      // Click Regenerate
+      // Retry controls remain disabled until a streaming model is discovered.
       await waitFor(() => {
         expect(screen.getByTestId('regenerate-btn-a_empty_1')).toBeDefined();
       });
-      fireEvent.click(screen.getByTestId('regenerate-btn-a_empty_1'));
-
-      await waitFor(() => {
-        expect(variantSpy).toHaveBeenCalled();
-      });
-
-      // When models list is empty, modelId and reasoningEffort must be undefined
-      expect(capturedVariantOptions.modelId).toBeUndefined();
-      expect(capturedVariantOptions.reasoningEffort).toBeUndefined();
+      expect((screen.getByTestId('regenerate-btn-a_empty_1') as HTMLButtonElement).disabled).toBe(true);
+      expect(variantSpy).not.toHaveBeenCalled();
+      expect(capturedVariantOptions).toBeUndefined();
     });
   });
 });

@@ -1,4 +1,5 @@
 import { CHAT_MODEL_ALIAS } from '../chat/chat-runtime.js';
+import { MAX_PROMPT_BYTES } from '../chat/types.js';
 import { GeminiKeyPool } from './gemini-key-pool.js';
 import { LLMEngine } from './engine.js';
 import { ProviderCredential } from './provider-credential.js';
@@ -10,6 +11,19 @@ export interface ChatProviderConfig {
   readonly apiKeys?: readonly string[];
   readonly modelId: string;
   readonly maxOutputTokens: number;
+  readonly maxPromptBytes?: number;
+  readonly requestsPerMinute?: number;
+  readonly maxActivePerUser?: number;
+  readonly providerTimeoutMs?: number;
+}
+
+function boundedInteger(env: NodeJS.ProcessEnv, name: string, fallback: number, min: number, max: number): number {
+  const raw = env[name] ?? String(fallback);
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < min || value > max) {
+    throw new Error(`${name} must be an integer from ${min} to ${max}`);
+  }
+  return value;
 }
 export function validateChatConfig(config: ChatProviderConfig): void {
   if (!/^[\x21-\x7e]{16,512}$/.test(config.apiKey)) throw new Error('Invalid or missing GEMINI_API_KEY configuration');
@@ -23,8 +37,6 @@ export function loadChatConfig(env: NodeJS.ProcessEnv, production: boolean): Cha
   const configured = ['GEMINI_API_KEY', 'GEMINI_API_KEYS', 'CHAT_MODEL_ID', 'CHAT_MAX_OUTPUT_TOKENS'].some((key) => env[key] !== undefined);
   if (env.CHAT_ENABLED !== 'true' && !production && !configured) return undefined;
   if (env.GEMINI_BASE_URL !== undefined || env.CHAT_PROVIDER_URL !== undefined || env.CHAT_PROVIDER !== undefined) throw new Error('Custom chat providers and endpoints are not supported');
-  const rawLimit = env.CHAT_MAX_OUTPUT_TOKENS ?? '1024';
-  if (!/^\d+$/.test(rawLimit)) throw new Error('CHAT_MAX_OUTPUT_TOKENS must be an integer from 1 to 2048');
   let apiKeys: readonly string[] | undefined;
   if (env.GEMINI_API_KEYS !== undefined) {
     try {
@@ -34,7 +46,16 @@ export function loadChatConfig(env: NodeJS.ProcessEnv, production: boolean): Cha
       apiKeys = [...new Set(parsed as string[])];
     } catch { throw new Error('GEMINI_API_KEYS must be a JSON array of 1 to 8 valid keys'); }
   }
-  const config = { apiKey: apiKeys?.[0] ?? env.GEMINI_API_KEY ?? '', ...(apiKeys ? { apiKeys } : {}), modelId: env.CHAT_MODEL_ID?.trim() ?? '', maxOutputTokens: Number(rawLimit) };
+  const config = {
+    apiKey: apiKeys?.[0] ?? env.GEMINI_API_KEY ?? '',
+    ...(apiKeys ? { apiKeys } : {}),
+    modelId: env.CHAT_MODEL_ID?.trim() ?? '',
+    maxOutputTokens: boundedInteger(env, 'CHAT_MAX_OUTPUT_TOKENS', 1024, 1, 2048),
+    ...(env.CHAT_MAX_PROMPT_BYTES === undefined ? {} : { maxPromptBytes: boundedInteger(env, 'CHAT_MAX_PROMPT_BYTES', MAX_PROMPT_BYTES, 1, MAX_PROMPT_BYTES) }),
+    ...(env.CHAT_REQUESTS_PER_MINUTE === undefined ? {} : { requestsPerMinute: boundedInteger(env, 'CHAT_REQUESTS_PER_MINUTE', 20, 1, 120) }),
+    ...(env.CHAT_MAX_ACTIVE_PER_USER === undefined ? {} : { maxActivePerUser: boundedInteger(env, 'CHAT_MAX_ACTIVE_PER_USER', 2, 1, 8) }),
+    ...(env.CHAT_PROVIDER_TIMEOUT_MS === undefined ? {} : { providerTimeoutMs: boundedInteger(env, 'CHAT_PROVIDER_TIMEOUT_MS', 85000, 1000, 85000) }),
+  };
   validateChatConfig(config);
   return config;
 }
@@ -42,7 +63,7 @@ export function createChatEngine(config: ChatProviderConfig | undefined, transpo
   if (!config) return undefined;
   validateChatConfig(config);
   const registry = new ModelRegistry();
-  registry.registerAdapter(new GeminiProvider(transport, 85000, config.apiKeys ? new GeminiKeyPool(config.apiKeys) : undefined));
+  registry.registerAdapter(new GeminiProvider(transport, config.providerTimeoutMs ?? 85000, new GeminiKeyPool(config.apiKeys ?? [config.apiKey])));
   registry.registerAlias({ alias: CHAT_MODEL_ALIAS, providerId: 'gemini', modelId: config.modelId,
     requiredCapabilities: ['text', 'streaming'], maxOutputTokensLimit: config.maxOutputTokens,
     reasoning: { supported: true, efforts: ['low', 'medium', 'high'] } });

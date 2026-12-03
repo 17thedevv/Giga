@@ -714,8 +714,12 @@ export class RealApiClient {
   }
 
   // Conversation & Chat Operations
-  async listConversations(): Promise<{ items: Conversation[]; nextCursor: string | null }> {
-    const response = await this.request('/api/v1/conversations', {
+  async listConversations(options?: { limit?: number; cursor?: string }): Promise<{ items: Conversation[]; nextCursor: string | null }> {
+    const params = new URLSearchParams();
+    if (options?.limit) params.set('limit', String(options.limit));
+    if (options?.cursor) params.set('cursor', options.cursor);
+    const query = params.toString() ? `?${params.toString()}` : '';
+    const response = await this.request(`/api/v1/conversations${query}`, {
       method: 'GET',
     });
     return projectConversationList(response);
@@ -732,6 +736,13 @@ export class RealApiClient {
   async createConversation(title?: string): Promise<{ conversation: Conversation }> {
     return projectConversationEnvelope(await this.request('/api/v1/conversations', {
       method: 'POST',
+      body: JSON.stringify({ title }),
+    }));
+  }
+
+  async renameConversation(id: string, title: string): Promise<{ conversation: Conversation }> {
+    return projectConversationEnvelope(await this.request(`/api/v1/conversations/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
       body: JSON.stringify({ title }),
     }));
   }
@@ -759,6 +770,7 @@ export class RealApiClient {
       idempotencyKey?: string;
       modelId?: string;
       reasoningEffort?: ReasoningEffort;
+      skillIds?: string[];
     }
   ): Promise<void> {
     const requestEpoch = sessionGeneration;
@@ -777,6 +789,7 @@ export class RealApiClient {
       content: string;
       modelId?: string;
       reasoningEffort?: ReasoningEffort;
+      skillIds?: string[];
     } = { content };
     if (options?.modelId) {
       body.modelId = options.modelId;
@@ -784,6 +797,7 @@ export class RealApiClient {
     if (options?.reasoningEffort) {
       body.reasoningEffort = options.reasoningEffort;
     }
+    if (options?.skillIds?.length) body.skillIds = [...options.skillIds];
 
     const response = await fetch(url, {
       method: 'POST',
@@ -882,6 +896,7 @@ export class RealApiClient {
       idempotencyKey?: string;
       modelId?: string;
       reasoningEffort?: ReasoningEffort;
+      skillIds?: string[];
     }
   ): Promise<void> {
     const requestEpoch = sessionGeneration;
@@ -901,6 +916,7 @@ export class RealApiClient {
       action: 'retry' | 'regenerate';
       modelId?: string;
       reasoningEffort?: ReasoningEffort;
+      skillIds?: string[];
     } = { userMessageId, action };
     if (options?.modelId) {
       body.modelId = options.modelId;
@@ -908,6 +924,7 @@ export class RealApiClient {
     if (options?.reasoningEffort) {
       body.reasoningEffort = options.reasoningEffort;
     }
+    if (options?.skillIds?.length) body.skillIds = [...options.skillIds];
 
     const response = await fetch(url, {
       method: 'POST',

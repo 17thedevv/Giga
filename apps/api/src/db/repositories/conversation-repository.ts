@@ -62,6 +62,16 @@ export class ConversationRepository {
     return mapRowToConversation(row);
   }
 
+  async rename(id: string, userId: string, title: string): Promise<Conversation | null> {
+    const result = await this.pool.query<ConversationDbRow>(
+      `UPDATE conversations SET title = $3 WHERE id = $1 AND user_id = $2
+       RETURNING id, user_id, title, created_at, updated_at`,
+      [id, userId, title],
+    );
+    const row = result.rows[0];
+    return row ? mapRowToConversation(row) : null;
+  }
+
   /**
    * Lists conversations for a user using deterministic keyset pagination.
    * Ordered by updated_at DESC, id DESC.

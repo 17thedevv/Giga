@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { SendIcon, StopIcon } from '../../components/Icons.js';
 import { Button } from '../../components/Button.js';
-import type { ModelMetadata, ReasoningEffort } from '../../lib/api/types.js';
+import type { ModelMetadata, ReasoningEffort, SkillListItem } from '../../lib/api/types.js';
 import { ReasoningSelector } from './ReasoningSelector.js';
 
 export interface ComposerProps {
@@ -16,6 +16,12 @@ export interface ComposerProps {
   onSelectModel?: (modelId: string) => void;
   reasoningEffort?: ReasoningEffort;
   onSelectReasoningEffort?: (effort: ReasoningEffort | undefined) => void;
+  skills?: readonly SkillListItem[];
+  selectedSkillIds?: readonly string[];
+  onToggleSkill?: (skillId: string) => void;
+  onManageSkills?: () => void;
+  skillsLoadFailed?: boolean;
+  disabledMessage?: string;
 }
 
 export const Composer: React.FC<ComposerProps> = ({
@@ -30,6 +36,12 @@ export const Composer: React.FC<ComposerProps> = ({
   onSelectModel,
   reasoningEffort,
   onSelectReasoningEffort,
+  skills = [],
+  selectedSkillIds = [],
+  onToggleSkill,
+  onManageSkills,
+  skillsLoadFailed = false,
+  disabledMessage,
 }) => {
   const [content, setContent] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -54,7 +66,7 @@ export const Composer: React.FC<ComposerProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
       e.preventDefault();
       handleSubmit();
     }
@@ -135,6 +147,33 @@ export const Composer: React.FC<ComposerProps> = ({
         />
       </div>
 
+      <details className="g-composer-skills">
+        <summary>Skills {selectedSkillIds.length ? `(${selectedSkillIds.length} selected)` : ''}</summary>
+        <div className="g-composer-skills-panel">
+          {skillsLoadFailed ? (
+            <p role="status">Chat skills could not be loaded. Open Skills to try again.</p>
+          ) : skills.length === 0 ? (
+            <p>No enabled Chat skills are available.</p>
+          ) : (
+            <>
+              <p>Choose up to three skills for this message.</p>
+              {skills.map((skill) => (
+                <label key={skill.id} className="g-composer-skill-option">
+                  <input
+                    type="checkbox"
+                    checked={selectedSkillIds.includes(skill.id)}
+                    onChange={() => onToggleSkill?.(skill.id)}
+                    disabled={disabled || isStreaming || (!selectedSkillIds.includes(skill.id) && selectedSkillIds.length >= 3)}
+                  />
+                  <span><strong>{skill.title}</strong><small>{skill.description}</small></span>
+                </label>
+              ))}
+            </>
+          )}
+          <button type="button" className="g-composer-manage-skills" onClick={onManageSkills}>Manage Skills</button>
+        </div>
+      </details>
+
       {/* Input Box and Action Buttons */}
       <div
         className="g-composer-input"
@@ -153,7 +192,7 @@ export const Composer: React.FC<ComposerProps> = ({
             onKeyDown={handleKeyDown}
             placeholder={
               disabled
-                ? 'Chat is disabled'
+                ? disabledMessage || 'Chat is disabled'
                 : isStreaming
                   ? 'Generating response...'
                   : 'Message Giga...'

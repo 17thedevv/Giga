@@ -1,19 +1,40 @@
 # Giga
 
-**Giga** is an AI-powered web application with two independent experiences: conversational assistance and an agentic workspace.
+Giga is a TypeScript web application with two separate experiences: GigaChat for
+conversational assistance and GigaAgent for workspace tasks.
 
-## Overview
+## GigaChat
 
-- **GigaChat:** Multi-turn AI conversations with streamed responses, persistent history and planned user-controlled Hybrid Memory/RAG.
-- **GigaAgent:** A general-purpose tool-using assistant that plans tasks, creates/edits files, builds/tests inside an isolated workspace runtime, verifies outcomes and delivers artifacts. Git and GitHub are optional integrations, not required for tasks or completion.
-- **Skills & Personalization (planned):** User-owned response preferences and reusable text Skills guide GigaChat answers and GigaAgent workflows; Plugins/MCP are separately permissioned optional integrations.
+The current release candidate implements authenticated, persistent multi-turn
+conversations with streamed responses, model and supported reasoning controls,
+Stop, Retry and Regenerate actions, conversation search/rename/delete, safe
+Markdown rendering, Skills, personalization, and Bring Your Own Key (BYOK)
+credential management. Provider credentials stay server-side; BYOK values are
+encrypted at rest and are not returned to the browser.
 
-The goal is observable, controllable AI work. Users can review plans, activities, files, checks and artifacts; consequential external actions require explicit scoped approval.
+These capabilities have local test and exact-revision GitHub Actions evidence.
+The candidate has not passed live provider and public deployment acceptance;
+see the [release report](docs/release/GIGA_FINAL_RELEASE_REPORT.md)
+and [acceptance checklist](docs/release/GIGA_ACCEPTANCE_CHECKLIST.md).
 
-## Technology
+## GigaAgent
 
-Giga is TypeScript-first, with a React/Vite frontend, Hono API and PostgreSQL for durable metadata. The proposed Agent execution runtime is separately sandboxed; untrusted code must never run in the API host process.
+Agent UI, control-plane code, fixtures and database migrations are present, but
+real Agent execution in an isolated sandbox is not available. Cloud Demo hides
+the unfinished Agent experience, direct links are gated, and cloud execution
+is configured fail-closed. Demo fixtures are labeled sample data and do not
+represent a completed real Agent run. See the [proposed Agent architecture](docs/architecture/GIGA_AGENT_ARCHITECTURE_V0.2.md)
+and [ADR-003](docs/decisions/ADR-003-agentic-workspace-and-isolated-runtime.md).
 
-## Status
+## Technology and deployment
 
-**Early development.** Authentication and frontend scaffolding exist. Real autonomous Agent execution, isolated sandbox and GigaChat Memory/RAG have not been implemented yet. See `docs/README.md` for draft specifications.
+Giga uses React and Vite, a Node.js/TypeScript Hono API, PostgreSQL, and
+Server-Sent Events. The repository includes a Docker Compose deployment design
+with Nginx, a one-shot migration service, separated PostgreSQL roles, persistent database storage, and backup and disposable-restore scripts. No live DigitalOcean deployment is verified; see the [current deployment evidence](docs/release/GIGA_LIVE_DEPLOYMENT_EVIDENCE.md) and the [final operator checklist](docs/cloud/runbooks/DO_FINAL_OPERATOR_CHECKLIST_V1.md).
+The current deployment status and outstanding acceptance gates are recorded in the [cloud runbooks](docs/cloud/runbooks/README.md),
+[DigitalOcean deployment guide](docs/release/GIGA_DIGITALOCEAN_DEPLOYMENT_GUIDE.md), and
+[deployment evidence](docs/release/GIGA_LIVE_DEPLOYMENT_EVIDENCE.md).
+
+The API v0.1 contract remains **DRAFT** pending joint review, contract tests,
+and deployed browser verification. The release candidate and evidence are
+tracked in [`docs/release/`](docs/release/GIGA_FINAL_COMPLETION_PLAN.md).

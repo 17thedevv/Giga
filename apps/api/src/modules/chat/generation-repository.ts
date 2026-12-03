@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { ConflictError, NotFoundError } from '../auth/auth-validation.js';
-import type { ModelMessage, ReasoningEffort, ResolvedModelIdentity } from '../llm/types.js';
+import type { LLMUsage, ModelMessage, ReasoningEffort, ResolvedModelIdentity } from '../llm/types.js';
+import type { SkillActivationManifest } from '../skills/types.js';
 import { CHAT_HISTORY_FROM, CHAT_HISTORY_VISIBLE } from './chat-history.js';
+import { ChatRateLimitError } from './chat-limits.js';
 import {
   GENERATION_LIFETIME_MS, MAX_CONTEXT_BYTES, SAFE_GENERATION_ERROR,
   type Admission, type AdmissionInput, type ChatFinishReason, type ChatGeneration,
@@ -35,7 +37,7 @@ function map(row: GenerationRow): ChatGeneration {
 }
 
 export class PostgresGenerationRepository implements GenerationRepository {
-  constructor(private readonly pool: pg.Pool) {}
+  constructor(private readonly pool: pg.Pool, private readonly maxActivePerUser?: number) {}
 
   private async transaction<T>(action: (client: pg.PoolClient) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
@@ -58,11 +60,26 @@ export class PostgresGenerationRepository implements GenerationRepository {
   }
 
   async get(ownerId: string, conversationId: string, id: string): Promise<ChatGeneration> {
-    const result = await this.pool.query<GenerationRow>(`
+    const read = () => this.pool.query<GenerationRow>(`
       SELECT g.* FROM chat_generations g JOIN conversations c ON c.id = g.conversation_id
       WHERE g.id = $1 AND g.conversation_id = $2 AND g.owner_id = $3 AND c.user_id = $3`, [id, conversationId, ownerId]);
-    if (!result.rows[0]) throw new NotFoundError();
-    return map(result.rows[0]);
+    let row = (await read()).rows[0];
+    if (row && (row.status === 'pending' || row.status === 'streaming') && Date.now() - new Date(row.created_at).getTime() > GENERATION_LIFETIME_MS) {
+      row = await this.expireStale(this.pool, ownerId, conversationId, id) ?? (await read()).rows[0];
+    }
+    if (!row) throw new NotFoundError();
+    return map(row);
+  }
+
+  private async expireStale(db: Pick<pg.Pool, 'query'>, ownerId: string, conversationId: string, id?: string): Promise<GenerationRow | undefined> {
+    const params = [ownerId, conversationId, new Date(Date.now() - GENERATION_LIFETIME_MS), ...(id ? [id] : [])];
+    const result = await db.query<GenerationRow>(`UPDATE chat_generations SET
+      status = CASE WHEN cancel_requested_at IS NOT NULL THEN 'stopped' ELSE 'interrupted' END,
+      finish_reason = CASE WHEN cancel_requested_at IS NOT NULL THEN 'cancelled' ELSE NULL END,
+      error_code = CASE WHEN cancel_requested_at IS NOT NULL THEN NULL ELSE 'INTERRUPTED' END, finished_at = NOW()
+      WHERE owner_id = $1 AND conversation_id = $2 AND created_at < $3 AND status IN ('pending', 'streaming')
+      ${id ? 'AND id = $4' : ''} RETURNING *`, params);
+    return result.rows[0];
   }
 
   private async lockGeneration(client: pg.PoolClient, ownerId: string, conversationId: string, id: string): Promise<GenerationRow> {
@@ -100,6 +117,7 @@ export class PostgresGenerationRepository implements GenerationRepository {
       if (!owned.rows[0]) throw new NotFoundError();
       await this.target(client, conversationId, userMessageId);
       await this.latest(client, conversationId, userMessageId);
+      await this.expireStale(client, ownerId, conversationId);
       const attempts = await client.query<GenerationRow>('SELECT * FROM chat_generations WHERE owner_id = $1 AND conversation_id = $2 AND user_message_id = $3 ORDER BY created_at ASC, id ASC', [ownerId, conversationId, userMessageId]);
       const selection = await client.query<{ selected_generation_id: string }>('SELECT selected_generation_id FROM chat_turn_selections WHERE owner_id = $1 AND conversation_id = $2 AND user_message_id = $3', [ownerId, conversationId, userMessageId]);
       return {
@@ -129,23 +147,32 @@ export class PostgresGenerationRepository implements GenerationRepository {
   async admit(input: AdmissionInput): Promise<Admission> {
     try {
       return await this.transaction(async (client) => {
+        // Serialize this user's admissions across conversations and processes. NO KEY UPDATE
+        // permits foreign-key key-share locks from completion, cancellation and other routes.
+        if (this.maxActivePerUser !== undefined) {
+          const user = await client.query('SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE', [input.ownerId]);
+          if (!user.rows[0]) throw new NotFoundError();
+        }
         // Serializes admission with other workers and conversation deletion. No provider I/O here.
         const owned = await client.query('SELECT id FROM conversations WHERE id = $1 AND user_id = $2 FOR UPDATE', [input.conversationId, input.ownerId]);
         if (!owned.rows[0]) throw new NotFoundError();
         if (input.userMessageId) await this.target(client, input.conversationId, input.userMessageId);
+        await this.expireStale(client, input.ownerId, input.conversationId);
         const existing = await client.query<GenerationRow>('SELECT * FROM chat_generations WHERE owner_id = $1 AND idempotency_key = $2', [input.ownerId, input.key]);
         if (existing.rows[0]) {
           if (existing.rows[0].request_fingerprint !== input.fingerprint) throw new ConflictError('Idempotency key was used for a different request');
           return { generation: map(existing.rows[0]), duplicate: true };
         }
-        await client.query(`UPDATE chat_generations SET
-          status = CASE WHEN cancel_requested_at IS NOT NULL THEN 'stopped' ELSE 'interrupted' END,
-          finish_reason = CASE WHEN cancel_requested_at IS NOT NULL THEN 'cancelled' ELSE NULL END,
-          error_code = CASE WHEN cancel_requested_at IS NOT NULL THEN NULL ELSE 'INTERRUPTED' END, finished_at = NOW()
-          WHERE conversation_id = $1 AND owner_id = $2 AND status IN ('pending', 'streaming') AND created_at < $3`,
-        [input.conversationId, input.ownerId, new Date(Date.now() - GENERATION_LIFETIME_MS)]);
         const active = await client.query("SELECT id FROM chat_generations WHERE conversation_id = $1 AND status IN ('pending', 'streaming')", [input.conversationId]);
         if (active.rows[0]) throw new ConflictError('Conversation already has an active generation');
+        if (this.maxActivePerUser !== undefined) {
+          const current = await client.query(`SELECT id FROM chat_generations WHERE owner_id = $1
+            AND status IN ('pending', 'streaming') AND created_at >= $2 LIMIT $3`,
+          [input.ownerId, new Date(Date.now() - GENERATION_LIFETIME_MS), this.maxActivePerUser]);
+          if (current.rows.length >= this.maxActivePerUser) {
+            throw new ChatRateLimitError('Too many active chat generations. Stop or finish one before trying again.', 5);
+          }
+        }
         const userMessageId = input.userMessageId ?? randomUUID();
         if (input.action) {
           await this.latest(client, input.conversationId, userMessageId);
@@ -225,18 +252,27 @@ export class PostgresGenerationRepository implements GenerationRepository {
     if (!result.rows[0]) throw new ConflictError('Generation cannot record resolved identity');
   }
 
+  async recordInstructionManifest(ownerId: string, id: string, manifest: SkillActivationManifest): Promise<void> {
+    const result = await this.pool.query(`UPDATE chat_generations SET instruction_manifest = $3::jsonb
+      WHERE id = $1 AND owner_id = $2 AND status = 'streaming' AND cancel_requested_at IS NULL
+        AND instruction_manifest IS NULL RETURNING id`, [id, ownerId, JSON.stringify(manifest)]);
+    if (!result.rows[0]) throw new ConflictError('Generation cannot record an instruction manifest');
+  }
+
   // Protected transaction step permits deterministic rollback fault injection without patching pg internals.
   protected async insertAssistant(client: pg.PoolClient, generation: ChatGeneration, text: string): Promise<void> {
     await client.query("INSERT INTO messages (id, conversation_id, role, content) VALUES ($1, $2, 'assistant', $3)", [generation.id, generation.conversationId, text]);
   }
 
-  async complete(ownerId: string, generation: ChatGeneration, text: string, reason: ChatFinishReason): Promise<ChatGeneration> {
+  async complete(ownerId: string, generation: ChatGeneration, text: string, reason: ChatFinishReason, usage?: LLMUsage): Promise<ChatGeneration> {
     return this.transaction(async (client) => {
       const active = await this.lockGeneration(client, ownerId, generation.conversationId, generation.id);
       if (active.status !== 'streaming' || active.cancel_requested_at) throw new ConflictError('Generation is no longer eligible for completion');
       await this.insertAssistant(client, generation, text);
       const result = await client.query<GenerationRow>(`UPDATE chat_generations SET status = 'completed', assistant_message_id = $1,
-        partial_content = $3, finish_reason = $4, finished_at = NOW() WHERE id = $1 AND owner_id = $2 AND status = 'streaming' AND cancel_requested_at IS NULL RETURNING *`, [generation.id, ownerId, text, reason]);
+        partial_content = $3, finish_reason = $4, finished_at = NOW(), usage_input_tokens = $5, usage_output_tokens = $6
+        WHERE id = $1 AND owner_id = $2 AND status = 'streaming' AND cancel_requested_at IS NULL RETURNING *`,
+      [generation.id, ownerId, text, reason, providerTokenCount(usage, 'inputTokens'), providerTokenCount(usage, 'outputTokens')]);
       await client.query(`INSERT INTO chat_turn_selections (owner_id, conversation_id, user_message_id, selected_generation_id)
         VALUES ($1, $2, $3, $4) ON CONFLICT (user_message_id) DO UPDATE SET selected_generation_id = EXCLUDED.selected_generation_id`,
       [ownerId, generation.conversationId, generation.userMessageId, generation.id]);
@@ -257,4 +293,9 @@ export class PostgresGenerationRepository implements GenerationRepository {
       return map(result.rows[0]!);
     });
   }
+}
+
+function providerTokenCount(usage: LLMUsage | undefined, counter: 'inputTokens' | 'outputTokens'): number | null {
+  const value = usage?.[counter];
+  return usage?.source === 'provider' && typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }

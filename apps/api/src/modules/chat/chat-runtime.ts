@@ -1,14 +1,16 @@
 import { createHash } from 'node:crypto';
 import { AppError, ValidationError } from '../auth/auth-validation.js';
 import type { LLMEngine } from '../llm/engine.js';
-import { BYOKCredentialInvalidError, BYOKProviderError, ChatCredentialUnavailableError } from '../llm/errors.js';
+import { BYOKCredentialInvalidError, BYOKProviderError, ChatCredentialUnavailableError, ProviderRateLimitError, ProviderTimeoutError, ProviderUnavailableError } from '../llm/errors.js';
 import type { ProviderCredential } from '../llm/provider-credential.js';
-import { VALID_REASONING_EFFORTS, type LLMStreamEvent, type ModelMetadata, type ReasoningEffort } from '../llm/types.js';
+import { VALID_REASONING_EFFORTS, type LLMStreamEvent, type LLMUsage, type ModelMetadata, type ReasoningEffort } from '../llm/types.js';
+import { SkillError, type ComposedInstructionSegment } from '../skills/types.js';
 import {
   MAX_OUTPUT_BYTES, MAX_PROMPT_BYTES, SAFE_GENERATION_ERROR,
   type Admission, type Cancellation, type ChatGeneration, type ChatTurnVariants, type EventSink, type GenerationRepository,
 } from './types.js';
-import { validateIdempotencyKey } from './chat-validation.js';
+import { validateIdempotencyKey, validateSelectedSkillIds } from './chat-validation.js';
+import { ChatRequestLimiter } from './chat-limits.js';
 import { validateUuid } from '../conversations/conversations-validation.js';
 
 export const CHAT_MODEL_ALIAS = 'giga-chat-default';
@@ -19,6 +21,9 @@ interface ActiveGeneration {
 }
 export interface RuntimeOptions {
   readonly resolveCredential?: (ownerId: string) => Promise<ProviderCredential | undefined>;
+  readonly composeInstructions?: (ownerId: string, selectedSkillIds: string[], prompt: string) => Promise<ComposedInstructionSegment>;
+  readonly maxPromptBytes?: number;
+  readonly requestsPerMinute?: number;
   readonly maxOutputTokens?: number;
   readonly totalTimeoutMs?: number;
   readonly idleTimeoutMs?: number;
@@ -51,12 +56,15 @@ async function bounded<T>(promise: Promise<T>, signal: AbortSignal, timeoutMs: n
 
 export class ChatRuntime {
   private readonly active = new Map<string, ActiveGeneration>();
+  private readonly requestLimiter: ChatRequestLimiter;
   get activeGenerationCount(): number { return this.active.size; }
   constructor(
     private readonly repository: GenerationRepository,
     private readonly engine: (Pick<LLMEngine, 'streamText'> & Partial<Pick<LLMEngine, 'prepareStream' | 'listModels'>>) | undefined,
     private readonly options: RuntimeOptions = {},
-  ) {}
+  ) {
+    this.requestLimiter = new ChatRequestLimiter(options.requestsPerMinute ?? 20);
+  }
 
   listModels(): readonly ModelMetadata[] {
     if (this.engine?.listModels) {
@@ -75,12 +83,15 @@ export class ChatRuntime {
 
   async admit(ownerId: string, conversationId: string, body: unknown, key: string | undefined): Promise<Admission> {
     await this.repository.authorize(ownerId, conversationId);
+    this.requestLimiter.consume(ownerId);
     const validatedKey = validateIdempotencyKey(key);
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ValidationError('Expected a JSON object');
     const input = body as Record<string, unknown>;
-    if (Object.keys(input).some((name) => name !== 'content' && name !== 'modelId' && name !== 'reasoningEffort')) throw new ValidationError('Unknown request field');
-    if (typeof input.content !== 'string' || !input.content.trim() || Buffer.byteLength(input.content) > MAX_PROMPT_BYTES) {
-      throw new ValidationError('Content must be nonempty and at most 16384 UTF-8 bytes');
+    if (Object.keys(input).some((name) => !['content', 'modelId', 'reasoningEffort', 'skillIds'].includes(name))) throw new ValidationError('Unknown request field');
+    const selectedSkillIds = validateSelectedSkillIds(input.skillIds);
+    const maxPromptBytes = this.options.maxPromptBytes ?? MAX_PROMPT_BYTES;
+    if (typeof input.content !== 'string' || !input.content.trim() || Buffer.byteLength(input.content) > maxPromptBytes) {
+      throw new ValidationError(`Content must be nonempty and at most ${maxPromptBytes} UTF-8 bytes`);
     }
     const modelId = input.modelId === undefined ? CHAT_MODEL_ALIAS : input.modelId;
     if (typeof modelId !== 'string' || (this.engine ? !this.getModel(modelId) : modelId !== CHAT_MODEL_ALIAS)) throw new ValidationError('Unsupported model alias');
@@ -102,8 +113,9 @@ export class ChatRuntime {
       }
     }
     const fingerprint = createHash('sha256').update(JSON.stringify([conversationId, input.content, modelId,
-      ...(reasoningEffort === undefined ? [] : [reasoningEffort])])).digest('hex');
-    return this.repository.admit({ ownerId, conversationId, content: input.content, modelId, reasoningEffort, key: validatedKey, fingerprint });
+      ...(reasoningEffort === undefined ? [] : [reasoningEffort]), ...(selectedSkillIds.length ? [selectedSkillIds] : [])])).digest('hex');
+    const admission = await this.repository.admit({ ownerId, conversationId, content: input.content, modelId, reasoningEffort, key: validatedKey, fingerprint });
+    return { ...admission, selectedSkillIds };
   }
 
   get(ownerId: string, conversationId: string, generationId: string): Promise<ChatGeneration> {
@@ -112,10 +124,12 @@ export class ChatRuntime {
 
   async admitVariant(ownerId: string, conversationId: string, body: unknown, key: string | undefined): Promise<Admission> {
     await this.repository.authorize(ownerId, conversationId);
+    this.requestLimiter.consume(ownerId);
     const validatedKey = validateIdempotencyKey(key);
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ValidationError('Expected a JSON object');
     const input = body as Record<string, unknown>;
-    if (Object.keys(input).some((name) => !['userMessageId', 'action', 'modelId', 'reasoningEffort'].includes(name))) throw new ValidationError('Unknown request field');
+    if (Object.keys(input).some((name) => !['userMessageId', 'action', 'modelId', 'reasoningEffort', 'skillIds'].includes(name))) throw new ValidationError('Unknown request field');
+    const selectedSkillIds = validateSelectedSkillIds(input.skillIds);
     if (typeof input.userMessageId !== 'string') throw new ValidationError('Expected userMessageId');
     const userMessageId = validateUuid(input.userMessageId).toLowerCase();
     conversationId = conversationId.toLowerCase();
@@ -140,8 +154,9 @@ export class ChatRuntime {
       }
     }
     const fingerprint = createHash('sha256').update(JSON.stringify([conversationId, input.action, userMessageId, modelId,
-      ...(reasoningEffort === undefined ? [] : [reasoningEffort])])).digest('hex');
-    return this.repository.admit({ ownerId, conversationId, userMessageId, action: input.action, modelId, reasoningEffort, key: validatedKey, fingerprint });
+      ...(reasoningEffort === undefined ? [] : [reasoningEffort]), ...(selectedSkillIds.length ? [selectedSkillIds] : [])])).digest('hex');
+    const admission = await this.repository.admit({ ownerId, conversationId, userMessageId, action: input.action, modelId, reasoningEffort, key: validatedKey, fingerprint });
+    return { ...admission, selectedSkillIds };
   }
 
   variants(ownerId: string, conversationId: string, userMessageId: string): Promise<ChatTurnVariants> {
@@ -164,7 +179,7 @@ export class ChatRuntime {
     return { ...result, generation };
   }
 
-  async run(ownerId: string, generation: ChatGeneration, sink: EventSink, signal: AbortSignal): Promise<void> {
+  async run(ownerId: string, generation: ChatGeneration, sink: EventSink, signal: AbortSignal, selectedSkillIds: string[] = []): Promise<void> {
     const controller = new AbortController();
     const entry: ActiveGeneration = { ownerId, controller };
     const registered = this.active.size < MAX_ACTIVE_GENERATIONS && !this.active.has(generation.id);
@@ -178,6 +193,7 @@ export class ChatRuntime {
     let committed = false;
     let deliveryFailed = false;
     let iterator: AsyncIterator<LLMStreamEvent> | undefined;
+    let usage: LLMUsage | undefined;
     const send: EventSink = async (event) => {
       try {
         // Diagnostics after a provider timeout may still be delivered to a connected client.
@@ -193,9 +209,22 @@ export class ChatRuntime {
       await send({ event: 'message.started', data: { ...identity, conversationId: generation.conversationId } });
       if (!registered) throw new RuntimeFailure('RUNTIME_CAPACITY');
       await this.repository.start(ownerId, generation.id);
-      const messages = await this.repository.context(ownerId, generation);
+      const context = await this.repository.context(ownerId, generation);
+      controller.signal.throwIfAborted();
+      let messages = context;
+      if (this.options.composeInstructions) {
+        const instructions = await bounded(this.options.composeInstructions(ownerId, selectedSkillIds, context.at(-1)?.content ?? ''),
+          controller.signal, this.options.idleTimeoutMs ?? 15000);
+        if (instructions.content) {
+          await this.repository.recordInstructionManifest(ownerId, generation.id, instructions.manifest);
+          messages = [{ role: 'system', content: instructions.content }, ...context];
+        }
+      } else if (selectedSkillIds.length) {
+        throw new RuntimeFailure('CHAT_SKILLS_UNAVAILABLE');
+      }
       const beforeProvider = await this.repository.get(ownerId, generation.conversationId, generation.id);
       if (beforeProvider.cancelRequestedAt) throw new RuntimeFailure('STOPPED');
+      if (beforeProvider.status !== 'streaming') throw new RuntimeFailure('INTERRUPTED');
       controller.signal.throwIfAborted();
       if (!this.engine) throw new RuntimeFailure('SERVICE_UNAVAILABLE');
       const request = { modelAlias: generation.modelId, messages, maxOutputTokens: this.options.maxOutputTokens ?? 2048,
@@ -234,11 +263,13 @@ export class ChatRuntime {
         } else if (event.type === 'completed') {
           const reason = event.finishReason === 'stop' || event.finishReason === 'length' ? event.finishReason : 'other';
           // complete() returns only after COMMIT. Delivery errors must never undo this durable result.
-          const completed = await this.repository.complete(ownerId, generation, text, reason);
+          const completed = await this.repository.complete(ownerId, generation, text, reason, usage);
           committed = true;
           await send({ event: 'message.completed', data: { ...identity, createdAt: completed.finishedAt, finishReason: completed.finishReason } });
           return;
-        } else if (event.type !== 'usage') {
+        } else if (event.type === 'usage') {
+          if (event.source === 'provider') usage = event;
+        } else {
           throw new RuntimeFailure('UPSTREAM_ERROR');
         }
       }
@@ -246,8 +277,7 @@ export class ChatRuntime {
       controller.abort(error);
       if (committed) return;
       const interrupted = signal.aborted || deliveryFailed;
-      const code = interrupted ? 'INTERRUPTED' : error instanceof RuntimeFailure ? error.code
-        : error instanceof BYOKCredentialInvalidError || error instanceof BYOKProviderError || error instanceof ChatCredentialUnavailableError ? error.code : 'GENERATION_FAILED';
+      const code = interrupted ? 'INTERRUPTED' : generationErrorCode(error);
       // A persistent DB outage can prevent failure persistence; GET remains authoritative.
       // Never replace a committed terminal state, including an ambiguous COMMIT response.
       let persisted: ChatGeneration | undefined;
@@ -278,4 +308,15 @@ export class ChatRuntime {
       try { void iterator?.return?.().catch(() => {}); } catch { /* adapter teardown */ }
     }
   }
+}
+
+function generationErrorCode(error: unknown): string {
+  if (error instanceof RuntimeFailure || error instanceof BYOKCredentialInvalidError || error instanceof BYOKProviderError ||
+    error instanceof ChatCredentialUnavailableError || error instanceof ProviderRateLimitError ||
+    error instanceof ProviderTimeoutError || error instanceof ProviderUnavailableError) return error.code;
+  if (error instanceof SkillError) {
+    if (['SKILL_CONFLICT', 'SKILL_OVERSIZED', 'SKILL_BUDGET_EXCEEDED'].includes(error.code)) return 'CHAT_SKILLS_INVALID';
+    return 'CHAT_SKILLS_UNAVAILABLE';
+  }
+  return 'GENERATION_FAILED';
 }
