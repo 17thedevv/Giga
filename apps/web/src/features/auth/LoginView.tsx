@@ -152,7 +152,14 @@ export const LoginView: React.FC = () => {
         )}
 
         {notice && <div style={{ marginBottom: 16 }}><Alert type="success" message={notice} /></div>}
-        {sessionExpired && !error && <div style={{ marginBottom: 16 }}><Alert type="info" message="Your session expired. Sign in again to continue." /></div>}
+        {sessionExpired && !error && (
+          <div style={{ marginBottom: 16 }} data-testid="login-session-expired-alert">
+            <Alert
+              type="info"
+              message="Your session expired. Sign in again to continue. Interrupted changes were not replayed automatically."
+            />
+          </div>
+        )}
         {registrationError && <div style={{ marginBottom: 16 }}><Alert type="error" message={registrationError} onDismiss={() => setRegistrationError(null)} /></div>}
         {isSignUp && mode === 'mock' && <div style={{ marginBottom: 16 }}><Alert type="info" message="Account creation uses the real API. Switch Mode to REAL above to continue." /></div>}
         {error && (

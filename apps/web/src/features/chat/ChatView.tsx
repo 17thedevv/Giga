@@ -21,9 +21,22 @@ const POLL_INTERVAL_MS = 150;
 const STOP_FALLBACK_TIMEOUT_MS = 600;
 const MAX_SELECTED_SKILLS = 3;
 
-function describeChatError(error: unknown): string {
+export function describeChatError(error: unknown): string {
   if (error instanceof ApiException) {
     switch (error.code) {
+      case 'CHAT_USER_QUOTA_EXHAUSTED':
+        return 'Your daily Giga Platform Key quota has been reached. Wait until UTC midnight reset or switch to your Personal Gemini API Key in Settings.';
+      case 'CHAT_PLATFORM_QUOTA_EXHAUSTED':
+        return 'The shared daily Giga Platform Key quota has been reached. Try again after UTC midnight reset or use your Personal Gemini API Key in Settings.';
+      case 'CHAT_CONCURRENCY_LIMIT':
+      case 'RUNTIME_CAPACITY':
+        return 'Chat is at its concurrent generation limit. Wait for another response to finish and try again.';
+      case 'DEMO_PROVIDER_BUDGET_EXHAUSTED':
+        return 'The shared Giga Platform demo budget has been exhausted. Personal Gemini API Keys (BYOK) are unaffected and can be configured in Settings.';
+      case 'DEMO_PROVIDER_BUDGET_UNAVAILABLE':
+        return 'The Giga Platform demo budget is currently unavailable or paused. Try again later or use your Personal Gemini API Key in Settings.';
+      case 'PROVIDER_FAILURE':
+        return 'The AI provider returned an invalid or rejected response. You can retry this turn or check your provider settings.';
       case 'PROVIDER_RATE_LIMIT':
       case 'BYOK_PROVIDER_ERROR':
         return 'The AI provider is rate limiting this request. Wait a little and try again, or choose a different credential in Settings.';
@@ -40,8 +53,6 @@ function describeChatError(error: unknown): string {
         return 'Chat is temporarily unavailable. Check your connection and try again shortly.';
       case 'RATE_LIMITED':
         return 'You have sent requests too quickly. Wait briefly before trying again.';
-      case 'RUNTIME_CAPACITY':
-        return 'Chat is at its concurrent generation limit. Wait for another response to finish and try again.';
       case 'CHAT_SKILLS_INVALID':
         return 'The selected Chat skills conflict or exceed the instruction limit. Remove one skill and retry.';
       case 'CHAT_SKILLS_UNAVAILABLE':

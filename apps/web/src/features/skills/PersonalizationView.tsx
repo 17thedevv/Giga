@@ -1,13 +1,14 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useApiMode } from '../../app/context/ApiModeContext.js';
 import type { UserPreferences, UpdatePreferencesDto } from '../../lib/api/types.js';
 import { mockDataAdapter } from '../../lib/api/mock-adapter.js';
 import { realApiClient, ApiException } from '../../lib/api/client.js';
+import { classifySettingsApiError } from '../settings/chat-usage-model.js';
 import { Button } from '../../components/Button.js';
 import { Textarea } from '../../components/Textarea.js';
 import { Alert } from '../../components/Alert.js';
 import { Badge } from '../../components/Badge.js';
-import { SpinnerIcon, CheckIcon } from '../../components/Icons.js';
+import { SpinnerIcon, CheckIcon, RefreshCwIcon } from '../../components/Icons.js';
 
 const LANGUAGE_OPTIONS = [
   { value: '', label: 'Auto / Default (No preference)' },
@@ -33,10 +34,14 @@ const STYLE_OPTIONS = [
 
 export const PersonalizationView: React.FC = () => {
   const { mode } = useApiMode();
+  const activeModeRef = useRef(mode);
+  const loadOpIdRef = useRef(0);
+  const isMountedRef = useRef(true);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [preferences, setPreferences] = useState<UserPreferences | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   // Form states
   const [preferredLanguage, setPreferredLanguage] = useState<string>('');
@@ -48,34 +53,46 @@ export const PersonalizationView: React.FC = () => {
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
   const [conflictDetected, setConflictDetected] = useState(false);
 
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const loadPreferences = useCallback(async () => {
+    const opMode = mode;
+    activeModeRef.current = opMode;
+    const opId = ++loadOpIdRef.current;
+
     setLoading(true);
+    setLoadFailed(false);
     setErrorBanner(null);
     setConflictDetected(false);
     try {
-      if (mode === 'real') {
-        const res = await realApiClient.getPreferences();
-        setPreferences(res.preferences);
-        setPreferredLanguage(res.preferences.preferredLanguage || '');
-        setResponseLength(res.preferences.responseLength || 'balanced');
-        setResponseStyle(res.preferences.responseStyle || 'professional');
-        setCustomInstructions(res.preferences.customInstructions || '');
-      } else {
-        const res = await mockDataAdapter.getPreferences();
-        setPreferences(res.preferences);
-        setPreferredLanguage(res.preferences.preferredLanguage || '');
-        setResponseLength(res.preferences.responseLength || 'balanced');
-        setResponseStyle(res.preferences.responseStyle || 'professional');
-        setCustomInstructions(res.preferences.customInstructions || '');
-      }
+      const res = opMode === 'real'
+        ? await realApiClient.getPreferences()
+        : await mockDataAdapter.getPreferences();
+      if (!isMountedRef.current || opId !== loadOpIdRef.current || opMode !== activeModeRef.current) return;
+      setPreferences(res.preferences);
+      setPreferredLanguage(res.preferences.preferredLanguage || '');
+      setResponseLength(res.preferences.responseLength || 'balanced');
+      setResponseStyle(res.preferences.responseStyle || 'professional');
+      setCustomInstructions(res.preferences.customInstructions || '');
     } catch (err: unknown) {
-      if (err instanceof ApiException && mode === 'real') {
-        setErrorBanner('Could not load your preferences. Please try again.');
+      if (!isMountedRef.current || opId !== loadOpIdRef.current || opMode !== activeModeRef.current) return;
+      setLoadFailed(true);
+      setPreferences(null);
+      if (err instanceof ApiException) {
+        const classified = classifySettingsApiError(err, 'Could not load your preferences. Please try again.');
+        setErrorBanner(classified.message);
       } else {
         setErrorBanner(err instanceof Error ? err.message : 'Failed to load preferences.');
       }
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && opId === loadOpIdRef.current && opMode === activeModeRef.current) {
+        setLoading(false);
+      }
     }
   }, [mode]);
 
@@ -123,6 +140,9 @@ export const PersonalizationView: React.FC = () => {
         setErrorBanner(
           `Revision conflict (HTTP 409): Your settings were updated elsewhere (Expected revision #${preferences.revision}). Click 'Reload Latest' to synchronize.`
         );
+      } else if (err instanceof ApiException) {
+        const classified = classifySettingsApiError(err, 'Failed to save preferences.');
+        setErrorBanner(classified.message);
       } else {
         setErrorBanner(err instanceof Error ? err.message : 'Failed to save preferences.');
       }
@@ -147,6 +167,23 @@ export const PersonalizationView: React.FC = () => {
       <div style={{ padding: '48px', textAlign: 'center', color: 'var(--giga-text-muted, #94A3B8)' }}>
         <SpinnerIcon size={24} />
         <div style={{ marginTop: '12px', fontSize: '14px' }}>Loading personalization profile...</div>
+      </div>
+    );
+  }
+
+  if (loadFailed && !preferences) {
+    return (
+      <div className="g-settings-error-box" data-testid="personalization-load-error">
+        {errorBanner && <Alert type="error" message={errorBanner} />}
+        <Button
+          variant="primary"
+          size="sm"
+          icon={<RefreshCwIcon size={14} />}
+          onClick={loadPreferences}
+          data-testid="personalization-retry-btn"
+        >
+          Retry Loading Personalization
+        </Button>
       </div>
     );
   }
@@ -249,12 +286,14 @@ export const PersonalizationView: React.FC = () => {
           <label className="g-label" style={{ color: 'var(--giga-text, #F8FAFC)', marginBottom: '6px' }}>
             Response Length & Verbosity
           </label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }} role="group" aria-label="Response Length and Verbosity">
             {LENGTH_OPTIONS.map((opt) => {
               const isSelected = responseLength === opt.value;
               return (
-                <div
+                <button
+                  type="button"
                   key={opt.value}
+                  aria-pressed={isSelected}
                   onClick={() => setResponseLength(opt.value)}
                   style={{
                     padding: '14px',
@@ -262,6 +301,7 @@ export const PersonalizationView: React.FC = () => {
                     border: `1px solid ${isSelected ? 'var(--giga-primary, #3B82F6)' : 'var(--giga-border, #1E293B)'}`,
                     borderRadius: 'var(--giga-radius-md, 8px)',
                     cursor: 'pointer',
+                    textAlign: 'left',
                     transition: 'all 0.14s ease',
                   }}
                   data-testid={`pref-length-${opt.value}`}
@@ -275,7 +315,7 @@ export const PersonalizationView: React.FC = () => {
                   <p style={{ fontSize: '12px', color: 'var(--giga-text-secondary, #94A3B8)', margin: 0, lineHeight: 1.4 }}>
                     {opt.description}
                   </p>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -286,12 +326,14 @@ export const PersonalizationView: React.FC = () => {
           <label className="g-label" style={{ color: 'var(--giga-text, #F8FAFC)', marginBottom: '6px' }}>
             Tone & Style
           </label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }} role="group" aria-label="Tone and Style">
             {STYLE_OPTIONS.map((opt) => {
               const isSelected = responseStyle === opt.value;
               return (
-                <div
+                <button
+                  type="button"
                   key={opt.value}
+                  aria-pressed={isSelected}
                   onClick={() => setResponseStyle(opt.value)}
                   style={{
                     padding: '14px',
@@ -299,6 +341,7 @@ export const PersonalizationView: React.FC = () => {
                     border: `1px solid ${isSelected ? 'var(--giga-primary, #3B82F6)' : 'var(--giga-border, #1E293B)'}`,
                     borderRadius: 'var(--giga-radius-md, 8px)',
                     cursor: 'pointer',
+                    textAlign: 'left',
                     transition: 'all 0.14s ease',
                   }}
                   data-testid={`pref-style-${opt.value}`}
@@ -312,7 +355,7 @@ export const PersonalizationView: React.FC = () => {
                   <p style={{ fontSize: '12px', color: 'var(--giga-text-secondary, #94A3B8)', margin: 0, lineHeight: 1.4 }}>
                     {opt.description}
                   </p>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -354,6 +397,8 @@ export const PersonalizationView: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
             paddingTop: '16px',
             borderTop: '1px solid var(--giga-border, #1E293B)',
           }}
