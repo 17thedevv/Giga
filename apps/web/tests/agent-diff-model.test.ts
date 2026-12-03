@@ -249,6 +249,148 @@ describe('Agent structured diff projection', () => {
       ],
     }));
     expect(zeroCountDeletion.preview.kind).toBe('complete');
+
+    const bofInsertion = fileFrom(summarize('src/bof-insert.ts', 'modified', 1, 0), fixture('src/bof-insert.ts', 'modified', {
+      kind: 'complete', hunks: [
+        hunk(0, 0, 1, 1, [{ kind: 'addition', text: 'inserted at start of file' }]),
+      ],
+    }));
+    expect(bofInsertion.preview.kind).toBe('complete');
+
+    const bofDeletion = fileFrom(summarize('src/bof-delete.ts', 'modified', 0, 1), fixture('src/bof-delete.ts', 'modified', {
+      kind: 'complete', hunks: [
+        hunk(1, 1, 0, 0, [{ kind: 'deletion', text: 'deleted at start of file' }]),
+      ],
+    }));
+    expect(bofDeletion.preview.kind).toBe('complete');
+
+    const equalLeadingContext = fileFrom(summarize('src/leading-equal.ts', 'modified', 1, 0), fixture('src/leading-equal.ts', 'modified', {
+      kind: 'complete', hunks: [
+        hunk(5, 1, 5, 2, [
+          { kind: 'context', text: 'line 5' },
+          { kind: 'addition', text: 'added after line 5' },
+        ]),
+      ],
+    }));
+    expect(equalLeadingContext.preview.kind).toBe('complete');
+    expect(buildCopyableAgentDiff(equalLeadingContext)?.kind).toBe('patch');
+  });
+
+  it('rejects complete patches with unequal leading spans or non-initial created/deleted starts', () => {
+    const invalidLeadingCases: Array<{
+      name: string;
+      status: 'created' | 'modified' | 'deleted';
+      additions?: number;
+      deletions?: number;
+      hunks: unknown[];
+    }> = [
+      {
+        name: 'modified with unequal leading offset (more omitted new lines)',
+        status: 'modified', additions: 1, deletions: 0,
+        hunks: [hunk(5, 1, 8, 2, [{ kind: 'context', text: 'before' }, { kind: 'addition', text: 'new' }])],
+      },
+      {
+        name: 'modified with unequal leading offset (more omitted old lines)',
+        status: 'modified', additions: 0, deletions: 1,
+        hunks: [hunk(8, 2, 5, 1, [{ kind: 'deletion', text: 'old' }, { kind: 'context', text: 'kept' }])],
+      },
+      {
+        name: 'created starting past line 1',
+        status: 'created', additions: 1, deletions: 0,
+        hunks: [hunk(0, 0, 10, 1, [{ kind: 'addition', text: 'late line' }])],
+      },
+      {
+        name: 'created starting at line 2',
+        status: 'created', additions: 1, deletions: 0,
+        hunks: [hunk(0, 0, 2, 1, [{ kind: 'addition', text: 'second line' }])],
+      },
+      {
+        name: 'deleted starting past line 1',
+        status: 'deleted', additions: 0, deletions: 1,
+        hunks: [hunk(10, 1, 0, 0, [{ kind: 'deletion', text: 'late removed line' }])],
+      },
+      {
+        name: 'deleted starting at line 2',
+        status: 'deleted', additions: 0, deletions: 1,
+        hunks: [hunk(2, 1, 0, 0, [{ kind: 'deletion', text: 'second removed line' }])],
+      },
+      {
+        name: 'modified zero-count BOF insertion with newStart > 1',
+        status: 'modified', additions: 1, deletions: 0,
+        hunks: [hunk(0, 0, 2, 1, [{ kind: 'addition', text: 'misaligned bof insert' }])],
+      },
+      {
+        name: 'modified zero-count mid-file insertion with mismatched newStart (too high)',
+        status: 'modified', additions: 1, deletions: 0,
+        hunks: [hunk(4, 0, 6, 1, [{ kind: 'addition', text: 'misaligned insert' }])],
+      },
+      {
+        name: 'modified zero-count mid-file insertion with mismatched newStart (too low)',
+        status: 'modified', additions: 1, deletions: 0,
+        hunks: [hunk(4, 0, 4, 1, [{ kind: 'addition', text: 'misaligned insert' }])],
+      },
+      {
+        name: 'modified zero-count BOF deletion with oldStart > 1',
+        status: 'modified', additions: 0, deletions: 1,
+        hunks: [hunk(2, 1, 0, 0, [{ kind: 'deletion', text: 'misaligned bof delete' }])],
+      },
+      {
+        name: 'modified zero-count mid-file deletion with mismatched newStart (too low)',
+        status: 'modified', additions: 0, deletions: 1,
+        hunks: [hunk(5, 1, 3, 0, [{ kind: 'deletion', text: 'misaligned delete' }])],
+      },
+      {
+        name: 'modified zero-count mid-file deletion with mismatched newStart (too high)',
+        status: 'modified', additions: 0, deletions: 1,
+        hunks: [hunk(5, 1, 5, 0, [{ kind: 'deletion', text: 'misaligned delete' }])],
+      },
+      {
+        name: 'created multi-hunk with omitted additions between hunks',
+        status: 'created', additions: 2, deletions: 0,
+        hunks: [
+          hunk(0, 0, 1, 1, [{ kind: 'addition', text: 'first' }]),
+          hunk(0, 0, 5, 1, [{ kind: 'addition', text: 'fifth' }]),
+        ],
+      },
+      {
+        name: 'deleted multi-hunk with omitted deletions between hunks',
+        status: 'deleted', additions: 0, deletions: 2,
+        hunks: [
+          hunk(1, 1, 0, 0, [{ kind: 'deletion', text: 'first' }]),
+          hunk(5, 1, 0, 0, [{ kind: 'deletion', text: 'fifth' }]),
+        ],
+      },
+    ];
+
+    for (const [index, testCase] of invalidLeadingCases.entries()) {
+      const path = `src/invalid-leading-${index}.ts`;
+      const result = projectDemoAgentChanges(
+        summarize(path, testCase.status, testCase.additions, testCase.deletions),
+        fixture(path, testCase.status, { kind: 'complete', hunks: testCase.hunks }),
+      );
+      expect(result, testCase.name).toEqual({ ok: false, reason: 'invalid-change-set' });
+      expect(result.ok ? result.files.map(buildCopyableAgentDiff) : [], testCase.name).toEqual([]);
+    }
+  });
+
+  it('keeps unequal leading offsets on partial excerpts explicitly partial and excerpt-only on copy', () => {
+    const partialModified = fileFrom(summarize('src/partial-leading-mod.ts', 'modified', 4, 0), fixture('src/partial-leading-mod.ts', 'modified', {
+      kind: 'partial', hunks: [hunk(5, 1, 8, 2, [{ kind: 'context', text: 'before' }, { kind: 'addition', text: 'new' }])],
+    }));
+    expect(partialModified.preview.kind).toBe('partial');
+    expect(buildCopyableAgentDiff(partialModified)?.kind).toBe('excerpt');
+
+    const partialCreated = fileFrom(summarize('src/partial-leading-add.ts', 'created', 20, 0), fixture('src/partial-leading-add.ts', 'created', {
+      kind: 'partial', hunks: [hunk(0, 0, 10, 1, [{ kind: 'addition', text: 'line 10' }])],
+    }));
+    expect(partialCreated.preview.kind).toBe('partial');
+    expect(buildCopyableAgentDiff(partialCreated)?.kind).toBe('excerpt');
+
+    const partialDeleted = fileFrom(summarize('src/partial-leading-del.ts', 'deleted', 0, 20), fixture('src/partial-leading-del.ts', 'deleted', {
+      kind: 'partial', hunks: [hunk(10, 1, 0, 0, [{ kind: 'deletion', text: 'removed line 10' }])],
+    }));
+    expect(partialDeleted.preview.kind).toBe('partial');
+    expect(buildCopyableAgentDiff(partialDeleted)?.kind).toBe('excerpt');
   });
 
   it('rejects complete patches with unequal, overlapping, or decreasing hunk ranges without making them copyable', () => {

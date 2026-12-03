@@ -138,6 +138,27 @@ describe('AgentDiffViewer', () => {
     expect(splitCells[1]?.textContent).toContain('later');
   });
 
+  it('renders valid modified complete patches with equal leading context offset in unified and split views', () => {
+    const file = makeFile('src/leading-offset.ts', 'modified', [
+      hunk(5, 1, 5, 2, [
+        { kind: 'context', text: 'line five' },
+        { kind: 'addition', text: 'line six added' },
+      ]),
+    ], 1, 0);
+    const { container } = render(<AgentDiffViewer file={file} />);
+    expect(container.querySelector('.g-agent-diff-hunk__heading')?.textContent).toBe('@@ −5,1 +5,2 @@');
+    const unifiedRows = container.querySelectorAll('[data-testid="agent-diff-row"]');
+    expect(unifiedRows[0]?.getAttribute('aria-label')).toContain('old line 5, new line 5');
+    expect(unifiedRows[1]?.getAttribute('aria-label')).toContain('Added, new line 6');
+
+    fireEvent.click(screen.getByTestId('diff-view-split'));
+    const splitRows = container.querySelectorAll('[data-testid="agent-diff-split-row"]');
+    expect(splitRows[0]?.querySelectorAll('.g-agent-diff-row__number')[0]?.textContent).toBe('5');
+    expect(splitRows[0]?.querySelectorAll('.g-agent-diff-row__number')[1]?.textContent).toBe('5');
+    expect(splitRows[1]?.querySelectorAll('.g-agent-diff-row__cell')[0]?.classList.contains('is-empty')).toBe(true);
+    expect(splitRows[1]?.querySelectorAll('.g-agent-diff-row__cell')[1]?.querySelector('.g-agent-diff-row__number')?.textContent).toBe('6');
+  });
+
   it('folds unchanged context without putting the hidden rows into the DOM and can expand/collapse it', () => {
     const lines = Array.from({ length: 12 }, (_, index) => ({ kind: 'context', text: `line-${index + 1}` }));
     const file = makeFile('src/context.ts', 'modified', [hunk(1, 12, 1, 12, lines)], 0, 0);

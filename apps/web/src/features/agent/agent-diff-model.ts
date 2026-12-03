@@ -193,8 +193,9 @@ function parsePreview(
   let computedAdditions = 0;
   let computedDeletions = 0;
   let byteLength = 0;
-  let priorOldEndBoundary = -1;
-  let priorNewEndBoundary = -1;
+  // Boundary 0 represents start-of-file (before line 1), so hunk 0 enforces equal leading omitted spans too.
+  let priorOldEndBoundary = 0;
+  let priorNewEndBoundary = 0;
 
   for (let hunkIndex = 0; hunkIndex < value.hunks.length; hunkIndex++) {
     const rawHunk = value.hunks[hunkIndex];
@@ -214,7 +215,7 @@ function parsePreview(
     const oldRangeStartBoundary = hunkRangeStartBoundary(oldStart, declaredOldCount);
     const newRangeStartBoundary = hunkRangeStartBoundary(newStart, declaredNewCount);
     if (oldRangeStartBoundary < priorOldEndBoundary || newRangeStartBoundary < priorNewEndBoundary) return null;
-    if (value.kind === 'complete' && hunkIndex > 0) {
+    if (value.kind === 'complete') {
       // safeCount bounds each operand to 10M; these boundary and gap operations stay well within safe integers.
       const omittedOldLines = oldRangeStartBoundary - priorOldEndBoundary;
       const omittedNewLines = newRangeStartBoundary - priorNewEndBoundary;

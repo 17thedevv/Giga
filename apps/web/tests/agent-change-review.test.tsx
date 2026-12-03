@@ -111,6 +111,56 @@ describe('Agent change review integration', () => {
     expect(screen.getByTestId('invalid-changes-message')).toBeDefined();
     expect(screen.queryByTestId('copy-diff-btn')).toBeNull();
     expect(screen.queryByText('impossible before content')).toBeNull();
+
+    rerender(<AgentChangeReview
+      fileChanges={[{ path: 'src/leading-gap.ts', status: 'modified', additions: 1, deletions: 0 }]}
+      fixtureValue={{
+        provenance: 'demo-fixture',
+        files: [{
+          path: 'src/leading-gap.ts',
+          status: 'modified',
+          beforeRevision: 'Demo revision A',
+          afterRevision: 'Demo revision B',
+          preview: { kind: 'complete', hunks: [{
+            oldStart: 5,
+            oldCount: 1,
+            newStart: 8,
+            newCount: 2,
+            lines: [
+              { kind: 'context', text: 'unrepresented earlier edit' },
+              { kind: 'addition', text: 'added later' },
+            ],
+          }] },
+        }],
+      }}
+    />);
+    expect(screen.getByTestId('invalid-changes-message')).toBeDefined();
+    expect(screen.queryByTestId('copy-diff-btn')).toBeNull();
+    expect(screen.queryByTestId('file-diff-viewer')).toBeNull();
+    expect(screen.queryByText('unrepresented earlier edit')).toBeNull();
+
+    rerender(<AgentChangeReview
+      fileChanges={[{ path: 'src/created-late.ts', status: 'created', additions: 1, deletions: 0 }]}
+      fixtureValue={{
+        provenance: 'demo-fixture',
+        files: [{
+          path: 'src/created-late.ts',
+          status: 'created',
+          beforeRevision: 'No before file (Demo)',
+          afterRevision: 'Demo revision B',
+          preview: { kind: 'complete', hunks: [{
+            oldStart: 0,
+            oldCount: 0,
+            newStart: 10,
+            newCount: 1,
+            lines: [{ kind: 'addition', text: 'late created line' }],
+          }] },
+        }],
+      }}
+    />);
+    expect(screen.getByTestId('invalid-changes-message')).toBeDefined();
+    expect(screen.queryByTestId('copy-diff-btn')).toBeNull();
+    expect(screen.queryByText('late created line')).toBeNull();
   });
 
   it('uses an own fixture registry lookup and never resolves inherited prototype properties', () => {
