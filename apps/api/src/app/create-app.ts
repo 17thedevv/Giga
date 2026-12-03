@@ -21,6 +21,7 @@ import { SkillError } from '../modules/skills/types.js';
 import type { LLMEngine } from '../modules/llm/engine.js';
 import { ChatRuntime } from '../modules/chat/chat-runtime.js';
 import { PostgresGenerationRepository } from '../modules/chat/generation-repository.js';
+import { ChatUsageRepository, DEFAULT_CHAT_USAGE_LIMITS } from '../modules/chat/chat-usage.js';
 import { createChatRoutes, createModelRoutes } from '../modules/chat/chat-routes.js';
 import { DEFAULT_DEV_ORIGINS, type AppConfig } from './config.js';
 import { ChatCredentialsService } from '../modules/credentials/service.js';
@@ -132,7 +133,13 @@ export function createApp(dependencies: AppDependencies = {}): Hono {
   const credentials = dependencies.pool ? new ChatCredentialsService(dependencies.pool,
     dependencies.config?.credentialEncryption, dependencies.config?.chat
       ? new ProviderCredential(dependencies.config.chat.apiKey, 'platform') : undefined, dependencies.providerTransport) : undefined;
-  if (credentials && authService) app.route('/api/v1/me', createCredentialRoutes(credentials, authService));
+  const chatUsage = dependencies.pool ? new ChatUsageRepository(dependencies.pool,
+    dependencies.config?.chatUsageLimits ?? DEFAULT_CHAT_USAGE_LIMITS) : undefined;
+  if (credentials && authService) {
+    app.route('/api/v1/me', createCredentialRoutes(credentials, authService, chatUsage ? (ownerId) =>
+      chatUsage.usage(ownerId, Boolean(dependencies.config?.chat && dependencies.llmEngine),
+        Boolean(dependencies.config?.credentialEncryption)) : undefined));
+  }
 
   // Mount Skills and Preferences modules if dependencies/pool are available
   let skillStorage = dependencies.skillStorage;
@@ -152,11 +159,13 @@ export function createApp(dependencies: AppDependencies = {}): Hono {
   const resolver = skillStorage ? new SkillResolver(skillStorage) : undefined;
   const composer = new InstructionComposer();
   const chatRuntime = dependencies.chatRuntime ?? (dependencies.pool
-    ? new ChatRuntime(new PostgresGenerationRepository(dependencies.pool, dependencies.config?.chat?.maxActivePerUser ?? 2), dependencies.llmEngine, {
+    ? new ChatRuntime(new PostgresGenerationRepository(dependencies.pool, dependencies.config?.chat?.maxActivePerUser ?? 2, chatUsage), dependencies.llmEngine, {
       maxOutputTokens: dependencies.config?.chat?.maxOutputTokens,
       maxPromptBytes: dependencies.config?.chat?.maxPromptBytes,
       requestsPerMinute: dependencies.config?.chat?.requestsPerMinute,
-      resolveCredential: credentials ? (ownerId) => credentials.resolve(ownerId) : undefined,
+      resolveCredential: credentials ? (ownerId, mode) => credentials.resolve(ownerId, mode) : undefined,
+      recordProviderAttempt: chatUsage ? (ownerId, generationId, mode, maxOutputTokens) =>
+        chatUsage.recordAttempt(ownerId, generationId, mode, maxOutputTokens) : undefined,
       composeInstructions: resolver && skillsService ? async (userId, selectedSkillIds, userPrompt) => {
         const [resolvedSkills, preferences] = await Promise.all([
           resolver.resolveSkills({ userId, product: 'chat', selectedSkillIds }),

@@ -1,11 +1,13 @@
 import { loadChatConfig, type ChatProviderConfig } from '../modules/llm/chat-bootstrap.js';
 import { CredentialEncryption } from '../modules/credentials/encryption.js';
+import { DEFAULT_CHAT_USAGE_LIMITS, type ChatUsageLimits } from '../modules/chat/chat-usage.js';
 
 export interface AppConfig {
   readonly serveWeb?: boolean;
   readonly credentialEncryption?: CredentialEncryption;
   readonly chatEnabled?: boolean;
   readonly chat?: ChatProviderConfig;
+  readonly chatUsageLimits?: ChatUsageLimits;
   readonly port: number;
   readonly databaseUrl?: string;
   readonly migrationDatabaseUrl?: string;
@@ -111,6 +113,15 @@ export function parseAllowedOrigins(
   }
 
   return list;
+}
+
+function quotaLimit(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
+  const raw = env[name] ?? String(fallback);
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value > 100_000) {
+    throw new Error(`${name} must be an integer from 0 to 100000`);
+  }
+  return value;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -220,6 +231,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     allowedOrigins,
     ...(chat ? { chat } : {}),
     chatEnabled: Boolean(chat),
+    chatUsageLimits: {
+      perUser: quotaLimit(env, 'CHAT_PLATFORM_DAILY_PER_USER', DEFAULT_CHAT_USAGE_LIMITS.perUser),
+      platform: quotaLimit(env, 'CHAT_PLATFORM_DAILY_TOTAL', DEFAULT_CHAT_USAGE_LIMITS.platform),
+    },
     ...(credentialEncryption ? { credentialEncryption } : {}),
   };
 }

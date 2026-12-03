@@ -11,12 +11,18 @@ import type {
   EmbeddingRequest,
   EmbeddingResult,
   LLMStreamEvent,
+  LLMUsage,
   ModelReasoningConfig,
   ModelResult,
   ResolvedLLMRequest,
   ToolSchema,
 } from './types.js';
 import type { ProviderCredential } from './provider-credential.js';
+
+export interface StreamAccounting {
+  readonly beforeAttempt: (maxOutputTokens: number) => Promise<void>;
+  readonly observeUsage: (usage: LLMUsage) => void;
+}
 
 export interface ProviderAdapter {
   readonly providerId: string;
@@ -35,12 +41,12 @@ export interface ProviderAdapter {
    * when generation completes cleanly. If the stream terminates without emitting
    * a completed event, the engine classifies it as a premature truncation failure.
    */
-  streamText(req: ResolvedLLMRequest, credential?: ProviderCredential): AsyncIterable<LLMStreamEvent>;
+  streamText(req: ResolvedLLMRequest, credential?: ProviderCredential, accounting?: StreamAccounting): AsyncIterable<LLMStreamEvent>;
 
   /**
    * Generates a single complete text completion.
    */
-  generateText(req: ResolvedLLMRequest, credential?: ProviderCredential): Promise<ModelResult>;
+  generateText(req: ResolvedLLMRequest, credential?: ProviderCredential, accounting?: StreamAccounting): Promise<ModelResult>;
 
   /**
    * Generates structured output conforming to a schema (future milestone).

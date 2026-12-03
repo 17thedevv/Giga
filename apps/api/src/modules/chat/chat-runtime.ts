@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { AppError, ValidationError } from '../auth/auth-validation.js';
 import type { LLMEngine } from '../llm/engine.js';
-import { BYOKCredentialInvalidError, BYOKProviderError, ChatCredentialUnavailableError, ProviderRateLimitError, ProviderTimeoutError, ProviderUnavailableError } from '../llm/errors.js';
+import { BYOKCredentialInvalidError, BYOKProviderError, ChatCredentialUnavailableError, DemoProviderBudgetExhaustedError, DemoProviderBudgetUnavailableError, ProviderFailureError, ProviderRateLimitError, ProviderTimeoutError, ProviderUnavailableError } from '../llm/errors.js';
 import type { ProviderCredential } from '../llm/provider-credential.js';
 import { VALID_REASONING_EFFORTS, type LLMStreamEvent, type LLMUsage, type ModelMetadata, type ReasoningEffort } from '../llm/types.js';
 import { SkillError, type ComposedInstructionSegment } from '../skills/types.js';
@@ -12,6 +12,7 @@ import {
 import { validateIdempotencyKey, validateSelectedSkillIds } from './chat-validation.js';
 import { ChatRequestLimiter } from './chat-limits.js';
 import { validateUuid } from '../conversations/conversations-validation.js';
+import type { ChatCredentialMode } from '../../../../../packages/contracts/chat.js';
 
 export const CHAT_MODEL_ALIAS = 'giga-chat-default';
 export const MAX_ACTIVE_GENERATIONS = 256;
@@ -20,7 +21,8 @@ interface ActiveGeneration {
   readonly controller: AbortController;
 }
 export interface RuntimeOptions {
-  readonly resolveCredential?: (ownerId: string) => Promise<ProviderCredential | undefined>;
+  readonly resolveCredential?: (ownerId: string, mode?: ChatCredentialMode) => Promise<ProviderCredential | undefined>;
+  readonly recordProviderAttempt?: (ownerId: string, generationId: string, mode: ChatCredentialMode | undefined, maxOutputTokens: number) => Promise<void>;
   readonly composeInstructions?: (ownerId: string, selectedSkillIds: string[], prompt: string) => Promise<ComposedInstructionSegment>;
   readonly maxPromptBytes?: number;
   readonly requestsPerMinute?: number;
@@ -179,7 +181,7 @@ export class ChatRuntime {
     return { ...result, generation };
   }
 
-  async run(ownerId: string, generation: ChatGeneration, sink: EventSink, signal: AbortSignal, selectedSkillIds: string[] = []): Promise<void> {
+  async run(ownerId: string, generation: ChatGeneration, sink: EventSink, signal: AbortSignal, selectedSkillIds: string[] = [], credentialMode?: ChatCredentialMode): Promise<void> {
     const controller = new AbortController();
     const entry: ActiveGeneration = { ownerId, controller };
     const registered = this.active.size < MAX_ACTIVE_GENERATIONS && !this.active.has(generation.id);
@@ -230,7 +232,13 @@ export class ChatRuntime {
       const request = { modelAlias: generation.modelId, messages, maxOutputTokens: this.options.maxOutputTokens ?? 2048,
         requestId: generation.id, caller: 'chat' as const, signal: controller.signal, reasoningEffort: generation.reasoningEffort };
       if (this.engine.prepareStream) {
-        const prepared = this.engine.prepareStream(request, this.options.resolveCredential ? () => this.options.resolveCredential!(ownerId) : undefined);
+        const resolve = this.options.resolveCredential;
+        const record = this.options.recordProviderAttempt;
+        const prepared = this.engine.prepareStream(request, resolve ? () => resolve(ownerId, credentialMode) : undefined,
+          record ? {
+            beforeAttempt: (maxOutputTokens) => record(ownerId, generation.id, credentialMode, maxOutputTokens),
+            observeUsage: (observed) => { if (observed.source === 'provider') usage = observed; },
+          } : undefined);
         await this.repository.recordResolvedModel(ownerId, generation.id, prepared.identity);
         controller.signal.throwIfAborted();
         iterator = prepared.stream[Symbol.asyncIterator]();
@@ -281,7 +289,7 @@ export class ChatRuntime {
       // A persistent DB outage can prevent failure persistence; GET remains authoritative.
       // Never replace a committed terminal state, including an ambiguous COMMIT response.
       let persisted: ChatGeneration | undefined;
-      try { persisted = await this.repository.finalize(ownerId, generation, text, interrupted ? 'interrupted' : 'failed', code); } catch { /* no fabricated success */ }
+      try { persisted = await this.repository.finalize(ownerId, generation, text, interrupted ? 'interrupted' : 'failed', code, usage); } catch { /* no fabricated success */ }
       if (persisted?.status === 'stopped') {
         if (!interrupted) {
           try { await send({ event: 'message.stopped', data: { ...identity, finishReason: 'cancelled' } }); } catch { /* reconcile through GET */ }
@@ -312,7 +320,8 @@ export class ChatRuntime {
 
 function generationErrorCode(error: unknown): string {
   if (error instanceof RuntimeFailure || error instanceof BYOKCredentialInvalidError || error instanceof BYOKProviderError ||
-    error instanceof ChatCredentialUnavailableError || error instanceof ProviderRateLimitError ||
+    error instanceof ChatCredentialUnavailableError || error instanceof DemoProviderBudgetExhaustedError ||
+    error instanceof DemoProviderBudgetUnavailableError || error instanceof ProviderFailureError || error instanceof ProviderRateLimitError ||
     error instanceof ProviderTimeoutError || error instanceof ProviderUnavailableError) return error.code;
   if (error instanceof SkillError) {
     if (['SKILL_CONFLICT', 'SKILL_OVERSIZED', 'SKILL_BUDGET_EXCEEDED'].includes(error.code)) return 'CHAT_SKILLS_INVALID';

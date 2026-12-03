@@ -14,7 +14,7 @@ import {
 } from './errors.js';
 import type { ModelRegistry } from './registry.js';
 import type { CredentialResolver, ProviderCredential } from './provider-credential.js';
-import type { ProviderAdapter } from './adapter.js';
+import type { ProviderAdapter, StreamAccounting } from './adapter.js';
 import {
   VALID_REASONING_EFFORTS,
   type LLMCaller,
@@ -152,7 +152,7 @@ export class LLMEngine {
   }
 
   /** Resolve once without network I/O so callers can durably record trusted identity. */
-  public prepareStream(req: LLMRequest, resolveCredential?: CredentialResolver): { readonly identity: ResolvedModelIdentity; readonly stream: AsyncIterable<LLMStreamEvent> } {
+  public prepareStream(req: LLMRequest, resolveCredential?: CredentialResolver, accounting?: StreamAccounting): { readonly identity: ResolvedModelIdentity; readonly stream: AsyncIterable<LLMStreamEvent> } {
     this.validateRequest(req);
     if (resolveCredential && req.caller !== 'chat') throw new LLMValidationError('Chat credentials require a Chat caller');
 
@@ -177,14 +177,15 @@ export class LLMEngine {
       modelId: config.modelId,
     };
 
-    return { identity: { providerId: config.providerId, modelId: config.modelId }, stream: this.createStream(adapter, resolvedReq, req.signal, resolveCredential) };
+    return { identity: { providerId: config.providerId, modelId: config.modelId }, stream: this.createStream(adapter, resolvedReq, req.signal, resolveCredential, accounting) };
   }
 
   private async *createStream(
     adapter: ProviderAdapter,
     resolvedReq: ResolvedLLMRequest,
     signal: AbortSignal,
-    resolveCredential?: CredentialResolver
+    resolveCredential?: CredentialResolver,
+    accounting?: StreamAccounting,
   ): AsyncIterable<LLMStreamEvent> {
     if (signal.aborted) {
       throw new LLMCancelledError('LLM operation was cancelled before streaming');
@@ -197,7 +198,7 @@ export class LLMEngine {
       // when an explicit resolver rejects or returns an unavailable credential.
       const credential = resolveCredential ? await resolveCredential() : this.platformCredential;
       if (signal.aborted) throw new LLMCancelledError();
-      const stream = adapter.streamText(resolvedReq, credential);
+      const stream = adapter.streamText(resolvedReq, credential, accounting);
 
       for await (const event of stream) {
         if (signal.aborted) {
@@ -245,7 +246,7 @@ export class LLMEngine {
   /**
    * Generates a single complete text response.
    */
-  public async generateText(req: LLMRequest): Promise<ModelResult> {
+  public async generateText(req: LLMRequest, accounting?: StreamAccounting): Promise<ModelResult> {
     this.validateRequest(req);
 
     const { adapter, config } = this.registry.resolve(req.modelAlias, 'text');
@@ -274,7 +275,7 @@ export class LLMEngine {
     }
 
     try {
-      const result = await adapter.generateText(resolvedReq, this.platformCredential);
+      const result = await adapter.generateText(resolvedReq, this.platformCredential, accounting);
 
       if (req.signal.aborted) {
         throw new LLMCancelledError('LLM operation was cancelled');

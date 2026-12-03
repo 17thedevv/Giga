@@ -5,6 +5,7 @@ import type { LLMUsage, ModelMessage, ReasoningEffort, ResolvedModelIdentity } f
 import type { SkillActivationManifest } from '../skills/types.js';
 import { CHAT_HISTORY_FROM, CHAT_HISTORY_VISIBLE } from './chat-history.js';
 import { ChatRateLimitError } from './chat-limits.js';
+import type { ChatUsageRepository } from './chat-usage.js';
 import {
   GENERATION_LIFETIME_MS, MAX_CONTEXT_BYTES, SAFE_GENERATION_ERROR,
   type Admission, type AdmissionInput, type ChatFinishReason, type ChatGeneration,
@@ -37,12 +38,13 @@ function map(row: GenerationRow): ChatGeneration {
 }
 
 export class PostgresGenerationRepository implements GenerationRepository {
-  constructor(private readonly pool: pg.Pool, private readonly maxActivePerUser?: number) {}
+  constructor(private readonly pool: pg.Pool, private readonly maxActivePerUser?: number,
+    private readonly usage?: ChatUsageRepository) {}
 
   private async transaction<T>(action: (client: pg.PoolClient) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
     try {
-      await client.query('BEGIN');
+      await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
       try {
         const result = await action(client);
         await client.query('COMMIT');
@@ -149,7 +151,7 @@ export class PostgresGenerationRepository implements GenerationRepository {
       return await this.transaction(async (client) => {
         // Serialize this user's admissions across conversations and processes. NO KEY UPDATE
         // permits foreign-key key-share locks from completion, cancellation and other routes.
-        if (this.maxActivePerUser !== undefined) {
+        if (this.maxActivePerUser !== undefined || this.usage) {
           const user = await client.query('SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE', [input.ownerId]);
           if (!user.rows[0]) throw new NotFoundError();
         }
@@ -170,7 +172,7 @@ export class PostgresGenerationRepository implements GenerationRepository {
             AND status IN ('pending', 'streaming') AND created_at >= $2 LIMIT $3`,
           [input.ownerId, new Date(Date.now() - GENERATION_LIFETIME_MS), this.maxActivePerUser]);
           if (current.rows.length >= this.maxActivePerUser) {
-            throw new ChatRateLimitError('Too many active chat generations. Stop or finish one before trying again.', 5);
+            throw new ChatRateLimitError('Too many active chat generations. Stop or finish one before trying again.', 5, 'CHAT_CONCURRENCY_LIMIT');
           }
         }
         const userMessageId = input.userMessageId ?? randomUUID();
@@ -187,12 +189,13 @@ export class PostgresGenerationRepository implements GenerationRepository {
           await client.query("INSERT INTO messages (id, conversation_id, role, content) VALUES ($1, $2, 'user', $3)", [userMessageId, input.conversationId, input.content]);
         }
         const result = await client.query<GenerationRow>(`INSERT INTO chat_generations
-          (owner_id, conversation_id, user_message_id, model_alias, status, idempotency_key, request_fingerprint, action, reasoning_effort)
-          VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8) RETURNING *`,
+          (owner_id, conversation_id, user_message_id, model_alias, status, idempotency_key, request_fingerprint, action, reasoning_effort, provider_budget_gate_version)
+          VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, 1) RETURNING *`,
         [input.ownerId, input.conversationId, userMessageId, input.modelId, input.key, input.fingerprint, input.action ?? 'new_prompt', input.reasoningEffort ?? null]);
         await this.bindKey(client, input.ownerId, result.rows[0]!.id, input.key, input.action ?? 'prompt');
+        const credentialMode = await this.usage?.reserve(client, input.ownerId, result.rows[0]!.id);
         await client.query('UPDATE conversations SET updated_at = NOW() WHERE id = $1 AND user_id = $2', [input.conversationId, input.ownerId]);
-        return { generation: map(result.rows[0]!), duplicate: false };
+        return { generation: map(result.rows[0]!), duplicate: false, credentialMode };
       });
     } catch (error) {
       // Different conversations can race on the owner/key uniqueness constraint.
@@ -281,15 +284,16 @@ export class PostgresGenerationRepository implements GenerationRepository {
     });
   }
 
-  async finalize(ownerId: string, generation: ChatGeneration, text: string, status: 'failed' | 'interrupted', code: string): Promise<ChatGeneration> {
+  async finalize(ownerId: string, generation: ChatGeneration, text: string, status: 'failed' | 'interrupted', code: string, usage?: LLMUsage): Promise<ChatGeneration> {
     return this.transaction(async (client) => {
       const row = await this.lockGeneration(client, ownerId, generation.conversationId, generation.id);
       if (row.status !== 'pending' && row.status !== 'streaming') return map(row);
       const stopped = row.cancel_requested_at !== null;
       const result = await client.query<GenerationRow>(`UPDATE chat_generations SET status = $3, partial_content = $4,
-        error_code = $5, finish_reason = $6, finished_at = NOW()
+        error_code = $5, finish_reason = $6, finished_at = NOW(), usage_input_tokens = $7, usage_output_tokens = $8
         WHERE id = $1 AND owner_id = $2 AND status IN ('pending', 'streaming') RETURNING *`,
-      [generation.id, ownerId, stopped ? 'stopped' : status, text, stopped ? null : code, stopped ? 'cancelled' : null]);
+      [generation.id, ownerId, stopped ? 'stopped' : status, text, stopped ? null : code, stopped ? 'cancelled' : null,
+        providerTokenCount(usage, 'inputTokens'), providerTokenCount(usage, 'outputTokens')]);
       return map(result.rows[0]!);
     });
   }

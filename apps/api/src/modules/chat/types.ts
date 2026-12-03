@@ -1,5 +1,6 @@
 import type { LLMUsage, ModelMessage, ReasoningEffort, ResolvedModelIdentity } from '../llm/types.js';
 import type { SkillActivationManifest } from '../skills/types.js';
+import type { ChatCredentialMode } from '../../../../../packages/contracts/chat.js';
 
 export type GenerationStatus = 'pending' | 'streaming' | 'completed' | 'failed' | 'interrupted' | 'stopped';
 export type ChatFinishReason = 'stop' | 'length' | 'other' | 'cancelled';
@@ -55,6 +56,7 @@ export type AdmissionInput = {
 export type Admission = {
   readonly generation: ChatGeneration;
   readonly duplicate: boolean;
+  readonly credentialMode?: ChatCredentialMode;
   readonly selectedSkillIds?: string[];
 };
 export type Cancellation = { readonly generation: ChatGeneration; readonly accepted: boolean };
@@ -70,7 +72,7 @@ export interface GenerationRepository {
   checkpoint(ownerId: string, id: string, text: string): Promise<void>;
   requestCancel(ownerId: string, conversationId: string, id: string, key: string): Promise<Cancellation>;
   complete(ownerId: string, generation: ChatGeneration, text: string, reason: ChatFinishReason, usage?: LLMUsage): Promise<ChatGeneration>;
-  finalize(ownerId: string, generation: ChatGeneration, text: string, status: 'failed' | 'interrupted', code: string): Promise<ChatGeneration>;
+  finalize(ownerId: string, generation: ChatGeneration, text: string, status: 'failed' | 'interrupted', code: string, usage?: LLMUsage): Promise<ChatGeneration>;
 }
 
 export interface ChatEvent {
