@@ -254,4 +254,22 @@ describe('AgentDiffViewer', () => {
     expect(split.getAttribute('aria-pressed')).toBe('true');
     expect(split.tagName).toBe('BUTTON');
   });
+
+  it('resets clipboard status and expanded context when rerendered with a different file', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const first = makeFile('src/first.ts', 'created', [hunk(0, 0, 1, 1, [{ kind: 'addition', text: 'first' }])], 1, 0);
+    const secondResult = projectDemoAgentChanges([{ path: 'assets/next.bin', status: 'modified' }], {
+      provenance: 'demo-fixture', files: [{ path: 'assets/next.bin', status: 'modified', beforeRevision: 'Demo A', afterRevision: 'Demo B', preview: { kind: 'binary' } }],
+    });
+    if (!secondResult.ok) throw new Error('Expected valid binary fixture');
+
+    const { rerender } = render(<AgentDiffViewer file={first} />);
+    fireEvent.click(screen.getByTestId('copy-diff-btn'));
+    await waitFor(() => expect(screen.getByTestId('copy-diff-status').textContent).toContain('Copied'));
+
+    rerender(<AgentDiffViewer file={secondResult.files[0]!} />);
+    expect(screen.getByTestId('copy-diff-status').textContent).toBe('');
+    expect((screen.getByTestId('copy-diff-btn') as HTMLButtonElement).disabled).toBe(true);
+  });
 });

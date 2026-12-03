@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { AgentChangeReview, AgentRealChangeReviewPanel } from '../src/features/agent/AgentChangeReview.js';
 import { getDemoAgentDiffFixtures } from '../src/features/agent/agent-diff-fixtures.js';
@@ -34,6 +34,11 @@ describe('Agent change review integration', () => {
     expect(screen.getByTestId('file-item-src/utils/index.ts').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByTestId('file-diff-viewer').textContent).toContain('retries');
     expect(screen.getByTestId('file-diff-viewer').textContent).not.toContain('TaskList');
+    const foldButton = screen.getByTestId('fold-context-1-0');
+    expect(foldButton.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(foldButton);
+    expect(screen.getByTestId('fold-context-1-0').getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('file-diff-viewer').textContent).toContain('const seconds');
     fireEvent.click(screen.getByTestId('file-item-src/components/index.ts'));
     expect(screen.getByTestId('file-diff-viewer').textContent).toContain('TaskList');
   });
@@ -161,6 +166,41 @@ describe('Agent change review integration', () => {
     expect(screen.getByTestId('invalid-changes-message')).toBeDefined();
     expect(screen.queryByTestId('copy-diff-btn')).toBeNull();
     expect(screen.queryByText('late created line')).toBeNull();
+    expect(screen.getByTestId('workspace-changes-section').textContent).toContain('Demo change summary unavailable');
+    expect(screen.getByTestId('workspace-changes-section').textContent).not.toContain('0 files changed');
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    rerender(<AgentChangeReview
+      fileChanges={[{ path: 'src/deleted-late.ts', status: 'deleted', additions: 0, deletions: 1 }]}
+      fixtureValue={{
+        provenance: 'demo-fixture',
+        files: [{
+          path: 'src/deleted-late.ts',
+          status: 'deleted',
+          beforeRevision: 'Demo revision A',
+          afterRevision: 'No after file (Demo)',
+          preview: { kind: 'complete', hunks: [{
+            oldStart: 10,
+            oldCount: 1,
+            newStart: 0,
+            newCount: 0,
+            lines: [{ kind: 'deletion', text: 'late deleted line' }],
+          }] },
+        }],
+      }}
+    />);
+    expect(screen.getByTestId('invalid-changes-message')).toBeDefined();
+    expect(screen.queryByTestId('copy-diff-btn')).toBeNull();
+    expect(screen.queryByText('late deleted line')).toBeNull();
+    expect(writeText).not.toHaveBeenCalled();
+
+    rerender(<AgentChangeReview
+      fileChanges={Array.from({ length: 101 }, (_, index) => ({ path: `src/f-${index}.ts`, status: 'created', additions: 1, deletions: 0 }))}
+    />);
+    expect(screen.getByTestId('invalid-changes-message').textContent).toContain('exceeds the safe file-list limit');
+    expect(screen.getByTestId('workspace-changes-section').textContent).toContain('Demo change summary unavailable');
+    expect(screen.getByTestId('workspace-changes-section').textContent).not.toContain('0 files changed');
   });
 
   it('uses an own fixture registry lookup and never resolves inherited prototype properties', () => {

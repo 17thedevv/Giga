@@ -25,7 +25,11 @@ export const AgentChangeReview: React.FC<AgentChangeReviewProps> = React.memo(({
       <header className="g-agent-change-review__header">
         <div>
           <h2 id="agent-change-review-heading">Sandbox File Changes Summary</h2>
-          <p>{files.length} files changed in this Demo summary · {summaryCounts}</p>
+          <p>
+            {projection.ok
+              ? `${files.length} files changed in this Demo summary · ${summaryCounts}`
+              : 'Demo change summary unavailable'}
+          </p>
         </div>
         <span className="g-agent-diff-demo-label">Demo sample data</span>
       </header>

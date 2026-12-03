@@ -92,7 +92,14 @@ const GOLDEN_REACT_DIFFS: DemoAgentDiffFixtureSet = {
             { kind: 'addition', text: 'export const retries = 3;' },
             { kind: 'addition', text: 'export const timeoutMs = 5000;' },
           ] },
-          { oldStart: 10, oldCount: 1, newStart: 11, newCount: 1, lines: [
+          { oldStart: 10, oldCount: 8, newStart: 11, newCount: 8, lines: [
+            { kind: 'context', text: 'export function formatDuration(ms: number): string {' },
+            { kind: 'context', text: '  if (ms < 1000) {' },
+            { kind: 'context', text: '    return `${ms}ms`;' },
+            { kind: 'context', text: '  }' },
+            { kind: 'context', text: '  const seconds = (ms / 1000).toFixed(1);' },
+            { kind: 'context', text: '  const label = `${seconds}s`;' },
+            { kind: 'context', text: '  return label;' },
             { kind: 'context', text: '}' },
             { kind: 'no-newline', appliesTo: 'both' },
           ] },

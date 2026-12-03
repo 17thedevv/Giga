@@ -522,6 +522,26 @@ describe('Agent structured diff projection', () => {
     }, 1, 0))).toEqual({ ok: false, reason: 'invalid-change-set' });
   });
 
+  it('rejects unsafe numeric coordinates and counts in summaries and hunks', () => {
+    const unsafeNumbers: unknown[] = [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 10_000_001, '1'];
+    for (const [index, bad] of unsafeNumbers.entries()) {
+      expect(
+        projectDemoAgentChanges([{ path: `src/bad-summary-${index}.ts`, status: 'modified', additions: bad, deletions: 0 }]),
+        `summary additions=${String(bad)}`,
+      ).toEqual({ ok: false, reason: 'invalid-change-set' });
+      expect(
+        projectDemoAgentChanges(
+          summarize(`src/bad-hunk-${index}.ts`, 'modified', 0, 0),
+          fixture(`src/bad-hunk-${index}.ts`, 'modified', {
+            kind: 'complete',
+            hunks: [{ oldStart: bad, oldCount: 1, newStart: 1, newCount: 1, lines: [{ kind: 'context', text: 'x' }] }],
+          }),
+        ),
+        `hunk oldStart=${String(bad)}`,
+      ).toEqual({ ok: false, reason: 'invalid-change-set' });
+    }
+  });
+
   it('allows declared summary counts to exceed an explicitly partial excerpt and exposes it as partial', () => {
     const file = fileFrom(summarize('src/partial.ts', 'created', 500, 0), fixture('src/partial.ts', 'created', {
       kind: 'partial', hunks: [hunk(0, 0, 1, 1, [{ kind: 'addition', text: 'export const visible = true;' }])],

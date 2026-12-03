@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   alignAgentDiffHunk,
   buildCopyableAgentDiff,
@@ -144,6 +144,11 @@ export const AgentDiffViewer: React.FC<{ file: AgentChangeFile }> = React.memo((
   const [mode, setMode] = useState<ViewMode>('unified');
   const [expandedContextKey, setExpandedContextKey] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<CopyState>('idle');
+
+  useEffect(() => {
+    setCopyState('idle');
+    setExpandedContextKey(null);
+  }, [file.key]);
   const chunksByHunk = useMemo(() => file.preview.kind === 'complete' || file.preview.kind === 'partial'
     ? file.preview.hunks.map((hunk) => mode === 'unified' ? unifiedChunks(hunk) : splitChunks(hunk))
     : [], [file.preview, mode]);
