@@ -166,3 +166,11 @@ In `parsePreview()` (`apps/web/src/features/agent/agent-diff-model.ts`), boundar
 | GitHub Actions on updated PR head | Verified on GitHub after push (`Frontend CI`, `Validate Git Workflow`, and `Local Docker Compose smoke`) |
 
 The full web suite continues to emit pre-existing unrelated React `act()` warnings in Chat/Auth/BYOK tests; all 482 tests passed after syncing with `main` (479 on pre-sync base `7cacaaa`). Syncing `main` into `feat/17t-54-agent-change-review` via a forward merge commit (no rebase or force-push) brought in the repository's `docker-smoke.yml` harness from `main` without altering the PR's 15-file diff scope. No backend, API contract, lockfile, database, deployment, or merge change was made.
+
+## Browser acceptance QA (Desktop & Mobile) and theme-contrast fix
+
+Live browser verification was executed against the local Vite dev server (`http://127.0.0.1:5179/agent/runs/run-golden-react`, Demo/MOCK mode, `Workspace Changes (11)` tab):
+
+- **Defect found & fixed:** `.g-agent-diff-hunk__rows` in `apps/web/src/styles/workspace.css` hardcoded `background: #070D18` while diff rows used `color: var(--giga-text)`, causing dark text (`#302e29`) on a near-black surface in the default Light theme. Updated `.g-agent-diff-hunk__rows` to `background: var(--giga-bg, #0B1220)` to match `.g-agent-source-code` and `.g-markdown-code-block`.
+- **Desktop (`1280×800`, Light & Dark themes):** Verified all 11 Demo files (created, modified, deleted, same-basename `src/components/index.ts` vs `src/utils/index.ts`, Unicode `docs/Release notes à lire.md` with `Bonjour, Giga Agent 👋`, deleted `docs/old setup guide.md` with explicit non-existent after-file banner, binary `assets/logo.png` and oversized `src/large-preview.ts` with disabled Copy button, unavailable `src/without-patch.ts`). Unified and Side-by-side views align cleanly with high contrast in both Light and Dark themes, 0 console errors, 0px horizontal overflow, and 0 execute/apply/commit/push/deploy controls.
+- **Mobile (`390×844`, Light theme):** Verified single-column stacking of file list above diff viewer, vertical `BEFORE` / `AFTER` stacking in Side-by-side mode, legible controls (`>= 42px` height, no overlap), high-contrast diff lines, 0 console errors, and 0px horizontal page overflow.
