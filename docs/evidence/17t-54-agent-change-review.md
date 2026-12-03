@@ -162,6 +162,7 @@ In `parsePreview()` (`apps/web/src/features/agent/agent-diff-model.ts`), boundar
 | `node --test .agents/scripts/validate-git-workflow.test.mjs` | PASS; 6 tests |
 | `node .agents/scripts/validate-skills.mjs` | PASS |
 | Frontend lint | Not configured in `apps/web/package.json` |
-| GitHub Actions on updated PR head | Verified on GitHub after push (recorded in PR #54 comment/status) |
+| Post-sync with `origin/main` (`f9f81cc`, merge commit `dc0d1811fc48611891411b04d04bc8decefbb828`) | PASS: `typecheck`, focused diff tests (3 files, 57 tests), full web suite (27 files, 482 tests), `build` (85 modules; JS 392.17 kB / 111.92 kB gzip; CSS 42.87 kB), `test:production-security`, `validate-git-workflow`, `validate-skills`; PR diff vs `main` stays exact 15 files |
+| GitHub Actions on updated PR head | Verified on GitHub after push (`Frontend CI`, `Validate Git Workflow`, and `Local Docker Compose smoke`) |
 
-The full web suite continues to emit pre-existing unrelated React `act()` warnings in Chat/Auth/BYOK tests; all 479 tests passed. No backend, API contract, lockfile, database, deployment, or merge change was made.
+The full web suite continues to emit pre-existing unrelated React `act()` warnings in Chat/Auth/BYOK tests; all 482 tests passed after syncing with `main` (479 on pre-sync base `7cacaaa`). Syncing `main` into `feat/17t-54-agent-change-review` via a forward merge commit (no rebase or force-push) brought in the repository's `docker-smoke.yml` harness from `main` without altering the PR's 15-file diff scope. No backend, API contract, lockfile, database, deployment, or merge change was made.
