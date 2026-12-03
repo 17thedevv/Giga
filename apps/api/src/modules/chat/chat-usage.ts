@@ -83,10 +83,12 @@ export class ChatUsageRepository {
         }>(`SELECT state, provider_call_limit, output_token_limit, max_output_tokens_per_attempt,
             reconciled_provider_calls, reconciled_output_tokens, consumed_provider_calls, reserved_output_tokens
           FROM chat_gemini_acceptance_budget WHERE singleton FOR UPDATE`);
-        if (!budget || budget.state !== 'active' || budget.provider_call_limit !== 20 ||
+        if (!budget || budget.provider_call_limit !== 20 ||
           budget.output_token_limit !== 20480 || budget.max_output_tokens_per_attempt !== 1024) {
           throw new DemoProviderBudgetUnavailableError();
         }
+        if (budget.state === 'paused') throw new DemoProviderBudgetUnavailableError();
+        if (budget.state === 'exhausted') throw new DemoProviderBudgetExhaustedError();
         const callsUsed = Number(budget.reconciled_provider_calls) + Number(budget.consumed_provider_calls);
         const tokensReserved = Number(budget.reconciled_output_tokens) + Number(budget.reserved_output_tokens);
         if (!Number.isSafeInteger(callsUsed) || !Number.isSafeInteger(tokensReserved)) throw new DemoProviderBudgetUnavailableError();

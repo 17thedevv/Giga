@@ -152,7 +152,19 @@ test('real PostgreSQL ops snapshot finds a simulated stuck Agent run while optio
   const user = randomUUID();
   const workspace = randomUUID();
   try {
-    const app = createOperationsApp(db.pool, false);
+    // CI connects as the database owner; exercise readiness as the actual API role
+    // so least-privilege checks do not inherit the owner's broad table grants.
+    const runtimeRolePool = {
+      connect: async () => {
+        const client = await db.pool.connect();
+        await client.query('SET ROLE giga_api_runtime');
+        return {
+          query: client.query.bind(client),
+          release: () => client.release(true),
+        };
+      },
+    } as unknown as pg.Pool;
+    const app = createOperationsApp(runtimeRolePool, false);
     const ready = await app.request('/ready');
     assert.equal(ready.status, 200);
     const beforeResponse = await app.request('/ops');
