@@ -91,6 +91,19 @@ Executed against local Vite dev server (`http://127.0.0.1:5180`) serving commit 
 
 ## Remaining dependency & review handoff
 
-- **Unfinished dependency (`17T-93` / PR #60):** Real-mode `GET /api/v1/me/chat-usage` wiring remains intentionally pending until `17T-93` merges to `main` and `packages/contracts/chat.d.ts` is available on `main`. Once merged, wiring only requires adding `realApiClient.getChatUsage()` and connecting it in `SettingsView` without changing the `GigaKeyUsageCard` or `projectChatUsageResponse` UI/security boundary.
-- **Not tested:** Live authenticated backend integration against a deployed API or `17T-93` backend branch.
+- **Dependency `17T-93` (PR #60) — RESOLVED & INTEGRATED (`efd9cfd` / `6720823`):**
+  - PR #60 (`feat/17t-93-giga-key-usage`) merged into `origin/main` at `efd9cfd7bfa82bbd7539f8a0ae986a90075ac4f7`.
+  - Branch `feat/17t-60-account-settings-shell` merged `origin/main` cleanly (`c18739d`) and wired live `GET /api/v1/me/chat-usage` in commit `6720823ed32c0ca9bf5f8bffb22f19a7b320bff3`:
+    - Reuses shared `ChatUsageResponse`, `PlatformAvailability`, and `DemoProviderBudgetAvailability` from `packages/contracts/chat.d.ts` (re-exported via `apps/web/src/lib/api/types.ts`).
+    - Adds `apps/web/src/lib/api/chat-usage.ts` (`projectChatUsageResponse()`) and `realApiClient.getChatUsage()` in `apps/web/src/lib/api/client.ts` with `credentials: 'include'`, `sessionGeneration` fencing across accounts, `SESSION_EXPIRED_EVENT` on HTTP `401`, and fail-closed `502 INVALID_RESPONSE` rejection on malformed payloads (zero silent Mock fallback).
+    - Connects `SettingsView` Real mode directly to `realApiClient.getChatUsage()` while keeping Mock mode explicitly badged `Demo fixture`.
+  - Post-integration verification on `6720823ed32c0ca9bf5f8bffb22f19a7b320bff3`:
+    - `git diff --check`: PASS
+    - `npm run typecheck --prefix apps/web`: PASS (`0` errors)
+    - `npm test --prefix apps/web -- tests/account-settings-shell.test.tsx tests/byok-settings.test.tsx`: PASS (`22/22` + `29/29`)
+    - `npm test --prefix apps/web -- --reporter=dot`: PASS (`28` files, **`506/506` tests**)
+    - `npm run build --prefix apps/web`: PASS (`90` modules; JS `419.14 kB` / `119.38 kB` gzip; CSS `51.34 kB` / `9.58 kB` gzip)
+    - `npm run test:production-security --prefix apps/web`: PASS (`1` JavaScript asset)
+    - `npm audit --prefix apps/web --omit=dev`: PASS (`0` production vulnerabilities)
+- **Not tested:** Live deployed PostgreSQL / production Droplet acceptance (Chat remains paused on production per `17T-93` rollout gates).
 - **Review status:** Keep PR **Draft** until Trà completes independent Frontend/DTO/Security review. Do not merge or deploy.
