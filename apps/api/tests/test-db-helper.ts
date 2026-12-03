@@ -174,7 +174,8 @@ export async function createTestDatabase(migrations?: readonly Migration[]): Pro
       await pool.query(`INSERT INTO chat_gemini_acceptance_budget
         (singleton, budget_id, state, provider_call_limit, output_token_limit, max_output_tokens_per_attempt,
          reconciled_provider_calls, reconciled_output_tokens, reconciliation_ref, reconciled_at)
-        VALUES (TRUE, $1, 'active', 20, 20480, 1024, 0, 0, 'isolated synthetic test fixture', NOW())`, [crypto.randomUUID()]);
+        VALUES (TRUE, $1, 'active', 20, 20480, 1024, 0, 0, 'isolated synthetic test fixture', NOW())
+        ON CONFLICT (singleton) DO NOTHING`, [crypto.randomUUID()]);
     }
 
     return { pool, cleanup: async () => {
