@@ -18,6 +18,8 @@ import { Modal } from '../../components/Modal.js';
 import { Textarea } from '../../components/Textarea.js';
 import { AgentMessageThread } from './AgentMessageThread.js';
 import { AgentRunTimeline } from './AgentRunTimeline.js';
+import { AgentVerificationPanel } from './AgentVerificationPanel.js';
+import type { AgentTimelineSnapshot } from './agent-verification-model.js';
 import { AgentRealFilesPanel } from './AgentFileExplorer.js';
 import { AgentRealChangeReviewPanel } from './AgentChangeReview.js';
 
@@ -680,6 +682,7 @@ export const AgentRealRunView: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const [timelineSnapshot, setTimelineSnapshot] = useState<AgentTimelineSnapshot | null>(null);
   const requestRef = useRef(0);
   const timelineRequestRef = useRef(0);
   const activeRunIdRef = useRef(runId);
@@ -691,6 +694,7 @@ export const AgentRealRunView: React.FC = () => {
     setWorkspace(null);
     setError(null);
     setWorkspaceError(null);
+    setTimelineSnapshot(null);
     if (!runId) {
       setError('Run not found or unavailable for this account.');
       setIsLoading(false);
@@ -827,7 +831,21 @@ export const AgentRealRunView: React.FC = () => {
         </section>
         <AgentRealFilesPanel key={run.workspaceId} workspaceId={run.workspaceId} />
         <AgentRealChangeReviewPanel key={`change-review-${run.workspaceId}-${run.id}`} />
-        <AgentRunTimeline key={`timeline-${run.id}`} run={run} onRefreshRun={refreshRunAuthoritatively} />
+        <AgentVerificationPanel
+          key={`verification-${run.id}`}
+          run={run}
+          isDemo={false}
+          events={timelineSnapshot?.runId === run.id ? timelineSnapshot.events : []}
+          timelinePhase={timelineSnapshot?.runId === run.id ? timelineSnapshot.phase : undefined}
+          timelineWarning={timelineSnapshot?.runId === run.id ? timelineSnapshot.warningMessage : null}
+          onRefreshRun={() => void loadRun()}
+        />
+        <AgentRunTimeline
+          key={`timeline-${run.id}`}
+          run={run}
+          onRefreshRun={refreshRunAuthoritatively}
+          onEventsSnapshot={setTimelineSnapshot}
+        />
         <AgentMessageThread
           key={run.id}
           run={run}

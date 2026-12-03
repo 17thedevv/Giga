@@ -5,6 +5,7 @@ import { AgentEventProjectionError, type PublicAgentRunEvent } from '../../lib/a
 import { SseBufferLimitError, SseValidationError } from '../../lib/api/sse-parser.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
+import type { AgentTimelineSnapshot } from './agent-verification-model.js';
 
 const MAX_VISIBLE_EVENTS = 200;
 const MAX_RECONNECTS = 6;
@@ -76,10 +77,12 @@ interface AgentRunTimelineProps {
   readonly run: AgentRun;
   /** Performs an authoritative GET and returns null when it cannot be confirmed. */
   readonly onRefreshRun: () => Promise<AgentRun | null>;
+  /** Optional observer callback for sibling verification/step panels (17T-55). */
+  readonly onEventsSnapshot?: (snapshot: AgentTimelineSnapshot) => void;
 }
 
 /** Displays durable events for an existing run. This component only observes; it never controls execution. */
-export const AgentRunTimeline: React.FC<AgentRunTimelineProps> = ({ run, onRefreshRun }) => {
+export const AgentRunTimeline: React.FC<AgentRunTimelineProps> = ({ run, onRefreshRun, onEventsSnapshot }) => {
   const [phase, setPhase] = useState<TimelinePhase>('loading-capabilities');
   const [events, setEvents] = useState<PublicAgentRunEvent[]>([]);
   const [warning, setWarning] = useState<TimelineWarning | null>(null);
@@ -156,6 +159,17 @@ export const AgentRunTimeline: React.FC<AgentRunTimelineProps> = ({ run, onRefre
   }, []);
 
   useEffect(() => { statusRef.current = run.status; }, [run.id, run.status]);
+
+  useEffect(() => {
+    onEventsSnapshot?.({
+      runId: run.id,
+      phase,
+      events,
+      olderEventsTrimmed,
+      hasWarning: Boolean(warning),
+      warningMessage: warning?.message ?? null,
+    });
+  }, [onEventsSnapshot, run.id, phase, events, olderEventsTrimmed, warning]);
 
   useEffect(() => {
     const session = getSessionGeneration();
