@@ -167,10 +167,55 @@ In `parsePreview()` (`apps/web/src/features/agent/agent-diff-model.ts`), boundar
 
 The full web suite continues to emit pre-existing unrelated React `act()` warnings in Chat/Auth/BYOK tests; all 482 tests passed after syncing with `main` (479 on pre-sync base `7cacaaa`). Syncing `main` into `feat/17t-54-agent-change-review` via a forward merge commit (no rebase or force-push) brought in the repository's `docker-smoke.yml` harness from `main` without altering the PR's 15-file diff scope. No backend, API contract, lockfile, database, deployment, or merge change was made.
 
-## Browser acceptance QA (Desktop & Mobile) and theme-contrast fix
+## Browser acceptance QA (Desktop & Mobile) and self-review remediation
 
-Live browser verification was executed against the local Vite dev server (`http://127.0.0.1:5179/agent/runs/run-golden-react`, Demo/MOCK mode, `Workspace Changes (11)` tab):
+**Final verified code SHA:** `367bfdd730181826885bf0b098acaca11f258d66` (builds on `DIFF-LEADING-04` fix `94267288acf58e879e605bf42c559331642377ab`, forward sync with `main` `dc0d1811fc48611891411b04d04bc8decefbb828`, and theme-contrast fix `88dfbc116e2f3b45bf7d0d43a479f552532f527b`).
 
-- **Defect found & fixed:** `.g-agent-diff-hunk__rows` in `apps/web/src/styles/workspace.css` hardcoded `background: #070D18` while diff rows used `color: var(--giga-text)`, causing dark text (`#302e29`) on a near-black surface in the default Light theme. Updated `.g-agent-diff-hunk__rows` to `background: var(--giga-bg, #0B1220)` to match `.g-agent-source-code` and `.g-markdown-code-block`.
-- **Desktop (`1280×800`, Light & Dark themes):** Verified all 11 Demo files (created, modified, deleted, same-basename `src/components/index.ts` vs `src/utils/index.ts`, Unicode `docs/Release notes à lire.md` with `Bonjour, Giga Agent 👋`, deleted `docs/old setup guide.md` with explicit non-existent after-file banner, binary `assets/logo.png` and oversized `src/large-preview.ts` with disabled Copy button, unavailable `src/without-patch.ts`). Unified and Side-by-side views align cleanly with high contrast in both Light and Dark themes, 0 console errors, 0px horizontal overflow, and 0 execute/apply/commit/push/deploy controls.
-- **Mobile (`390×844`, Light theme):** Verified single-column stacking of file list above diff viewer, vertical `BEFORE` / `AFTER` stacking in Side-by-side mode, legible controls (`>= 42px` height, no overlap), high-contrast diff lines, 0 console errors, and 0px horizontal page overflow.
+### Additional confirmed findings from self-review & browser QA
+
+| Finding | Root cause | Resolution | Regression test |
+| --- | --- | --- | --- |
+| Light-theme diff contrast (`workspace.css`) | `.g-agent-diff-hunk__rows` hardcoded `background: #070D18` while diff rows inherited `color: var(--giga-text)` (`#302e29` in default Light theme), making source text nearly invisible. | Changed `.g-agent-diff-hunk__rows` to `background: var(--giga-bg, #0B1220)` matching `.g-agent-source-code` and `.g-markdown-code-block`. | Verified live in browser across Desktop (`1280×800`, Light & Dark) and Mobile (`390×844`, Light). |
+| Contradictory header count on rejected change sets (`AgentChangeReview.tsx`) | When `!projection.ok` (`invalid-change-set` or `too-many-files`), the header still rendered `0 files changed in this Demo summary · Reported +0 / −0 lines` above the alert. | Render `Demo change summary unavailable` in the header whenever `!projection.ok`. | `agent-change-review.test.tsx`: asserts `Demo change summary unavailable` and absence of `0 files changed` for invalid/oversized sets. |
+| Stale copy/fold state on prop change (`AgentDiffViewer.tsx`) | `copyState` and `expandedContextKey` only reset when callers changed React `key`, leaving stale status if `AgentDiffViewer` rerendered directly with a new `file`. | Added `useEffect` resetting `copyState` and `expandedContextKey` on `file.key` change. | `agent-diff-viewer.test.tsx`: verifies `copy-diff-status` clears and copy disables when rerendering to a binary file. |
+| Demo context-folding coverage (`agent-diff-fixtures.ts`) | None of the `run-golden-react` fixtures had a context block exceeding 6 lines, so large-diff folding could not be exercised interactively in Demo mode. | Expanded `src/utils/index.ts` hunk 2 to 8 unchanged context lines (`@@ -10,8 +11,8 @@`, preserving `+2 / −1`, `complete`, and `\ No newline at end of file`). | `agent-change-review.test.tsx` (`fold-context-1-0`) + live Desktop/Mobile browser QA. |
+
+### Complete Phase 5 verification (at code SHA `367bfdd730181826885bf0b098acaca11f258d66`)
+
+| Command | Result |
+| --- | --- |
+| `git diff --check` | PASS |
+| `npm ci --prefix apps/web` | PASS (148 packages installed; upstream `whatwg-encoding@3.1.1` deprecation warning) |
+| `npm run typecheck --prefix apps/web` | PASS (`tsc --noEmit`, exit 0) |
+| Focused Agent diff tests (`agent-diff-model.test.ts`, `agent-diff-viewer.test.tsx`, `agent-change-review.test.tsx`) | PASS; 3 files, **59 tests** |
+| Agent real & workspace tests (`agent-real-views.test.tsx`, `agent-workspace-ux.test.tsx`) | PASS; 2 files, **86 tests** |
+| `npm test --prefix apps/web -- --reporter=dot` | PASS; **27 files, 484 tests** (pre-existing unrelated React `act()` warnings in Chat/Auth/BYOK tests) |
+| `npm run build --prefix apps/web` | PASS; 85 modules; JS `392.26 kB` / `111.95 kB` gzip; CSS `42.88 kB` |
+| `npm run test:production-security --prefix apps/web` | PASS; scanned 1 JavaScript asset |
+| `npm audit --prefix apps/web --omit=dev` | PASS; 0 production vulnerabilities |
+| `npm audit --prefix apps/web` | FAIL (exit 1): 1 pre-existing devDependency advisory (`ws@8.22.0`, `GHSA-37g9-w4hg-h9qr`, `dev: true`; lockfile untouched by PR #54) |
+| `node --test .agents/scripts/validate-git-workflow.test.mjs` | PASS; 6 tests |
+| `node .agents/scripts/validate-skills.mjs` | PASS |
+| `node .agents/scripts/validate-git-workflow.mjs` | PASS on `origin/main` (`f9f81cc`) .. final PR HEAD |
+| Frontend lint | Not configured in `apps/web/package.json` |
+
+### Complete Phase 6 browser acceptance evidence (Desktop & Mobile)
+
+Executed against local Vite dev server (`http://127.0.0.1:5179/agent/runs/run-golden-react`, built-in webview browser; no Playwright config exists in the repository):
+
+- **File change summary & explicit Demo labeling:** Verified `Sandbox File Changes Summary`, `11 files changed in this Demo summary · Known totals +211 / −5 across 9 of 11 files; counts unavailable for 2`, `Demo sample data`, `Demo sample · read-only`, and read-only disclaimer footer.
+- **Unified & Side-by-side viewers (`1280×800`, Light & Dark themes):** Verified `src/utils/index.ts` (`Complete sample +2 / −1`), clean Before/After column alignment, legible high-contrast text in both Light and Dark themes, and 0px horizontal overflow.
+- **Multi-file navigation, Created, Deleted, Unicode, Binary, Too-large & Unavailable:** Verified switching across `src/App.tsx` (partial excerpt), `src/components/index.ts` vs `src/utils/index.ts` (same basename), `docs/Release notes à lire.md` (created + Unicode `Bonjour, Giga Agent 👋`), `docs/old setup guide.md` (deleted + explicit non-existent after-file banner), `assets/logo.png` (binary, copy disabled), `src/large-preview.ts` (too-large, copy disabled), and `src/without-patch.ts` (unavailable, copy disabled).
+- **Large-diff folding (live UI):** Verified `[data-testid="fold-context-1-0"]` starts collapsed (`aria-expanded="false"`, `Show 2 hidden unchanged lines`, `const seconds` hidden), expands on click (`aria-expanded="true"`, `Collapse unchanged context`, `const seconds` visible), and collapses back cleanly on second click.
+- **Copy patch behavior (live UI):** Verified clicking `Copy patch` on `src/utils/index.ts` announces `Copied the validated Demo patch snippet.` in `[data-testid="copy-diff-status"]`, switching to `src/App.tsx` resets the live status and updates the button to `Copy excerpt`, and unavailable/binary/too-large files disable copy.
+- **Keyboard navigation:** Verified `Tab` + `Enter` selects `src/utils/index.ts` from `agent-diff-file-list` and `Tab` + `Space` toggles `Unified` → `Side by side`.
+- **Mobile (`390×844`, Light theme):** Verified single-column stacking of file list above diff viewer, vertical `BEFORE`/`AFTER` split stacking with expanded context folding, readable `>= 42px` controls, legible Light-theme diff lines, and 0px horizontal overflow.
+- **Real mode fail-closed check:** Toggling to `REAL` mode redirected `/agent` and `/agent/runs/run-golden-react` fail-closed to `/login` with zero Demo diff viewer/fixture rendering (`[data-testid="file-diff-viewer"]` count = 0). No local authenticated Real backend server was running (`GET /api/v1/auth/me` returned expected failure); full authenticated Real-mode panel isolation (`AgentRealChangeReviewPanel`) is covered by `agent-real-views.test.tsx`.
+- **Console errors:** `0` JavaScript console errors across all Demo acceptance flows.
+
+### Remaining limitations
+
+- Real-mode code change review remains intentionally fail-closed until `17T-74` defines and implements an authenticated, workspace/run-scoped diff API and DTO contract.
+- Authenticated Real-mode run rendering in a live browser requires a running authenticated backend + PostgreSQL stack (covered in CI by `Local Docker Compose smoke` and in frontend tests by `agent-real-views.test.tsx`).
+- `npm audit --prefix apps/web` (with devDependencies) reports 1 pre-existing advisory on `ws@8.22.0` (`GHSA-37g9-w4hg-h9qr`, `dev: true` only); lockfile upgrades are tracked outside PR #54.
+- PR #54 stays **Draft** and Linear `17T-54` stays **In Review** pending Trà's independent review and approval; no merge or deployment has been performed.
