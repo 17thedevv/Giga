@@ -20,7 +20,7 @@ import type {
 import type { ProviderCredential } from './provider-credential.js';
 
 export interface StreamAccounting {
-  readonly beforeAttempt: () => Promise<void>;
+  readonly beforeAttempt: (maxOutputTokens: number) => Promise<void>;
   readonly observeUsage: (usage: LLMUsage) => void;
 }
 
@@ -46,7 +46,7 @@ export interface ProviderAdapter {
   /**
    * Generates a single complete text completion.
    */
-  generateText(req: ResolvedLLMRequest, credential?: ProviderCredential): Promise<ModelResult>;
+  generateText(req: ResolvedLLMRequest, credential?: ProviderCredential, accounting?: StreamAccounting): Promise<ModelResult>;
 
   /**
    * Generates structured output conforming to a schema (future milestone).

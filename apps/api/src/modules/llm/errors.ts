@@ -180,6 +180,16 @@ export class ChatCredentialUnavailableError extends LLMError {
   constructor() { super('Chat credential is unavailable; configure Chat credentials', 503); }
 }
 
+export class DemoProviderBudgetExhaustedError extends LLMError {
+  public readonly code = 'DEMO_PROVIDER_BUDGET_EXHAUSTED';
+  constructor() { super('The shared demo provider budget is exhausted', 503); }
+}
+
+export class DemoProviderBudgetUnavailableError extends LLMError {
+  public readonly code = 'DEMO_PROVIDER_BUDGET_UNAVAILABLE';
+  constructor() { super('The shared demo provider budget is unavailable', 503); }
+}
+
 /** Safe classification for Chat BYOK; existing platform generation errors stay unchanged. */
 export class BYOKProviderError extends LLMError {
   constructor(public readonly code: 'PROVIDER_RATE_LIMIT' | 'PROVIDER_UNAVAILABLE' | 'PROVIDER_TIMEOUT') {

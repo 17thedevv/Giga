@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { AppError, ConflictError, UnauthenticatedError } from '../auth/auth-validation.js';
+import { DemoProviderBudgetExhaustedError, DemoProviderBudgetUnavailableError } from '../llm/errors.js';
 import { ChatRateLimitError } from './chat-limits.js';
 import type { ChatCredentialMode, ChatUsageResponse, PlatformAvailability } from '../../../../../packages/contracts/chat.js';
 export interface ChatUsageLimits {
@@ -52,14 +54,62 @@ export class ChatUsageRepository {
     return mode;
   }
 
-  // A committed increment precedes the outbound call. A crash between the two is charged conservatively.
-  async recordAttempt(ownerId: string, generationId: string): Promise<void> {
-    const result = await this.pool.query(`UPDATE chat_generation_usage SET provider_attempts = provider_attempts + 1
-      WHERE generation_id = (
-        SELECT id FROM chat_generations WHERE id = $1 AND owner_id = $2
-          AND status = 'streaming' AND cancel_requested_at IS NULL FOR UPDATE
-      ) AND owner_id = $2 RETURNING generation_id`, [generationId, ownerId]);
-    if (!result.rows.length) throw new ConflictError('Generation cannot invoke the provider');
+  // Commit the generation attempt and global worst-case reservation before transport.
+  // A process crash in the commit/dispatch gap consumes the reservation conservatively.
+  async recordAttempt(ownerId: string, generationId: string, expectedMode: ChatCredentialMode | undefined, maxOutputTokens: number): Promise<void> {
+    const client = await this.pool.connect().catch(() => { throw new DemoProviderBudgetUnavailableError(); });
+    try {
+      await client.query('BEGIN');
+      const generation = await client.query<{ credential_mode: ChatCredentialMode }>(`SELECT usage.credential_mode
+        FROM chat_generations AS generation JOIN chat_generation_usage AS usage ON usage.generation_id = generation.id
+        WHERE generation.id = $1 AND generation.owner_id = $2 AND generation.status = 'streaming'
+          AND generation.cancel_requested_at IS NULL AND generation.provider_budget_gate_version = 1
+        FOR UPDATE OF generation, usage`, [generationId, ownerId]);
+      const mode = generation.rows[0]?.credential_mode;
+      if (!mode || (expectedMode !== undefined && mode !== expectedMode)) throw new DemoProviderBudgetUnavailableError();
+      if (mode === 'platform') {
+        if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > 1024) {
+          throw new DemoProviderBudgetUnavailableError();
+        }
+        const { rows: [budget] } = await client.query<{
+          state: 'active' | 'paused' | 'exhausted';
+          provider_call_limit: number;
+          output_token_limit: number;
+          max_output_tokens_per_attempt: number;
+          reconciled_provider_calls: string;
+          reconciled_output_tokens: string;
+          consumed_provider_calls: string;
+          reserved_output_tokens: string;
+        }>(`SELECT state, provider_call_limit, output_token_limit, max_output_tokens_per_attempt,
+            reconciled_provider_calls, reconciled_output_tokens, consumed_provider_calls, reserved_output_tokens
+          FROM chat_gemini_acceptance_budget WHERE singleton FOR UPDATE`);
+        if (!budget || budget.state !== 'active' || budget.provider_call_limit !== 20 ||
+          budget.output_token_limit !== 20480 || budget.max_output_tokens_per_attempt !== 1024) {
+          throw new DemoProviderBudgetUnavailableError();
+        }
+        const callsUsed = Number(budget.reconciled_provider_calls) + Number(budget.consumed_provider_calls);
+        const tokensReserved = Number(budget.reconciled_output_tokens) + Number(budget.reserved_output_tokens);
+        if (!Number.isSafeInteger(callsUsed) || !Number.isSafeInteger(tokensReserved)) throw new DemoProviderBudgetUnavailableError();
+        if (callsUsed + 1 > 20 || tokensReserved + maxOutputTokens > 20480) throw new DemoProviderBudgetExhaustedError();
+        await client.query(`UPDATE chat_gemini_acceptance_budget
+          SET consumed_provider_calls = consumed_provider_calls + 1,
+              reserved_output_tokens = reserved_output_tokens + $1, updated_at = clock_timestamp()
+          WHERE singleton`, [maxOutputTokens]);
+        await client.query(`INSERT INTO chat_gemini_acceptance_attempts (attempt_id, generation_id, max_output_tokens)
+          VALUES ($1, $2, $3)`, [randomUUID(), generationId, maxOutputTokens]);
+      }
+      const result = await client.query(`UPDATE chat_generation_usage SET provider_attempts = provider_attempts + 1
+        WHERE generation_id = $1 AND owner_id = $2 RETURNING generation_id`, [generationId, ownerId]);
+      if (!result.rows.length) throw new DemoProviderBudgetUnavailableError();
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      if (error instanceof DemoProviderBudgetExhaustedError || error instanceof DemoProviderBudgetUnavailableError) throw error;
+      if (error instanceof ConflictError) throw error;
+      throw new DemoProviderBudgetUnavailableError();
+    } finally {
+      client.release();
+    }
   }
 
   async usage(ownerId: string, platformConfigured: boolean, credentialEncryptionConfigured: boolean): Promise<ChatUsageResponse> {
@@ -90,7 +140,49 @@ export class ChatUsageRepository {
       credentialStatus: credentialEncryptionConfigured ? row.credential_status ?? 'missing' : 'disabled',
       platform: { availability, limit, used: row.user_used, remaining: Math.max(0, limit - row.user_used) },
       byok: { used: row.byok_used },
+      demoProviderBudget: await this.demoProviderBudget(),
       resetAt: reset.toISOString(),
+    };
+  }
+
+  private async demoProviderBudget(): Promise<ChatUsageResponse['demoProviderBudget']> {
+    const { rows: [budget] } = await this.pool.query<{
+      state: 'active' | 'paused' | 'exhausted';
+      provider_call_limit: number;
+      output_token_limit: number;
+      max_output_tokens_per_attempt: number;
+      reconciled_provider_calls: string;
+      reconciled_output_tokens: string;
+      consumed_provider_calls: string;
+      reserved_output_tokens: string;
+    }>(`SELECT state, provider_call_limit, output_token_limit, max_output_tokens_per_attempt,
+        reconciled_provider_calls, reconciled_output_tokens, consumed_provider_calls, reserved_output_tokens
+      FROM chat_gemini_acceptance_budget WHERE singleton`);
+    if (!budget) return {
+      availability: 'unavailable',
+      providerCalls: { limit: 20, used: null, remaining: null },
+      outputTokens: { limit: 20480, reserved: null, remaining: null },
+      maxOutputTokensPerAttempt: 1024,
+    };
+    const callsUsed = Number(budget.reconciled_provider_calls) + Number(budget.consumed_provider_calls);
+    const tokensReserved = Number(budget.reconciled_output_tokens) + Number(budget.reserved_output_tokens);
+    if (!Number.isSafeInteger(callsUsed) || !Number.isSafeInteger(tokensReserved) ||
+      budget.provider_call_limit !== 20 || budget.output_token_limit !== 20480 || budget.max_output_tokens_per_attempt !== 1024) {
+      return {
+        availability: 'unavailable',
+        providerCalls: { limit: 20, used: null, remaining: null },
+        outputTokens: { limit: 20480, reserved: null, remaining: null },
+        maxOutputTokensPerAttempt: 1024,
+      };
+    }
+    const callsRemaining = Math.max(0, 20 - callsUsed);
+    const tokensRemaining = Math.max(0, 20480 - tokensReserved);
+    const exhausted = budget.state === 'exhausted' || callsRemaining === 0 || tokensRemaining === 0;
+    return {
+      availability: budget.state === 'paused' ? 'unavailable' : exhausted ? 'exhausted' : 'available',
+      providerCalls: { limit: 20, used: callsUsed, remaining: callsRemaining },
+      outputTokens: { limit: 20480, reserved: tokensReserved, remaining: tokensRemaining },
+      maxOutputTokensPerAttempt: 1024,
     };
   }
 

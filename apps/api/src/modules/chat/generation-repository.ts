@@ -189,8 +189,8 @@ export class PostgresGenerationRepository implements GenerationRepository {
           await client.query("INSERT INTO messages (id, conversation_id, role, content) VALUES ($1, $2, 'user', $3)", [userMessageId, input.conversationId, input.content]);
         }
         const result = await client.query<GenerationRow>(`INSERT INTO chat_generations
-          (owner_id, conversation_id, user_message_id, model_alias, status, idempotency_key, request_fingerprint, action, reasoning_effort)
-          VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8) RETURNING *`,
+          (owner_id, conversation_id, user_message_id, model_alias, status, idempotency_key, request_fingerprint, action, reasoning_effort, provider_budget_gate_version)
+          VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, 1) RETURNING *`,
         [input.ownerId, input.conversationId, userMessageId, input.modelId, input.key, input.fingerprint, input.action ?? 'new_prompt', input.reasoningEffort ?? null]);
         await this.bindKey(client, input.ownerId, result.rows[0]!.id, input.key, input.action ?? 'prompt');
         const credentialMode = await this.usage?.reserve(client, input.ownerId, result.rows[0]!.id);

@@ -86,6 +86,7 @@ describe('Giga Key durable usage', { skip: requiresPostgres, timeout: 30000 }, (
   before(async () => { db = await createTestDatabase(); });
   beforeEach(async () => {
     await db.cleanup();
+    await seedDemoBudget();
     owner = await account(db.pool);
     second = await account(db.pool);
   });
@@ -102,9 +103,23 @@ describe('Giga Key durable usage', { skip: requiresPostgres, timeout: 30000 }, (
       [limits.perUser, limits.platform]);
   }
 
+  async function seedDemoBudget(input: { state?: 'active' | 'paused' | 'exhausted'; calls?: number; outputTokens?: number } = {}): Promise<void> {
+    await db.pool.query('DELETE FROM chat_gemini_acceptance_attempts');
+    await db.pool.query(`INSERT INTO chat_gemini_acceptance_budget
+      (singleton, budget_id, state, provider_call_limit, output_token_limit, max_output_tokens_per_attempt,
+       reconciled_provider_calls, reconciled_output_tokens, consumed_provider_calls, reserved_output_tokens,
+       reconciliation_ref, reconciled_at)
+      VALUES (TRUE, $1, $2, 20, 20480, 1024, $3, $4, 0, 0, 'isolated synthetic PostgreSQL fixture', clock_timestamp())
+      ON CONFLICT (singleton) DO UPDATE SET budget_id=EXCLUDED.budget_id, state=EXCLUDED.state,
+        reconciled_provider_calls=EXCLUDED.reconciled_provider_calls, reconciled_output_tokens=EXCLUDED.reconciled_output_tokens,
+        consumed_provider_calls=0, reserved_output_tokens=0, reconciliation_ref=EXCLUDED.reconciliation_ref,
+        reconciled_at=EXCLUDED.reconciled_at`,
+    [randomUUID(), input.state ?? 'active', input.calls ?? 0, input.outputTokens ?? 0]);
+  }
+
   function appFor(limits: ChatUsageLimits, transport: ProviderTransport = async () => providerResponse(),
-    chatConfig = chat, logs: string[] = []): App {
-    return createApp({ pool: db.pool, llmEngine: createChatEngine(chatConfig, transport), providerTransport: transport,
+    chatConfig = chat, logs: string[] = [], pool = db.pool): App {
+    return createApp({ pool, llmEngine: createChatEngine(chatConfig, transport), providerTransport: transport,
       config: { chat: chatConfig, chatUsageLimits: limits, credentialEncryption: encryption, allowedOrigins: [ORIGIN] },
       logSink: (entry) => { logs.push(JSON.stringify(entry)); } });
   }
@@ -120,6 +135,98 @@ describe('Giga Key durable usage', { skip: requiresPostgres, timeout: 30000 }, (
     return (await db.pool.query(`SELECT credential_mode, status, provider_attempts, input_tokens::integer, output_tokens::integer
       FROM chat_generation_usage WHERE owner_id = $1`, [user.id])).rows;
   }
+
+  async function budgetLedger() {
+    return (await db.pool.query(`SELECT reconciled_provider_calls, consumed_provider_calls, reconciled_output_tokens, reserved_output_tokens
+      FROM chat_gemini_acceptance_budget WHERE singleton`)).rows[0];
+  }
+
+  it('serializes concurrent provider attempts across independent API pools against the shared acceptance budget', async () => {
+    await seedDemoBudget({ calls: 19, outputTokens: 19 * 1024 });
+    let calls = 0;
+    const transport: ProviderTransport = async () => { calls++; return providerResponse(); };
+    const independentPool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    try {
+      const apps = [appFor({ perUser: 20, platform: 200 }, transport),
+        appFor({ perUser: 20, platform: 200 }, transport, chat, [], independentPool)];
+      const responses = await Promise.all([submit(apps[0]!, owner), submit(apps[1]!, second)]);
+      const bodies = await Promise.all(responses.map((response) => response.text()));
+      assert.deepEqual(responses.map((response) => response.status), [200, 200]);
+      assert.equal(bodies.filter((body) => body.includes('message.completed')).length, 1);
+      assert.equal(bodies.filter((body) => body.includes('DEMO_PROVIDER_BUDGET_EXHAUSTED')).length, 1);
+      assert.equal(calls, 1);
+      assert.deepEqual(await budgetLedger(), {
+        reconciled_provider_calls: '19', consumed_provider_calls: '1',
+        reconciled_output_tokens: '19456', reserved_output_tokens: '32',
+      });
+    } finally { await independentPool.end(); }
+  });
+
+  it('rejects an exhausted provider budget before network dispatch and reports exact shared metadata', async () => {
+    await seedDemoBudget({ state: 'exhausted', calls: 20, outputTokens: 20480 });
+    let calls = 0;
+    const response = await submit(appFor({ perUser: 20, platform: 200 }, async () => { calls++; return providerResponse(); }), owner);
+    const body = await response.text();
+    assert.equal(response.status, 200);
+    assert.match(body, /DEMO_PROVIDER_BUDGET_EXHAUSTED/);
+    assert.equal(calls, 0);
+    assert.deepEqual((await readUsage(appFor({ perUser: 20, platform: 200 }), owner)).demoProviderBudget, {
+      availability: 'exhausted',
+      providerCalls: { limit: 20, used: 20, remaining: 0 },
+      outputTokens: { limit: 20480, reserved: 20480, remaining: 0 },
+      maxOutputTokensPerAttempt: 1024,
+    });
+  });
+
+  it('charges each Gemini pool failover separately before dispatch', async () => {
+    let calls = 0;
+    const config: ChatProviderConfig = { ...chat, apiKeys: [PLATFORM_A, PLATFORM_B] };
+    const app = appFor({ perUser: 20, platform: 200 }, async () => {
+      calls++;
+      return calls === 1 ? invalidGoogleKey() : providerResponse();
+    }, config);
+    assert.match(await (await submit(app, owner)).text(), /message.completed/);
+    assert.equal(calls, 2);
+    assert.deepEqual(await ledger(owner), [{
+      credential_mode: 'platform', status: 'completed', provider_attempts: 2, input_tokens: 5, output_tokens: 3,
+    }]);
+    assert.deepEqual(await budgetLedger(), {
+      reconciled_provider_calls: '0', consumed_provider_calls: '2',
+      reconciled_output_tokens: '0', reserved_output_tokens: '64',
+    });
+  });
+
+  it('retains an uncertain reservation after interruption and reports it after a new repository instance', async () => {
+    const usage = new ChatUsageRepository(db.pool, { perUser: 20, platform: 200 });
+    const repository = new PostgresGenerationRepository(db.pool, 2, usage);
+    const admission = await repository.admit({ ownerId: owner.id, conversationId: owner.conversation,
+      modelId: 'giga-chat-default', key: randomUUID(), fingerprint: 'cancel-reservation', content: 'Cancel fixture' });
+    await repository.start(owner.id, admission.generation.id);
+    await usage.recordAttempt(owner.id, admission.generation.id, admission.credentialMode, 1024);
+    await repository.finalize(owner.id, admission.generation, '', 'interrupted', 'INTERRUPTED');
+    const afterRestart = new ChatUsageRepository(db.pool, { perUser: 20, platform: 200 });
+    const report = await afterRestart.usage(owner.id, true, true);
+    assert.equal(report.demoProviderBudget!.providerCalls.used, 1);
+    assert.equal(report.demoProviderBudget!.outputTokens.reserved, 1024);
+    assert.deepEqual(await budgetLedger(), {
+      reconciled_provider_calls: '0', consumed_provider_calls: '1',
+      reconciled_output_tokens: '0', reserved_output_tokens: '1024',
+    });
+  });
+
+  it('does not dispatch when the reconciled budget ledger is missing or paused', async () => {
+    await db.pool.query('DELETE FROM chat_gemini_acceptance_budget');
+    let calls = 0;
+    const transport: ProviderTransport = async () => { calls++; return providerResponse(); };
+    const response = await submit(appFor({ perUser: 20, platform: 200 }, transport), owner);
+    assert.match(await response.text(), /DEMO_PROVIDER_BUDGET_UNAVAILABLE/);
+    assert.equal(calls, 0);
+    assert.equal((await readUsage(appFor({ perUser: 20, platform: 200 }), owner)).demoProviderBudget!.availability, 'unavailable');
+    await seedDemoBudget({ state: 'paused' });
+    const paused = await submit(appFor({ perUser: 20, platform: 200 }, transport), second);
+    assert.match(await paused.text(), /DEMO_PROVIDER_BUDGET_UNAVAILABLE/);
+    assert.equal(calls, 0);
+  });
 
   it('charges one successful request and reconciles a duplicate even when its account quota is exhausted', async () => {
     await setPolicy({ perUser: 1, platform: 3 });
@@ -391,15 +498,19 @@ it('migration 020 upgrades a populated 019 schema and grants only the needed led
   try {
     await runMigrations(isolated, MIGRATIONS.filter(({ version }) => version <= 19));
     const old = await account(isolated);
-    const repo = new PostgresGenerationRepository(isolated);
-    const { generation } = await repo.admit({ ownerId: old.id, conversationId: old.conversation, modelId: 'giga-chat-default',
-      key: randomUUID(), fingerprint: 'fixture', content: 'Old prompt' });
-    await repo.start(old.id, generation.id);
-    await repo.complete(old.id, generation, 'Old assistant answer', 'stop');
-    const snapshot = await isolated.query('SELECT * FROM chat_generations');
-    assert.deepEqual(await runMigrations(isolated), ['020_chat_generation_usage', '021_chat_platform_quota_policy']);
+    const userMessageId = randomUUID();
+    const assistantMessageId = randomUUID();
+    await isolated.query("INSERT INTO messages (id, conversation_id, role, content) VALUES ($1, $2, 'user', 'Old prompt'), ($3, $2, 'assistant', 'Old answer')",
+      [userMessageId, old.conversation, assistantMessageId]);
+    const generationId = randomUUID();
+    await isolated.query(`INSERT INTO chat_generations
+      (id, owner_id, conversation_id, user_message_id, assistant_message_id, model_alias, status, idempotency_key, request_fingerprint, finished_at)
+      VALUES ($1, $2, $3, $4, $5, 'giga-chat-default', 'completed', $6, 'fixture', clock_timestamp())`,
+    [generationId, old.id, old.conversation, userMessageId, assistantMessageId, randomUUID()]);
+    const snapshot = await isolated.query('SELECT id, owner_id, conversation_id, user_message_id, assistant_message_id, status FROM chat_generations');
+    assert.deepEqual(await runMigrations(isolated), ['020_chat_generation_usage', '021_chat_platform_quota_policy', '022_chat_gemini_acceptance_budget']);
     assert.deepEqual(await runMigrations(isolated), []);
-    assert.deepEqual((await isolated.query('SELECT * FROM chat_generations')).rows, snapshot.rows);
+    assert.deepEqual((await isolated.query('SELECT id, owner_id, conversation_id, user_message_id, assistant_message_id, status FROM chat_generations')).rows, snapshot.rows);
     assert.equal((await isolated.query('SELECT * FROM chat_generation_usage')).rowCount, 0);
     const file = await readFile(new URL('../../src/db/migrations/020_chat_generation_usage.sql', import.meta.url), 'utf8');
     assert.equal(MIGRATIONS.find(({ version }) => version === 20)!.sql.trim(), file.replaceAll('\r\n', '\n').trim());
@@ -409,10 +520,26 @@ it('migration 020 upgrades a populated 019 schema and grants only the needed led
       has_table_privilege('giga_api_runtime', 'chat_generation_usage', 'DELETE,TRUNCATE') AS remove`);
     assert.deepEqual(acl.rows, [{ read: true, insert: true, update: true, remove: false }]);
     const policyMigration = await readFile(new URL('../../src/db/migrations/021_chat_platform_quota_policy.sql', import.meta.url), 'utf8');
-    assert.equal(MIGRATIONS.at(-1)!.sql.trim(), policyMigration.replaceAll('\r\n', '\n').trim());
+    assert.equal(MIGRATIONS.find(({ version }) => version === 21)!.sql.trim(), policyMigration.replaceAll('\r\n', '\n').trim());
     const policyAcl = await isolated.query(`SELECT has_table_privilege('giga_api_runtime', 'chat_platform_quota_policy', 'SELECT') AS read,
       has_table_privilege('giga_api_runtime', 'chat_platform_quota_policy', 'INSERT,UPDATE,DELETE,TRUNCATE') AS write`);
     assert.deepEqual(policyAcl.rows, [{ read: true, write: false }]);
+    const budgetMigration = await readFile(new URL('../../src/db/migrations/022_chat_gemini_acceptance_budget.sql', import.meta.url), 'utf8');
+    assert.equal(MIGRATIONS.at(-1)!.sql.trim(), budgetMigration.replaceAll('\r\n', '\n').trim());
+    const budgetAcl = await isolated.query(`SELECT
+      has_table_privilege('giga_api_runtime', 'chat_gemini_acceptance_budget', 'SELECT') AS read,
+      has_table_privilege('giga_api_runtime', 'chat_gemini_acceptance_budget', 'UPDATE') AS broad_update,
+      has_column_privilege('giga_api_runtime', 'chat_gemini_acceptance_budget', 'consumed_provider_calls', 'UPDATE') AS counter_update,
+      has_column_privilege('giga_api_runtime', 'chat_gemini_acceptance_budget', 'provider_call_limit', 'UPDATE') AS policy_update,
+      has_table_privilege('giga_api_runtime', 'chat_gemini_acceptance_attempts', 'INSERT') AS attempt_insert,
+      has_table_privilege('giga_api_runtime', 'chat_gemini_acceptance_attempts', 'DELETE,TRUNCATE') AS attempt_remove`);
+    assert.deepEqual(budgetAcl.rows, [{ read: true, broad_update: false, counter_update: true, policy_update: false, attempt_insert: true, attempt_remove: false }]);
+    assert.equal((await isolated.query('SELECT count(*)::integer AS n FROM chat_gemini_acceptance_budget')).rows[0]?.n, 0,
+      'migration must not invent a fresh acceptance allowance');
+    const rollbackGeneration = randomUUID();
+    await isolated.query(`INSERT INTO chat_generations (id, owner_id, conversation_id, user_message_id, model_alias, status, idempotency_key, request_fingerprint)
+      VALUES ($1, $2, $3, $4, 'giga-chat-default', 'pending', $5, 'rollback')`, [rollbackGeneration, old.id, old.conversation, userMessageId, randomUUID()]);
+    await assert.rejects(isolated.query("UPDATE chat_generations SET status='streaming' WHERE id=$1", [rollbackGeneration]), /budget gate is required/);
   } finally {
     await isolated.end();
     await db.pool.query(`DROP SCHEMA ${schema} CASCADE`);

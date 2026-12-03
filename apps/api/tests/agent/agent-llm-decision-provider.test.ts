@@ -436,7 +436,7 @@ test('model capability and normalized reasoning compatibility fail before invoca
   });
 });
 
-test('platform bootstrap uses only the existing platform credential and agent alias', async () => {
+test('platform bootstrap fails closed without Chat provider-attempt accounting', async () => {
   const resultText = '{"kind":"complete","summary":"Fake transport response"}';
   let capturedBody = '';
   let capturedKey = '';
@@ -451,10 +451,9 @@ test('platform bootstrap uses only the existing platform credential and agent al
     return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
   }) as ProviderTransport);
   const result = await provider.decide(context());
-  assert.equal(result.kind, 'complete');
-  assert.equal(capturedKey, 'platform-test-key-1234567890');
-  assert.ok(capturedBody.includes('platform-test-key-1234567890') === false);
-  assert.ok(capturedBody.includes('GigaAgent'));
+  assert.equal(result.kind, 'fail');
+  assert.equal(capturedKey, '');
+  assert.equal(capturedBody, '');
 });
 
 test('tool registry rejects noncanonical paths and additional argument shapes', () => {

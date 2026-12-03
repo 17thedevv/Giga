@@ -246,7 +246,7 @@ export class LLMEngine {
   /**
    * Generates a single complete text response.
    */
-  public async generateText(req: LLMRequest): Promise<ModelResult> {
+  public async generateText(req: LLMRequest, accounting?: StreamAccounting): Promise<ModelResult> {
     this.validateRequest(req);
 
     const { adapter, config } = this.registry.resolve(req.modelAlias, 'text');
@@ -275,7 +275,7 @@ export class LLMEngine {
     }
 
     try {
-      const result = await adapter.generateText(resolvedReq, this.platformCredential);
+      const result = await adapter.generateText(resolvedReq, this.platformCredential, accounting);
 
       if (req.signal.aborted) {
         throw new LLMCancelledError('LLM operation was cancelled');

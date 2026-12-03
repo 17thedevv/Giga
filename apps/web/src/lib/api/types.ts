@@ -330,7 +330,7 @@ export interface UpdatePreferencesDto {
 
 export type ProviderType = 'gemini';
 export type CredentialStatus = 'unverified' | 'valid' | 'invalid';
-export type { ChatCredentialMode, ChatUsageResponse, PlatformAvailability } from '../../../../../packages/contracts/chat.js';
+export type { ChatCredentialMode, ChatUsageResponse, DemoProviderBudgetAvailability, PlatformAvailability } from '../../../../../packages/contracts/chat.js';
 
 export interface ProviderCredential {
   readonly id: string;

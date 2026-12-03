@@ -17,6 +17,23 @@ export async function findMissingRuntimeTablePrivilege(db: Pick<pg.PoolClient, '
      SELECT 'chat_platform_quota_policy', 'SELECT'
      WHERE has_table_privilege(current_user, to_regclass('public.chat_platform_quota_policy'), 'SELECT')
            IS DISTINCT FROM TRUE
+     UNION ALL
+     SELECT 'chat_gemini_acceptance_budget', 'SELECT'
+     WHERE has_table_privilege(current_user, to_regclass('public.chat_gemini_acceptance_budget'), 'SELECT')
+           IS DISTINCT FROM TRUE
+     UNION ALL
+     SELECT 'chat_gemini_acceptance_attempts', 'SELECT'
+     WHERE has_table_privilege(current_user, to_regclass('public.chat_gemini_acceptance_attempts'), 'SELECT')
+           IS DISTINCT FROM TRUE
+     UNION ALL
+     SELECT 'chat_gemini_acceptance_attempts', 'INSERT'
+     WHERE has_table_privilege(current_user, to_regclass('public.chat_gemini_acceptance_attempts'), 'INSERT')
+           IS DISTINCT FROM TRUE
+     UNION ALL
+     SELECT 'chat_gemini_acceptance_budget', 'UPDATE counters'
+     WHERE has_column_privilege(current_user, 'public.chat_gemini_acceptance_budget', 'consumed_provider_calls', 'UPDATE') IS DISTINCT FROM TRUE
+        OR has_column_privilege(current_user, 'public.chat_gemini_acceptance_budget', 'reserved_output_tokens', 'UPDATE') IS DISTINCT FROM TRUE
+        OR has_table_privilege(current_user, 'public.chat_gemini_acceptance_budget', 'UPDATE') IS TRUE
      LIMIT 1`,
     [RUNTIME_CRUD_TABLES],
   );

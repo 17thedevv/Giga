@@ -150,6 +150,12 @@ metadata with `Cache-Control: no-store`. An absent or expired session returns
   "credentialStatus": "missing",
   "platform": { "availability": "available", "limit": 20, "used": 1, "remaining": 19 },
   "byok": { "used": 0 },
+  "demoProviderBudget": {
+    "availability": "unavailable",
+    "providerCalls": { "limit": 20, "used": null, "remaining": null },
+    "outputTokens": { "limit": 20480, "reserved": null, "remaining": null },
+    "maxOutputTokensPerAttempt": 1024
+  },
   "resetAt": "2026-12-04T00:00:00.000Z"
 }
 ```
@@ -164,6 +170,15 @@ metadata with `Cache-Control: no-store`. An absent or expired session returns
 - `byok.used` is the caller's admitted personal-key request count for the same
   day. `resetAt` is the next UTC midnight in ISO 8601. The response omits provider
   identifiers, credential IDs, usage by other accounts, and platform totals.
+- `demoProviderBudget` describes the separate, non-resetting platform Gemini
+  acceptance budget. Its availability is `available`, `exhausted` or `unavailable`.
+  A missing/unreconciled ledger or paused budget returns null counters, never zero.
+  `providerCalls.used` includes reconciled prior calls and durable outbound reservations;
+  `outputTokens.reserved` includes reconciled output and worst-case reservation for every
+  dispatched platform attempt. A pool failover reserves a separate call. Each reservation
+  is retained across restart, cancellation, timeout and ambiguous failure. The hard
+  per-attempt output maximum is 1,024 tokens. BYOK traffic is outside the platform-owned
+  Gemini budget and continues to use its personal key and account quota.
 
 Both streaming POSTs can return the existing error envelope with HTTP `429`
 and `Retry-After` before any SSE frame. Use `CHAT_USER_QUOTA_EXHAUSTED` for the
@@ -175,7 +190,11 @@ A missing database quota policy or a replica configured with different limits re
 Same-conversation overlap and idempotency reconciliation retain HTTP `409`.
 Existing SSE event names, data shape and terminal order remain in place.
 Stream error codes include the existing credential and rate/timeout/unavailable
-codes and `PROVIDER_FAILURE` for a rejected or malformed provider response.
+codes, `DEMO_PROVIDER_BUDGET_EXHAUSTED` when the shared acceptance budget is used,
+`DEMO_PROVIDER_BUDGET_UNAVAILABLE` when its ledger is absent/paused/unavailable, and
+`PROVIDER_FAILURE` for a rejected or malformed provider response. Budget errors occur
+inside the established SSE stream after generation admission, so the daily platform
+quota still counts that admitted generation.
 
 The API fixes credential mode at admission and resolves the matching credential
 immediately before invoking Gemini. If the user's mode changes before resolution,
@@ -190,7 +209,7 @@ charge. Provider attempts and observed token usage are recorded internally.
 | Credential and preference endpoints only | Authenticated self-service usage GET | Additive route; owner/auth/redaction fixtures |
 | Process throttle and generic active-account 429 | Distinct quota and concurrency codes in the same 429 envelope | Existing clients can handle 429; Settings should branch on code; PostgreSQL fixture coverage |
 | Mode resolved immediately before provider | Mode fixed at admission, credential resolved immediately before provider | Mode-change race fails safely; normal explicit selection, requests and SSE remain compatible |
-| Generations record state and completion tokens | Forward-only 020 adds accounting independent of conversation retention | Upgrade, restart, concurrency and provider transport fixtures |
+| Generations record state and completion tokens | Forward-only 020–022 add quota, attempt reservations and a database gate that blocks older API code from starting platform Chat after rollback | Populated 019 upgrade, ACL, concurrent reservations, process restart, fail-closed and transport fixtures; the acceptance row remains unseeded until prior Gemini usage is reconciled |
 
 API v1 remains **DRAFT**, pending joint review and deployed browser checks.
 

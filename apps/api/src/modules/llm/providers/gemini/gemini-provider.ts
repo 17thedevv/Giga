@@ -2,7 +2,7 @@ import type { GeminiKeyPool } from '../../gemini-key-pool.js';
 import { geminiCredentialRejected } from './credential-response.js';
 import type { ProviderAdapter, StreamAccounting } from '../../adapter.js';
 import type { ProviderCredential } from '../../provider-credential.js';
-import { BYOKCredentialInvalidError, BYOKProviderError } from '../../errors.js';
+import { BYOKCredentialInvalidError, BYOKProviderError, DemoProviderBudgetUnavailableError, DemoProviderBudgetExhaustedError } from '../../errors.js';
 import { LLMCancelledError, ProviderFailureError, ProviderRateLimitError, ProviderTimeoutError, ProviderUnavailableError } from '../../errors.js';
 import type { Capability, FinishReason, LLMStreamEvent, LLMUsage, ModelReasoningConfig, ModelResult, ReasoningEffort, ResolvedLLMRequest } from '../../types.js';
 
@@ -150,17 +150,27 @@ export class GeminiProvider implements ProviderAdapter {
     try {
       if (controller.signal.aborted) throw new LLMCancelledError();
       if (!credential || credential.providerId !== this.providerId || (credential.source === 'user' && req.caller !== 'chat')) throw failure();
-      if (req.providerId !== this.providerId || req.modelId !== CHAT_MODEL_ID || !Number.isInteger(req.maxOutputTokens) || req.maxOutputTokens < 1 || req.maxOutputTokens > 2048) throw failure();
+      if (req.providerId !== this.providerId || req.modelId !== CHAT_MODEL_ID || !Number.isInteger(req.maxOutputTokens) || req.maxOutputTokens < 1 || req.maxOutputTokens > 1024) throw failure();
       const system = req.messages.filter((m) => m.role === 'system');
       const thinkingConfig = this.mapReasoningEffort(req.reasoningEffort, req.modelId);
+      const platform = credential.source === 'platform';
+      if (platform && !accounting) throw new DemoProviderBudgetUnavailableError();
       const transport: ProviderTransport = accounting ? async (url, init) => {
         controller.signal.throwIfAborted();
-        await accounting.beforeAttempt();
+        await accounting.beforeAttempt(req.maxOutputTokens);
         controller.signal.throwIfAborted();
         return this.transport(url, init);
       } : this.transport;
-      const pool = credential.source === 'platform' ? this.platformPool : undefined;
-      const send: ProviderTransport = pool ? (url, init) => pool.request(transport, url, init) : transport;
+      const pool = platform ? this.platformPool : undefined;
+      const beforePlatformAttempt = async (): Promise<void> => {
+        if (!accounting) throw new DemoProviderBudgetUnavailableError();
+        await accounting.beforeAttempt(req.maxOutputTokens);
+      };
+      const send: ProviderTransport = pool
+        ? (url, init) => pool.request(this.transport, url, init, beforePlatformAttempt)
+        : platform
+          ? async (url, init) => { await beforePlatformAttempt(); return this.transport(url, init); }
+          : transport;
       const pending = send(GEMINI_CHAT_ENDPOINT, {
         method: 'POST', redirect: 'error', signal: controller.signal,
         headers: { ...credential.transportHeaders(), 'Content-Type': 'application/json', Accept: 'text/event-stream' },
@@ -234,6 +244,7 @@ export class GeminiProvider implements ProviderAdapter {
       }
       if (timedOut) throw new ProviderTimeoutError('Provider request deadline exceeded');
       if (error instanceof BYOKCredentialInvalidError) throw new BYOKCredentialInvalidError();
+      if (error instanceof DemoProviderBudgetExhaustedError || error instanceof DemoProviderBudgetUnavailableError) throw error;
       if (error instanceof ProviderRateLimitError) throw new ProviderRateLimitError('Provider rate limit reached',
         error.retryAfterMs === undefined ? undefined : Math.max(0, Math.min(60000, error.retryAfterMs)));
       if (error instanceof ProviderUnavailableError) throw new ProviderUnavailableError('Provider is temporarily unavailable');
@@ -245,9 +256,9 @@ export class GeminiProvider implements ProviderAdapter {
     }
   }
 
-  async generateText(req: ResolvedLLMRequest, credential?: ProviderCredential): Promise<ModelResult> {
+  async generateText(req: ResolvedLLMRequest, credential?: ProviderCredential, accounting?: StreamAccounting): Promise<ModelResult> {
     let text = ''; let reported: LLMUsage | undefined;
-    for await (const event of this.streamText(req, credential)) {
+    for await (const event of this.streamText(req, credential, accounting)) {
       if (event.type === 'text.delta') text += event.text;
       else if (event.type === 'usage') reported = { source: event.source, ...(event.inputTokens === undefined ? {} : { inputTokens: event.inputTokens }), ...(event.outputTokens === undefined ? {} : { outputTokens: event.outputTokens }) };
       else if (event.type === 'completed') return { text, finishReason: event.finishReason, ...(reported ? { usage: reported } : {}) };

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { AppError, ValidationError } from '../auth/auth-validation.js';
 import type { LLMEngine } from '../llm/engine.js';
-import { BYOKCredentialInvalidError, BYOKProviderError, ChatCredentialUnavailableError, ProviderFailureError, ProviderRateLimitError, ProviderTimeoutError, ProviderUnavailableError } from '../llm/errors.js';
+import { BYOKCredentialInvalidError, BYOKProviderError, ChatCredentialUnavailableError, DemoProviderBudgetExhaustedError, DemoProviderBudgetUnavailableError, ProviderFailureError, ProviderRateLimitError, ProviderTimeoutError, ProviderUnavailableError } from '../llm/errors.js';
 import type { ProviderCredential } from '../llm/provider-credential.js';
 import { VALID_REASONING_EFFORTS, type LLMStreamEvent, type LLMUsage, type ModelMetadata, type ReasoningEffort } from '../llm/types.js';
 import { SkillError, type ComposedInstructionSegment } from '../skills/types.js';
@@ -22,7 +22,7 @@ interface ActiveGeneration {
 }
 export interface RuntimeOptions {
   readonly resolveCredential?: (ownerId: string, mode?: ChatCredentialMode) => Promise<ProviderCredential | undefined>;
-  readonly recordProviderAttempt?: (ownerId: string, generationId: string) => Promise<void>;
+  readonly recordProviderAttempt?: (ownerId: string, generationId: string, mode: ChatCredentialMode | undefined, maxOutputTokens: number) => Promise<void>;
   readonly composeInstructions?: (ownerId: string, selectedSkillIds: string[], prompt: string) => Promise<ComposedInstructionSegment>;
   readonly maxPromptBytes?: number;
   readonly requestsPerMinute?: number;
@@ -236,7 +236,7 @@ export class ChatRuntime {
         const record = this.options.recordProviderAttempt;
         const prepared = this.engine.prepareStream(request, resolve ? () => resolve(ownerId, credentialMode) : undefined,
           record ? {
-            beforeAttempt: () => record(ownerId, generation.id),
+            beforeAttempt: (maxOutputTokens) => record(ownerId, generation.id, credentialMode, maxOutputTokens),
             observeUsage: (observed) => { if (observed.source === 'provider') usage = observed; },
           } : undefined);
         await this.repository.recordResolvedModel(ownerId, generation.id, prepared.identity);
@@ -320,7 +320,8 @@ export class ChatRuntime {
 
 function generationErrorCode(error: unknown): string {
   if (error instanceof RuntimeFailure || error instanceof BYOKCredentialInvalidError || error instanceof BYOKProviderError ||
-    error instanceof ChatCredentialUnavailableError || error instanceof ProviderFailureError || error instanceof ProviderRateLimitError ||
+    error instanceof ChatCredentialUnavailableError || error instanceof DemoProviderBudgetExhaustedError ||
+    error instanceof DemoProviderBudgetUnavailableError || error instanceof ProviderFailureError || error instanceof ProviderRateLimitError ||
     error instanceof ProviderTimeoutError || error instanceof ProviderUnavailableError) return error.code;
   if (error instanceof SkillError) {
     if (['SKILL_CONFLICT', 'SKILL_OVERSIZED', 'SKILL_BUDGET_EXCEEDED'].includes(error.code)) return 'CHAT_SKILLS_INVALID';

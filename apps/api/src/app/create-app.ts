@@ -164,7 +164,8 @@ export function createApp(dependencies: AppDependencies = {}): Hono {
       maxPromptBytes: dependencies.config?.chat?.maxPromptBytes,
       requestsPerMinute: dependencies.config?.chat?.requestsPerMinute,
       resolveCredential: credentials ? (ownerId, mode) => credentials.resolve(ownerId, mode) : undefined,
-      recordProviderAttempt: chatUsage ? (ownerId, generationId) => chatUsage.recordAttempt(ownerId, generationId) : undefined,
+      recordProviderAttempt: chatUsage ? (ownerId, generationId, mode, maxOutputTokens) =>
+        chatUsage.recordAttempt(ownerId, generationId, mode, maxOutputTokens) : undefined,
       composeInstructions: resolver && skillsService ? async (userId, selectedSkillIds, userPrompt) => {
         const [resolvedSkills, preferences] = await Promise.all([
           resolver.resolveSkills({ userId, product: 'chat', selectedSkillIds }),

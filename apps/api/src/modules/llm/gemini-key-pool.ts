@@ -13,7 +13,7 @@ export class GeminiKeyPool {
   }
   toJSON(): object { return { configured: true }; }
 
-  async request(transport: ProviderTransport, url: string, init: RequestInit): Promise<Response> {
+  async request(transport: ProviderTransport, url: string, init: RequestInit, beforeAttempt: () => Promise<void>): Promise<Response> {
     const attempted = new Set<number>();
     while (attempted.size < this.#entries.length) {
       init.signal?.throwIfAborted();
@@ -35,6 +35,8 @@ export class GeminiKeyPool {
       for (const [name, value] of Object.entries(entry.credential.transportHeaders())) headers.set(name, value);
       // Transport exceptions propagate to the adapter's sanitization boundary;
       // they are not replayed because the upstream may have accepted the request.
+      await beforeAttempt();
+      init.signal?.throwIfAborted();
       const response = await transport(url, { ...init, headers });
       if (init.signal?.aborted) { void response.body?.cancel().catch(() => {}); init.signal.throwIfAborted(); }
       if (response.status === 429) {
