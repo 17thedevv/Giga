@@ -45,9 +45,10 @@ export function createChatRoutes(runtime: ChatRuntime, auth: AuthService): Hono 
         const code = failure && typeof failure === 'object' && 'code' in failure && typeof failure.code === 'string'
           ? failure.code : '';
         outcome = ['GENERATION_TIMEOUT', 'UPSTREAM_TIMEOUT', 'PROVIDER_TIMEOUT'].includes(code) ? 'timeout'
-          : ['BYOK_PROVIDER_ERROR', 'BYOK_CREDENTIAL_INVALID', 'UPSTREAM_ERROR', 'PROVIDER_RATE_LIMIT', 'PROVIDER_UNAVAILABLE', 'PROVIDER_FAILURE'].includes(code) ? 'provider_error' : 'failed';
+          : ['BYOK_PROVIDER_ERROR', 'BYOK_CREDENTIAL_INVALID', 'UPSTREAM_ERROR', 'PROVIDER_RATE_LIMIT', 'PROVIDER_UNAVAILABLE', 'PROVIDER_FAILURE',
+            'DEMO_PROVIDER_BUDGET_EXHAUSTED', 'DEMO_PROVIDER_BUDGET_UNAVAILABLE'].includes(code) ? 'provider_error' : 'failed';
       }
-      }, c.req.raw.signal, admission.selectedSkillIds).catch(() => {
+      }, c.req.raw.signal, admission.selectedSkillIds, admission.credentialMode).catch(() => {
       outcome = 'failed';
     }).finally(async () => {
       logChatStream(disconnected || c.req.raw.signal.aborted ? 'disconnected' : outcome, started);

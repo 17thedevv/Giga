@@ -4,8 +4,8 @@ export const CHAT_RATE_WINDOW_MS = 60_000;
 const MAX_TRACKED_OWNERS = 4096;
 
 export class ChatRateLimitError extends AppError {
-  constructor(message: string, readonly retryAfterSeconds: number) {
-    super('RATE_LIMITED', message, 429);
+  constructor(message: string, readonly retryAfterSeconds: number, code = 'RATE_LIMITED') {
+    super(code, message, 429);
   }
 }
 

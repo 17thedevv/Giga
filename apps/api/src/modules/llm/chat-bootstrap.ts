@@ -29,7 +29,7 @@ export function validateChatConfig(config: ChatProviderConfig): void {
   if (!/^[\x21-\x7e]{16,512}$/.test(config.apiKey)) throw new Error('Invalid or missing GEMINI_API_KEY configuration');
   if (config.apiKeys && (!config.apiKeys.length || config.apiKeys.length > 8 || config.apiKeys.some(key => typeof key !== 'string' || !/^[\x21-\x7e]{16,512}$/.test(key)))) throw new Error('Invalid GEMINI_API_KEYS configuration');
   if (config.modelId !== CHAT_MODEL_ID) throw new Error('CHAT_MODEL_ID must name the reviewed Gemini chat model');
-  if (!Number.isInteger(config.maxOutputTokens) || config.maxOutputTokens < 1 || config.maxOutputTokens > 2048) throw new Error('CHAT_MAX_OUTPUT_TOKENS must be an integer from 1 to 2048');
+  if (!Number.isInteger(config.maxOutputTokens) || config.maxOutputTokens < 1 || config.maxOutputTokens > 1024) throw new Error('CHAT_MAX_OUTPUT_TOKENS must be an integer from 1 to 1024');
 }
 export function loadChatConfig(env: NodeJS.ProcessEnv, production: boolean): ChatProviderConfig | undefined {
   if (env.CHAT_ENABLED !== undefined && env.CHAT_ENABLED !== 'true' && env.CHAT_ENABLED !== 'false') throw new Error('CHAT_ENABLED must be true or false');
@@ -46,11 +46,15 @@ export function loadChatConfig(env: NodeJS.ProcessEnv, production: boolean): Cha
       apiKeys = [...new Set(parsed as string[])];
     } catch { throw new Error('GEMINI_API_KEYS must be a JSON array of 1 to 8 valid keys'); }
   }
+  const rawOutputTokens = env.CHAT_MAX_OUTPUT_TOKENS ?? '1024';
+  if (!/^\d+$/.test(rawOutputTokens) || !Number.isSafeInteger(Number(rawOutputTokens)) || Number(rawOutputTokens) < 1 || Number(rawOutputTokens) > 1024) {
+    throw new Error('CHAT_MAX_OUTPUT_TOKENS must be an integer from 1 to 1024');
+  }
   const config = {
     apiKey: apiKeys?.[0] ?? env.GEMINI_API_KEY ?? '',
     ...(apiKeys ? { apiKeys } : {}),
     modelId: env.CHAT_MODEL_ID?.trim() ?? '',
-    maxOutputTokens: boundedInteger(env, 'CHAT_MAX_OUTPUT_TOKENS', 1024, 1, 2048),
+    maxOutputTokens: Number(rawOutputTokens),
     ...(env.CHAT_MAX_PROMPT_BYTES === undefined ? {} : { maxPromptBytes: boundedInteger(env, 'CHAT_MAX_PROMPT_BYTES', MAX_PROMPT_BYTES, 1, MAX_PROMPT_BYTES) }),
     ...(env.CHAT_REQUESTS_PER_MINUTE === undefined ? {} : { requestsPerMinute: boundedInteger(env, 'CHAT_REQUESTS_PER_MINUTE', 20, 1, 120) }),
     ...(env.CHAT_MAX_ACTIVE_PER_USER === undefined ? {} : { maxActivePerUser: boundedInteger(env, 'CHAT_MAX_ACTIVE_PER_USER', 2, 1, 8) }),

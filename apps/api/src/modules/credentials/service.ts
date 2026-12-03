@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
+import { geminiCredentialRejected } from '../llm/providers/gemini/credential-response.js';
+import type { ChatCredentialMode } from '../../../../../packages/contracts/chat.js';
 import { AppError, NotFoundError, ValidationError } from '../auth/auth-validation.js';
 import { ProviderCredential } from '../llm/provider-credential.js';
 import { BYOKCredentialInvalidError, ChatCredentialUnavailableError } from '../llm/errors.js';
@@ -23,7 +25,7 @@ interface CredentialRow extends EncryptedCredential {
   updated_at: Date;
   last_validated_at: Date | null;
 }
-export interface ChatCredentialPreference { mode: 'platform' | 'byok'; credentialId: string | null }
+export interface ChatCredentialPreference { mode: ChatCredentialMode; credentialId: string | null }
 const metadataColumns = 'id, display_hint, status, created_at, updated_at, last_validated_at';
 function metadata(row: CredentialRow): CredentialMetadata {
   return { id: row.id, provider: 'gemini', displayHint: row.display_hint, status: row.status,
@@ -118,7 +120,7 @@ export class ChatCredentialsService {
     });
   }
 
-  resolve(ownerId: string): Promise<ProviderCredential | undefined> {
+  resolve(ownerId: string, admittedMode?: ChatCredentialPreference['mode']): Promise<ProviderCredential | undefined> {
     return this.safe(async () => {
       // One MVCC statement snapshots preference + immutable encrypted row together.
       // Replacement/deletion after this SELECT affects future calls only.
@@ -126,7 +128,9 @@ export class ChatCredentialsService {
         FROM chat_credential_preferences p LEFT JOIN user_provider_credentials c
         ON c.owner_id=p.owner_id AND c.id=p.credential_id WHERE p.owner_id=$1`, [ownerId]);
       const row = result.rows[0];
-      if (!row || row.mode === 'platform') return this.platform;
+      const mode = row?.mode ?? 'platform';
+      if (admittedMode && mode !== admittedMode) throw credentialUnavailable();
+      if (!row || mode === 'platform') return this.platform;
       if (!row.id || !this.encryption) throw credentialUnavailable();
       if (row.status === 'invalid') throw new AppError('BYOK_CREDENTIAL_INVALID', 'The selected Chat credential was rejected', 422);
       const credential = new ProviderCredential(this.encryption.decrypt(row, ownerId, row.id), 'user', row.id);
@@ -145,7 +149,7 @@ export class ChatCredentialsService {
       if (!row) throw new NotFoundError();
       if (!this.encryption) throw credentialUnavailable();
       const credential = new ProviderCredential(this.encryption.decrypt(row, ownerId, id), 'user', id);
-      let response: Response;
+      let response: { ok: boolean; status: number; credentialRejected: boolean };
       const timeoutSignal = AbortSignal.any([signal, AbortSignal.timeout(10000)]);
       let onAbort: () => void = () => {};
       try {
@@ -153,7 +157,12 @@ export class ChatCredentialsService {
         response = await Promise.race([
           this.transport(`https://generativelanguage.googleapis.com/v1beta/models/${CHAT_MODEL_ID}`, {
             method: 'GET', redirect: 'error', headers: credential.transportHeaders(), signal: timeoutSignal,
-          }).then((res) => { void res.body?.cancel().catch(() => {}); return res; }),
+          }).then(async (res) => {
+            const credentialRejected = await geminiCredentialRejected(res, timeoutSignal);
+            void res.body?.cancel().catch(() => {});
+            timeoutSignal.throwIfAborted();
+            return { ok: res.ok, status: res.status, credentialRejected };
+          }),
           new Promise<never>((_, reject) => {
             onAbort = () => reject(credentialUnavailable());
             timeoutSignal.addEventListener('abort', onAbort, { once: true });
@@ -164,12 +173,12 @@ export class ChatCredentialsService {
         await this.pool.query('UPDATE user_provider_credentials SET last_validated_at=NOW(),updated_at=NOW() WHERE owner_id=$1 AND id=$2', [ownerId, id]);
         throw new AppError('PROVIDER_UNAVAILABLE', 'Credential validation is temporarily unavailable', 503);
       } finally { timeoutSignal.removeEventListener('abort', onAbort); }
-      const status = response.ok ? 'valid' : response.status === 401 || response.status === 403 ? 'invalid' : row.status;
+      const status = response.ok ? 'valid' : response.credentialRejected ? 'invalid' : row.status;
       // Transient failures preserve validity, but still record the attempted validation.
       const updated = await this.pool.query<CredentialRow>(`UPDATE user_provider_credentials SET status=$3,
         last_validated_at=NOW(),updated_at=NOW() WHERE owner_id=$1 AND id=$2 RETURNING ${metadataColumns}`, [ownerId, id, status]);
       if (!updated.rows[0]) throw new NotFoundError();
-      if (!response.ok && response.status !== 401 && response.status !== 403) {
+      if (!response.ok && !response.credentialRejected) {
         throw new AppError(response.status === 429 ? 'PROVIDER_RATE_LIMIT' : 'PROVIDER_UNAVAILABLE', 'Credential validation is temporarily unavailable', response.status === 429 ? 429 : 503);
       }
       return metadata(updated.rows[0]);

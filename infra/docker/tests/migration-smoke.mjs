@@ -62,6 +62,13 @@ for (const database of [fresh, upgrade]) {
     const versions = await migrationPool.query('SELECT max(version) AS version FROM schema_migrations');
     assert.equal(versions.rows[0].version, Math.max(...MIGRATIONS.map(migration => migration.version)));
     assert.deepEqual(await runMigrations(migrationPool), []);
+    const usageAcl = await migrationPool.query(`
+      SELECT has_table_privilege('giga_runtime', 'public.chat_generation_usage', 'SELECT') AS can_read,
+        has_table_privilege('giga_runtime', 'public.chat_generation_usage', 'INSERT') AS can_insert,
+        has_table_privilege('giga_runtime', 'public.chat_generation_usage', 'UPDATE') AS can_update,
+        has_table_privilege('giga_runtime', 'public.chat_generation_usage', 'DELETE,TRUNCATE') AS can_remove
+    `);
+    assert.deepEqual(usageAcl.rows[0], { can_read: true, can_insert: true, can_update: true, can_remove: false });
     if (database === upgrade) {
       const preserved = await migrationPool.query('SELECT id FROM users WHERE id = $1', [userId]);
       assert.equal(preserved.rows[0]?.id, userId);

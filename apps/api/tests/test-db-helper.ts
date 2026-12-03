@@ -18,7 +18,37 @@ export function migrationsSupportedByTestDatabase(
   // procedures or the DO blocks in migration 015. Migration 016's fencing
   // constraints are exercised in memory with its role grants stripped below.
   // Migration 017 also requires real PostgreSQL for ACL changes.
-  return isMemory ? migrations.filter((migration) => ![15, 17].includes(migration.version)) : migrations;
+  if (!isMemory) return migrations;
+  return migrations.filter((migration) => ![15, 17].includes(migration.version)).map((migration) => migration.version !== 22
+    ? migration
+    : {
+      ...migration,
+      // pg-mem does not implement PostgreSQL trigger functions or column ACLs.
+      // Production DDL and rollback-gate behavior are covered by real PostgreSQL tests.
+      sql: `ALTER TABLE chat_generations ADD COLUMN provider_budget_gate_version SMALLINT NOT NULL DEFAULT 0;
+CREATE TABLE chat_gemini_acceptance_budget (
+  singleton BOOLEAN PRIMARY KEY DEFAULT TRUE,
+  budget_id UUID NOT NULL UNIQUE,
+  state VARCHAR(20) NOT NULL,
+  provider_call_limit INTEGER NOT NULL,
+  output_token_limit INTEGER NOT NULL,
+  max_output_tokens_per_attempt INTEGER NOT NULL,
+  reconciled_provider_calls BIGINT NOT NULL,
+  reconciled_output_tokens BIGINT NOT NULL,
+  consumed_provider_calls BIGINT NOT NULL DEFAULT 0,
+  reserved_output_tokens BIGINT NOT NULL DEFAULT 0,
+  reconciliation_ref TEXT NOT NULL,
+  reconciled_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE chat_gemini_acceptance_attempts (
+  attempt_id UUID PRIMARY KEY,
+  generation_id UUID NOT NULL,
+  max_output_tokens INTEGER NOT NULL,
+  reserved_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);`,
+    });
 }
 
 export interface TestDbSafetyCheckResult {
@@ -137,18 +167,26 @@ export async function createTestDatabase(migrations?: readonly Migration[]): Pro
       throw new Error(`Real PostgreSQL test database initialization failed: ${sanitized}`);
     }
 
-    const cleanup = async (): Promise<void> => {
-      // Re-verify safety before executing destructive TRUNCATE
-      const check = validateTestDatabaseSafety(testDatabaseUrl, process.env);
-      if (!check.safe) {
-        throw new Error(`[test-db-safety] Refusing cleanup: ${check.reason}`);
-      }
-      await pool.query(
-        'TRUNCATE users, sessions, user_preferences, skill_installations, skill_versions, skill_definitions, conversations, messages CASCADE;'
-      );
-    };
+    // A synthetic allowance exists only inside the dedicated isolated test DB.
+    // Production migration 022 intentionally leaves this table empty until real
+    // provider usage has been reconciled by an operator.
+    if (migrations?.some((migration) => migration.version === 22) ?? MIGRATIONS.some((migration) => migration.version === 22)) {
+      await pool.query(`INSERT INTO chat_gemini_acceptance_budget
+        (singleton, budget_id, state, provider_call_limit, output_token_limit, max_output_tokens_per_attempt,
+         reconciled_provider_calls, reconciled_output_tokens, reconciliation_ref, reconciled_at)
+        VALUES (TRUE, $1, 'active', 20, 20480, 1024, 0, 0, 'isolated synthetic test fixture', NOW())
+        ON CONFLICT (singleton) DO NOTHING`, [crypto.randomUUID()]);
+    }
 
-    return { pool, cleanup, isMemory: false };
+    return { pool, cleanup: async () => {
+      const check = validateTestDatabaseSafety(testDatabaseUrl, process.env);
+      if (!check.safe) throw new Error(`[test-db-safety] Refusing cleanup: ${check.reason}`);
+      await pool.query('TRUNCATE users, sessions, user_preferences, skill_installations, skill_versions, skill_definitions, conversations, messages CASCADE;');
+      await pool.query('DELETE FROM chat_gemini_acceptance_attempts;');
+      await pool.query(`UPDATE chat_gemini_acceptance_budget SET state='active', reconciled_provider_calls=0,
+        reconciled_output_tokens=0, consumed_provider_calls=0, reserved_output_tokens=0,
+        reconciliation_ref='isolated synthetic test fixture', reconciled_at=NOW()`);
+    }, isMemory: false };
   }
 
   // Explicit in-memory fallback when no TEST_DATABASE_URL is provided
@@ -210,7 +248,8 @@ export async function createTestDatabase(migrations?: readonly Migration[]): Pro
       sql.includes('CREATE TRIGGER') ||
       sql.includes('CREATE OR REPLACE FUNCTION') ||
       sql.includes('DO $$') ||
-      sql.includes('DO $lifecycle_')
+      sql.includes('DO $lifecycle_') ||
+      sql.includes('GRANT SELECT ON chat_platform_quota_policy')
     ) {
       const stripped = sql
         .replace(/DO \$(?:lifecycle_functions|lifecycle_privileges|[^$]*)\$[\s\S]*?\$(?:lifecycle_functions|lifecycle_privileges|[^$]*)\$;/gi, '')
@@ -226,6 +265,11 @@ export async function createTestDatabase(migrations?: readonly Migration[]): Pro
     if (sql.includes('FOR UPDATE OF s SKIP LOCKED')) {
       const rewritten = sql.replace(/FOR UPDATE OF s SKIP LOCKED/gi, 'FOR UPDATE SKIP LOCKED');
       return db.public.many(rewritten);
+    }
+    // pg-mem cannot parse PostgreSQL's qualified multi-table row-lock clause.
+    // Lock behavior is exercised only in isolated real PostgreSQL tests.
+    if (sql.includes('FOR UPDATE OF generation, usage')) {
+      return db.public.many(sql.replace('FOR UPDATE OF generation, usage', ''));
     }
     // Intercept to_char with AT TIME ZONE in pg-mem which does not implement the AT TIME ZONE operator
     if (sql.includes('to_char(d.created_at')) {
@@ -256,6 +300,15 @@ export async function createTestDatabase(migrations?: readonly Migration[]): Pro
     implementation: () => new Date(),
   });
 
+  // The in-memory fallback does not model advisory locking. Race tests use real PostgreSQL.
+  db.public.registerFunction({
+    name: 'pg_advisory_xact_lock',
+    args: [DataType.integer, DataType.integer],
+    returns: DataType.text,
+    impure: true,
+    implementation: () => '',
+  });
+
   db.public.registerFunction({
     name: 'length',
     args: [DataType.text],
@@ -282,6 +335,12 @@ export async function createTestDatabase(migrations?: readonly Migration[]): Pro
 
   const memoryMigrations = migrationsSupportedByTestDatabase(true, migrations ?? MIGRATIONS);
   await runMigrations(pool, memoryMigrations);
+  if (memoryMigrations.some((migration) => migration.version === 22)) {
+    await pool.query(`INSERT INTO chat_gemini_acceptance_budget
+      (singleton, budget_id, state, provider_call_limit, output_token_limit, max_output_tokens_per_attempt,
+       reconciled_provider_calls, reconciled_output_tokens, reconciliation_ref, reconciled_at)
+      VALUES (TRUE, $1, 'active', 20, 20480, 1024, 0, 0, 'isolated synthetic pg-mem fixture', NOW())`, [crypto.randomUUID()]);
+  }
 
   const cleanup = async (): Promise<void> => {
     try {
@@ -312,6 +371,11 @@ export async function createTestDatabase(migrations?: readonly Migration[]): Pro
     } catch {
       // Ignore if tables do not exist yet in test
     }
+    try { await pool.query('DELETE FROM chat_generation_usage;'); } catch { /* Pre-quota migration fixtures. */ }
+    try { await pool.query('DELETE FROM chat_gemini_acceptance_attempts;'); } catch { /* Pre-demo-budget migration fixtures. */ }
+    try { await pool.query(`UPDATE chat_gemini_acceptance_budget SET state='active', reconciled_provider_calls=0,
+      reconciled_output_tokens=0, consumed_provider_calls=0, reserved_output_tokens=0,
+      reconciliation_ref='isolated synthetic pg-mem fixture', reconciled_at=NOW()`); } catch { /* Pre-demo-budget migration fixtures. */ }
     await pool.query('DELETE FROM skill_installations;');
     await pool.query('DELETE FROM skill_versions;');
     await pool.query('DELETE FROM skill_definitions;');
