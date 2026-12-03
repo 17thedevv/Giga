@@ -170,6 +170,8 @@ and `Retry-After` before any SSE frame. Use `CHAT_USER_QUOTA_EXHAUSTED` for the
 account's daily platform limit, `CHAT_PLATFORM_QUOTA_EXHAUSTED` for the shared
 daily limit, `CHAT_CONCURRENCY_LIMIT` for the account's active generation limit,
 and the existing `RATE_LIMITED` for process-local request throttling.
+A missing database quota policy or a replica configured with different limits returns
+`503 SERVICE_UNAVAILABLE` for platform admission and usage reads. BYOK remains explicitly selected.
 Same-conversation overlap and idempotency reconciliation retain HTTP `409`.
 Existing SSE event names, data shape and terminal order remain in place.
 Stream error codes include the existing credential and rate/timeout/unavailable

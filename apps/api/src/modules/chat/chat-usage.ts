@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { ConflictError, UnauthenticatedError } from '../auth/auth-validation.js';
+import { AppError, ConflictError, UnauthenticatedError } from '../auth/auth-validation.js';
 import { ChatRateLimitError } from './chat-limits.js';
 import type { ChatCredentialMode, ChatUsageResponse, PlatformAvailability } from '../../../../../packages/contracts/chat.js';
 export interface ChatUsageLimits {
@@ -36,12 +36,13 @@ export class ChatUsageRepository {
     }
     const { day, retryAfterSeconds } = await usageWindow(client);
     if (mode === 'platform') {
+      const limits = await this.policy(client);
       const used = await this.count(client, day, 'platform', ownerId);
-      if (used >= this.limits.perUser) {
+      if (used >= limits.perUser) {
         throw new ChatRateLimitError('Your daily Giga Platform request limit has been reached.',
           retryAfterSeconds, 'CHAT_USER_QUOTA_EXHAUSTED');
       }
-      if (await this.count(client, day, 'platform') >= this.limits.platform) {
+      if (await this.count(client, day, 'platform') >= limits.platform) {
         throw new ChatRateLimitError('The daily Giga Platform request limit has been reached.',
           retryAfterSeconds, 'CHAT_PLATFORM_QUOTA_EXHAUSTED');
       }
@@ -62,6 +63,7 @@ export class ChatUsageRepository {
   }
 
   async usage(ownerId: string, platformConfigured: boolean, credentialEncryptionConfigured: boolean): Promise<ChatUsageResponse> {
+    const limits = await this.policy(this.pool);
     const { day, reset } = await usageWindow(this.pool);
     const result = await this.pool.query<{
       selected_mode: ChatCredentialMode | null;
@@ -78,11 +80,11 @@ export class ChatUsageRepository {
       WHERE u.id = $1`, [ownerId, day]);
     const row = result.rows[0];
     if (!row) throw new UnauthenticatedError();
-    const limit = this.limits.perUser;
+    const limit = limits.perUser;
     let availability: PlatformAvailability = 'available';
     if (!platformConfigured) availability = 'not_configured';
     else if (row.user_used >= limit) availability = 'user_quota_exhausted';
-    else if (row.platform_used >= this.limits.platform) availability = 'platform_quota_exhausted';
+    else if (row.platform_used >= limits.platform) availability = 'platform_quota_exhausted';
     return {
       selectedMode: row.selected_mode ?? 'platform',
       credentialStatus: credentialEncryptionConfigured ? row.credential_status ?? 'missing' : 'disabled',
@@ -90,6 +92,15 @@ export class ChatUsageRepository {
       byok: { used: row.byok_used },
       resetAt: reset.toISOString(),
     };
+  }
+
+  private async policy(db: Queryable): Promise<ChatUsageLimits> {
+    const { rows: [policy] } = await db.query<{ per_user_limit: number; platform_limit: number }>(
+      'SELECT per_user_limit, platform_limit FROM chat_platform_quota_policy WHERE singleton');
+    if (!policy || policy.per_user_limit !== this.limits.perUser || policy.platform_limit !== this.limits.platform) {
+      throw new AppError('SERVICE_UNAVAILABLE', 'Giga Platform quota configuration is unavailable', 503);
+    }
+    return this.limits;
   }
 
   private async count(db: Queryable, day: string, mode: ChatCredentialMode, ownerId?: string): Promise<number> {

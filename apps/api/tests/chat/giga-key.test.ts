@@ -90,8 +90,17 @@ describe('Giga Key durable usage', { skip: requiresPostgres, timeout: 30000 }, (
     second = await account(db.pool);
   });
   after(async () => {
-    if (db) { await db.cleanup(); await db.pool.end(); }
+    if (db) {
+      await setPolicy({ perUser: 20, platform: 200 });
+      await db.cleanup();
+      await db.pool.end();
+    }
   });
+
+  async function setPolicy(limits: ChatUsageLimits): Promise<void> {
+    await db.pool.query('UPDATE chat_platform_quota_policy SET per_user_limit=$1, platform_limit=$2',
+      [limits.perUser, limits.platform]);
+  }
 
   function appFor(limits: ChatUsageLimits, transport: ProviderTransport = async () => providerResponse(),
     chatConfig = chat, logs: string[] = []): App {
@@ -113,6 +122,7 @@ describe('Giga Key durable usage', { skip: requiresPostgres, timeout: 30000 }, (
   }
 
   it('charges one successful request and reconciles a duplicate even when its account quota is exhausted', async () => {
+    await setPolicy({ perUser: 1, platform: 3 });
     let calls = 0;
     const app = appFor({ perUser: 1, platform: 3 }, async (_url, init) => {
       calls++;
@@ -135,6 +145,7 @@ describe('Giga Key durable usage', { skip: requiresPostgres, timeout: 30000 }, (
   });
 
   it('serializes platform and per-account limits across independent app instances', async () => {
+    await setPolicy({ perUser: 5, platform: 1 });
     const apps = [appFor({ perUser: 5, platform: 1 }), appFor({ perUser: 5, platform: 1 })];
     const crossTenant = await Promise.all([submit(apps[0]!, owner), submit(apps[1]!, second)]);
     assert.deepEqual(crossTenant.map((entry) => entry.status).sort(), [200, 429]);
@@ -147,6 +158,7 @@ describe('Giga Key durable usage', { skip: requiresPostgres, timeout: 30000 }, (
 
     const person = await account(db.pool);
     const third = { ...person, conversation: await createConversation(db.pool, person.id) };
+    await setPolicy({ perUser: 1, platform: 10 });
     const sameAccountApps = [appFor({ perUser: 1, platform: 10 }), appFor({ perUser: 1, platform: 10 })];
     const sameAccount = await Promise.all([submit(sameAccountApps[0]!, person), submit(sameAccountApps[1]!, third)]);
     assert.deepEqual(sameAccount.map((entry) => entry.status).sort(), [200, 429]);
@@ -154,8 +166,31 @@ describe('Giga Key durable usage', { skip: requiresPostgres, timeout: 30000 }, (
     await assertRejected(sameAccount.find((entry) => !entry.ok)!, 'CHAT_USER_QUOTA_EXHAUSTED');
   });
 
+  it('fails closed when a second API process uses a different quota policy', async () => {
+    const limits = { perUser: 2, platform: 1 };
+    await setPolicy(limits);
+    let attempts = 0;
+    const transport = async () => { attempts++; return providerResponse(); };
+    const expected = appFor(limits, transport);
+    const independentPool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    try {
+      const drifted = createApp({ pool: independentPool, llmEngine: createChatEngine(chat, transport),
+        config: { chat, chatUsageLimits: { perUser: 10, platform: 20 }, allowedOrigins: [ORIGIN] } });
+      const [blocked, accepted] = await Promise.all([submit(drifted, second), submit(expected, owner)]);
+      assert.equal(blocked.status, 503);
+      assert.equal((await drifted.request(USAGE_PATH, { headers: { Cookie: second.cookie } })).status, 503);
+      assert.match(await accepted.text(), /message.completed/);
+    } finally {
+      await independentPool.end();
+    }
+    await assertRejected(await submit(expected, second), 'CHAT_PLATFORM_QUOTA_EXHAUSTED');
+    assert.equal(attempts, 1);
+    assert.deepEqual(await ledger(second), []);
+  });
+
   it('binds simultaneous idempotency replays to the same generation and charge', async () => {
     const key = randomUUID();
+    await setPolicy({ perUser: 1, platform: 1 });
     const responses = await Promise.all([appFor({ perUser: 1, platform: 1 }), appFor({ perUser: 1, platform: 1 })]
       .map((app) => submit(app, owner, key)));
     assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
@@ -174,6 +209,7 @@ describe('Giga Key durable usage', { skip: requiresPostgres, timeout: 30000 }, (
       return providerResponse();
     };
     const logs: string[] = [];
+    await setPolicy({ perUser: 8, platform: 12 });
     const app = appFor({ perUser: 8, platform: 12 }, transport, { ...chat, apiKeys: [PLATFORM_A, PLATFORM_B] }, logs);
     assert.match(await (await submit(app, owner)).text(), /message.completed/);
     for (let i = 0; i < 2; i++) {
@@ -191,6 +227,7 @@ describe('Giga Key durable usage', { skip: requiresPostgres, timeout: 30000 }, (
     const credentialId = await selectPersonal(owner);
     const seen: string[] = [];
     let personalKeyAccepted = false;
+    await setPolicy({ perUser: 1, platform: 1 });
     const app = appFor({ perUser: 1, platform: 1 }, async (_url, init) => {
       const key = new Headers(init.headers).get('x-goog-api-key') ?? '';
       seen.push(key);
@@ -257,6 +294,7 @@ describe('Giga Key durable usage', { skip: requiresPostgres, timeout: 30000 }, (
     let calls = 0;
     let signalProviderReady: () => void = () => {};
     const providerReady = new Promise<void>((resolve) => { signalProviderReady = resolve; });
+    await setPolicy({ perUser: 3, platform: 5 });
     const app = appFor({ perUser: 3, platform: 5 }, async () => {
       if (++calls > 1) return providerResponse();
       return new Response(new ReadableStream({ start(controller) {
@@ -293,6 +331,7 @@ describe('Giga Key durable usage', { skip: requiresPostgres, timeout: 30000 }, (
 
   it('keeps known usage on a truncated stream, preserves charges on deletion and never fabricates tokens', async () => {
     let calls = 0;
+    await setPolicy({ perUser: 4, platform: 1 });
     const app = appFor({ perUser: 4, platform: 1 }, async () => {
       calls++;
       return providerResponse(geminiFrame('partial', undefined, { promptTokenCount: 4 }));
@@ -311,6 +350,7 @@ describe('Giga Key durable usage', { skip: requiresPostgres, timeout: 30000 }, (
   });
 
   it('preserves durable quota across HTTP API restarts and excludes the previous UTC day', async () => {
+    await setPolicy({ perUser: 2, platform: 2 });
     const limits = { perUser: 2, platform: 2 };
     assert.match(await (await submit(appFor(limits), owner)).text(), /message.completed/);
     const config = { ...loadConfig({ NODE_ENV: 'test' }), databaseUrl: process.env.TEST_DATABASE_URL,
@@ -357,17 +397,22 @@ it('migration 020 upgrades a populated 019 schema and grants only the needed led
     await repo.start(old.id, generation.id);
     await repo.complete(old.id, generation, 'Old assistant answer', 'stop');
     const snapshot = await isolated.query('SELECT * FROM chat_generations');
-    assert.deepEqual(await runMigrations(isolated), ['020_chat_generation_usage']);
+    assert.deepEqual(await runMigrations(isolated), ['020_chat_generation_usage', '021_chat_platform_quota_policy']);
     assert.deepEqual(await runMigrations(isolated), []);
     assert.deepEqual((await isolated.query('SELECT * FROM chat_generations')).rows, snapshot.rows);
     assert.equal((await isolated.query('SELECT * FROM chat_generation_usage')).rowCount, 0);
     const file = await readFile(new URL('../../src/db/migrations/020_chat_generation_usage.sql', import.meta.url), 'utf8');
-    assert.equal(MIGRATIONS.at(-1)!.sql.trim(), file.replaceAll('\r\n', '\n').trim());
+    assert.equal(MIGRATIONS.find(({ version }) => version === 20)!.sql.trim(), file.replaceAll('\r\n', '\n').trim());
     const acl = await isolated.query(`SELECT has_table_privilege('giga_api_runtime', 'chat_generation_usage', 'SELECT') AS read,
       has_table_privilege('giga_api_runtime', 'chat_generation_usage', 'INSERT') AS insert,
       has_table_privilege('giga_api_runtime', 'chat_generation_usage', 'UPDATE') AS update,
       has_table_privilege('giga_api_runtime', 'chat_generation_usage', 'DELETE,TRUNCATE') AS remove`);
     assert.deepEqual(acl.rows, [{ read: true, insert: true, update: true, remove: false }]);
+    const policyMigration = await readFile(new URL('../../src/db/migrations/021_chat_platform_quota_policy.sql', import.meta.url), 'utf8');
+    assert.equal(MIGRATIONS.at(-1)!.sql.trim(), policyMigration.replaceAll('\r\n', '\n').trim());
+    const policyAcl = await isolated.query(`SELECT has_table_privilege('giga_api_runtime', 'chat_platform_quota_policy', 'SELECT') AS read,
+      has_table_privilege('giga_api_runtime', 'chat_platform_quota_policy', 'INSERT,UPDATE,DELETE,TRUNCATE') AS write`);
+    assert.deepEqual(policyAcl.rows, [{ read: true, write: false }]);
   } finally {
     await isolated.end();
     await db.pool.query(`DROP SCHEMA ${schema} CASCADE`);

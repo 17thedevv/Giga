@@ -210,7 +210,8 @@ export async function createTestDatabase(migrations?: readonly Migration[]): Pro
       sql.includes('CREATE TRIGGER') ||
       sql.includes('CREATE OR REPLACE FUNCTION') ||
       sql.includes('DO $$') ||
-      sql.includes('DO $lifecycle_')
+      sql.includes('DO $lifecycle_') ||
+      sql.includes('GRANT SELECT ON chat_platform_quota_policy')
     ) {
       const stripped = sql
         .replace(/DO \$(?:lifecycle_functions|lifecycle_privileges|[^$]*)\$[\s\S]*?\$(?:lifecycle_functions|lifecycle_privileges|[^$]*)\$;/gi, '')

@@ -13,6 +13,10 @@ export async function findMissingRuntimeTablePrivilege(db: Pick<pg.PoolClient, '
      FROM (VALUES ('SELECT'), ('INSERT'), ('UPDATE')) AS p(privilege)
      WHERE has_table_privilege(current_user, to_regclass('public.chat_generation_usage'), p.privilege)
            IS DISTINCT FROM TRUE
+     UNION ALL
+     SELECT 'chat_platform_quota_policy', 'SELECT'
+     WHERE has_table_privilege(current_user, to_regclass('public.chat_platform_quota_policy'), 'SELECT')
+           IS DISTINCT FROM TRUE
      LIMIT 1`,
     [RUNTIME_CRUD_TABLES],
   );

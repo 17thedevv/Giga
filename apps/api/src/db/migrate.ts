@@ -11,8 +11,10 @@ export const RUNTIME_ACL_MIGRATION_VERSION = 17;
 export const CHAT_SCHEMA_MIGRATION_VERSION = 18;
 export const CHAT_USAGE_COUNTERS_MIGRATION_VERSION = 19;
 export const CHAT_GENERATION_USAGE_MIGRATION_VERSION = 20;
+export const CHAT_PLATFORM_QUOTA_POLICY_MIGRATION_VERSION = 21;
 export const REQUIRED_RUNTIME_MIGRATION_VERSIONS = [
   RUNTIME_ACL_MIGRATION_VERSION, CHAT_SCHEMA_MIGRATION_VERSION, CHAT_USAGE_COUNTERS_MIGRATION_VERSION, CHAT_GENERATION_USAGE_MIGRATION_VERSION,
+  CHAT_PLATFORM_QUOTA_POLICY_MIGRATION_VERSION,
 ] as const;
 export const RUNTIME_CRUD_TABLES = [
   'users',
@@ -1455,6 +1457,19 @@ CREATE TRIGGER trg_sync_chat_generation_usage
     FOR EACH ROW EXECUTE FUNCTION sync_chat_generation_usage();
 
 GRANT SELECT, INSERT, UPDATE ON chat_generation_usage TO giga_api_runtime;`,
+  },
+  {
+    version: CHAT_PLATFORM_QUOTA_POLICY_MIGRATION_VERSION,
+    name: '021_chat_platform_quota_policy',
+    sql: `-- One policy per database. The runtime may read it but only a migration
+-- operator may change it while all Chat writers are paused.
+CREATE TABLE chat_platform_quota_policy (
+    singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
+    per_user_limit INTEGER NOT NULL CHECK (per_user_limit BETWEEN 0 AND 100000),
+    platform_limit INTEGER NOT NULL CHECK (platform_limit BETWEEN 0 AND 100000)
+);
+INSERT INTO chat_platform_quota_policy (per_user_limit, platform_limit) VALUES (20, 200);
+GRANT SELECT ON chat_platform_quota_policy TO giga_api_runtime;`,
   },
 ];
 
