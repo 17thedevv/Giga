@@ -36,3 +36,7 @@ All three active code PRs now have successful final-head CI; keep their human/br
 ## Continuation milestone — 15:05 Asia/Bangkok
 
 17T-77 is implemented in Draft PR #65 at `b84f14825b52c661e954cf13ef27a3e6b712f1cb`. Dedicated local PostgreSQL 18 full suite passed 700/700 with zero skips, plus API typecheck/build, web typecheck and Git policy checks. Exact-head CI and frontend/browser integration are pending. Snapshot provenance remains null; DRAFT review and all live/runtime/production gates remain open. Per-file PR #53 remediation is explicitly authorized by the user but not yet completed. Project closure remains PARTIAL.
+
+## Backend CI and conflict remediation milestone
+
+PR #65 at `b84f148` now passes Node 22/PostgreSQL 16 backend, frontend, Compose and Git CI. PR #53 is mergeable at `9db34e6`; net changes reconcile evidence/CI triggers because the core code is already on main. Local 688/688 PostgreSQL and 19/19 infra cases pass; final-head backend/Compose CI pending. Candidate frontend integration is isolated, defaults disabled, and has 18 focused tests passing; full-suite/browser acceptance is in progress. Full project closure and human review remain open.
