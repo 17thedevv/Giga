@@ -49,6 +49,19 @@ describe('17T-55: GigaAgent Step Logs & Verified Outcome Evidence UI', () => {
   });
 
   describe('Redaction, Sanitization & Client Log Capping', () => {
+    it('redacts quoted JSON credentials, worker metadata and private reasoning in tool logs', () => {
+      const values = {
+        lease_token: 'synthetic-lease-value==',
+        worker_id: 'synthetic-worker-value',
+        api_key: 'synthetic-opaque-key-value',
+        private_reasoning: 'synthetic private reasoning with spaces',
+      };
+      const result = redactAgentLogText(JSON.stringify(values));
+      for (const value of Object.values(values)) expect(result.text).not.toContain(value);
+      expect(result.wasRedacted).toBe(true);
+      expect(redactAgentLogText('source=C:/private-host/project/file.ts').text).not.toContain('private-host');
+    });
+
     it('redacts sensitive stdout credentials, lease tokens, private reasoning, server paths, and ANSI codes', () => {
       const dangerous = [
         '\u001b[31mERROR\u001b[0m key=AIzaSySecretKey1234567890123456',

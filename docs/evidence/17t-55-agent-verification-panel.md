@@ -80,3 +80,20 @@ Executed against local Vite dev server (`http://127.0.0.1:5181/agent/runs/run-go
 - Real-mode `GET /api/v1/agent/runs/:id/steps` pagination remains intentionally gated pending backend `17T-77` and contract review; no unapproved endpoint is called.
 - Live deployed Cloud sandbox execution is not operational or claimed.
 - Keep PR **Draft** until Trà completes independent Frontend/DTO/Security review. Do not merge or deploy.
+
+
+## December 5 master continuation and redaction remediation
+
+Resumed existing head `8d207a3`; retained the verification panel, SSE observation, authoritative GET run interpretation and disabled draft step-pagination path. No backend/DTO or cloud gate was changed. Codex performed this continuation under the user's master execution request; recorded owner and intended human reviewer remain as above, with no approval claimed.
+
+A new regression initially FAILED: serialized JSON with quoted `lease_token`, `worker_id`, `api_key` and `private_reasoning` fields preserved their synthetic private values in displayed logs. Existing unquoted key=value tests did not cover this shape. A bounded-purpose quoted-field redactor now consumes escaped quoted values and truncated quoted fields before existing sanitization; Windows drive paths using forward slashes are redacted as well. Safe output remains inert text. This does not replace server-side redaction or authorize sending secrets to clients.
+
+Fresh Windows Node 24.20.0/npm 11.19.0 checks:
+
+- Clean `npm ci --prefix apps/web`, typecheck and build: PASS; lockfile unchanged.
+- Focused Agent UI suite: PASS, 5 files and 118 tests after remediation (117 baseline tests plus the new quoted-metadata regression).
+- Full `npm test --prefix apps/web -- --reporter=dot`: PASS, 28 files and 494 tests, zero failures.
+- Production-bundle security check: PASS, one JavaScript asset. Existing React act warnings were not suppressed. npm install reported the pre-existing development-only ws advisory; no unrelated dependency upgrade bundled.
+- `git diff --check`: PASS.
+
+New PR CI is pending publication. No fresh browser/deployed acceptance, actual Cloud sandbox, provider call or terminal capability was exercised. Historical desktop/mobile fixture evidence above remains historical. Keep Draft for independent review; step-history pagination and live isolation still require their separate backend/security gates.

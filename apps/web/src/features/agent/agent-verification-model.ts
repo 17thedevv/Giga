@@ -123,11 +123,13 @@ const PRIVATE_REASONING_PREFIX_PATTERN =
 const LEASE_KV_PATTERN =
   /\b(lease[-_]?token|lease[-_]?id|worker[-_]?lease|worker[-_]?id|claim[-_]?token|fencing[-_]?token)\s*[:=]\s*["']?[^,\s"'<>]+/gi;
 const LEASE_TOKEN_PATTERN = /\b(?:lease[_:][A-Za-z0-9._-]{6,}|worker-lease-[A-Za-z0-9._-]{4,})\b/gi;
+const QUOTED_PRIVATE_METADATA_PATTERN =
+  /["'](lease[-_]?token|lease[-_]?id|worker[-_]?lease|worker[-_]?id|claim[-_]?token|fencing[-_]?token|password|api[-_]?key|access[-_]?token|refresh[-_]?token|token|secret|authorization|private[-_]?reasoning|chain[-_]?of[-_]?thought|reasoning[-_]?trace)["']\s*[:=]\s*(?:"(?:\\.|[^"\\])*(?:"|$)|'(?:\\.|[^'\\])*(?:'|$)|[^,\s"'<>]+)/gi;
 
 const UNIX_HOST_PATH_PATTERN =
   /(^|[\s"'(=:])(\/(?:var|etc|root|home|opt|srv|tmp|proc|sys|usr|private\/var)\/[^\s"'<>|]+)/g;
 const WINDOWS_HOST_PATH_PATTERN =
-  /(^|[\s"'(=:])((?:[A-Za-z]:\\|\\\\[A-Za-z0-9._-]+\\)[^\s"'<>|]+)/g;
+  /(^|[\s"'(=:])((?:[A-Za-z]:[\\/]|\\\\[A-Za-z0-9._-]+\\)[^\s"'<>|]+)/g;
 
 const EXIT_ZERO_CLAIM_PATTERN = /\b(?:exit(?:\s+code)?\s*[:=]?\s*0|exited\s+with\s+(?:code\s+)?0|0\s+(?:type\s+)?errors?|all\s+\d*\s*tests?\s+passed)\b/i;
 
@@ -147,6 +149,7 @@ export function redactAgentLogText(
 
   const beforeRedaction = cleaned;
   cleaned = cleaned
+    .replace(QUOTED_PRIVATE_METADATA_PATTERN, '$1=[redacted private metadata]')
     .replace(PRIVATE_REASONING_BLOCK_PATTERN, '[private reasoning omitted]')
     .replace(PRIVATE_REASONING_PREFIX_PATTERN, '[private reasoning omitted]')
     .replace(LEASE_KV_PATTERN, '$1=[redacted lease]')
