@@ -9,7 +9,17 @@ interface RouterContextType {
 }
 
 const RouterContext = createContext<RouterContextType | undefined>(undefined);
-const safeReturnPath = /^\/(?:chat(?:\/[\w-]+)?|skills|personalization|settings|agent(?:\/(?:runs|workspaces)\/[\w-]+)?)$/;
+const safeReturnPath = /^\/(?:chat(?:\/[\w-]+)?|skills|personalization|settings(?:\?section=(?:account|providers|personalization|appearance))?|agent(?:\/(?:runs|workspaces)\/[\w-]+)?)$/;
+
+function sanitizeReturnTarget(from: string): string {
+  const [rawPath = '', rawQuery = ''] = from.split('?');
+  const normalizedPath = rawPath.replace(/\/+$/, '') || '/';
+  const sectionMatch = rawQuery.match(/(?:^|&)section=(account|providers|personalization|appearance)(?:&|$)/);
+  const candidate = normalizedPath === '/settings' && sectionMatch
+    ? `/settings?section=${sectionMatch[1]}`
+    : normalizedPath;
+  return safeReturnPath.test(candidate) ? candidate : '/chat';
+}
 
 // Pattern matcher for routes with parameters (e.g. /chat/:conversationId, /agent/runs/:runId)
 function matchRoute(currentPath: string, pattern: string): Record<string, string> | null {
@@ -65,16 +75,21 @@ export const RouterProvider: React.FC<{ children: React.ReactNode; initialPath?:
   }, []);
 
   const navigate = useCallback((to: string, replace = false) => {
-    if (typeof window !== 'undefined' && to === (window.location.pathname + window.location.search)) return;
     if (typeof window !== 'undefined') {
+      const current = window.location.pathname + window.location.search;
+      if (to === current) {
+        if (replace && window.history.state && 'returnTo' in window.history.state) {
+          window.history.replaceState({}, '', to);
+        }
+        return;
+      }
       if (replace) window.history.replaceState({}, '', to);
       else window.history.pushState({}, '', to);
     }
     setPath(to);
   }, []);
   const requireLogin = useCallback((from: string) => {
-    const pathname = from.split('?')[0].replace(/\/+$/, '');
-    const returnTo = safeReturnPath.test(pathname) ? pathname : '/chat';
+    const returnTo = sanitizeReturnTarget(from);
     window.history.replaceState({ returnTo }, '', '/login');
     setPath('/login');
   }, []);

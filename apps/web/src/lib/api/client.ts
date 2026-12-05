@@ -22,9 +22,11 @@ import type {
   ModelsResponse,
   ProviderCredential,
   ChatCredentialPreference,
+  ChatUsageResponse,
   SaveCredentialDto,
   SetCredentialPreferenceDto,
 } from './types.js';
+import { projectChatUsageResponse } from './chat-usage.js';
 import { SseStreamParser, validateChatStreamEvent, type SseEvent } from './sse-parser.js';
 import { projectAgentRunEvent, type PublicAgentRunEvent } from './agent-events.js';
 import {
@@ -1408,6 +1410,15 @@ export class RealApiClient {
       method: 'PUT',
       body: JSON.stringify(dto),
     }));
+  }
+
+  async getChatUsage(): Promise<ChatUsageResponse> {
+    const response = await this.request('/api/v1/me/chat-usage', {
+      method: 'GET',
+    });
+    const projected = projectChatUsageResponse(response);
+    if (!projected) throw invalidDto();
+    return projected;
   }
 }
 

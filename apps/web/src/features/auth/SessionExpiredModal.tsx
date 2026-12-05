@@ -34,6 +34,7 @@ export const SessionExpiredModal: React.FC = () => {
       dismissSessionExpired();
       setPassword('');
     } catch {
+      setPassword('');
       setErrorMsg('Incorrect credentials. Please verify your email and password.');
     } finally {
       setIsSubmitting(false);
@@ -42,14 +43,15 @@ export const SessionExpiredModal: React.FC = () => {
 
   return (
     <Modal isOpen={sessionExpired} onClose={dismissSessionExpired} title="Session Expired">
-      <form onSubmit={handleReauth} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <form onSubmit={handleReauth} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }} data-testid="session-expired-form">
         <p style={{ fontSize: '14px', color: 'var(--giga-text-secondary, #94A3B8)', lineHeight: 1.5, margin: 0 }}>
-          Your authenticated session has expired. To protect workspace state and prevent loss of uncommitted diffs, please re-authenticate:
+          Your authenticated session has expired. Sign in again to restore access. State-changing requests are never replayed automatically after recovery.
         </p>
 
         {errorMsg && <Alert type="error" message={errorMsg} />}
 
         <Input
+          id="session-expired-email"
           type="email"
           label="Email"
           value={email}
@@ -58,6 +60,7 @@ export const SessionExpiredModal: React.FC = () => {
         />
 
         <Input
+          id="session-expired-password"
           type="password"
           label="Password"
           value={password}

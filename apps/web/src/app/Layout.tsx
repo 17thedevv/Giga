@@ -67,6 +67,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     try {
       await logout();
       setConfirmSignOut(false);
+      // Voluntary sign-out returns cleanly to /login without retaining a prior user's returnTo route.
+      navigate('/login', true);
     } finally {
       signingOut.current = false;
       setSigningOutState(false);
@@ -104,7 +106,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         <div id="g-account-panel" ref={accountPanel} className="g-account-panel g-card" aria-label="Account actions">
           <strong>{user.displayName}</strong>
           <span>{user.email}</span>
-          <Button variant="ghost" onClick={() => go('/settings')}>Account settings</Button>
+          <Button variant="ghost" onClick={() => go('/settings?section=account')}>Account settings</Button>
+          <Button variant="ghost" onClick={() => go('/settings?section=providers')}>AI Providers & Keys</Button>
           <Button variant="ghost" onClick={() => { setAccountOpen(false); setConfirmSignOut(true); }}>Sign out</Button>
         </div>
       )}

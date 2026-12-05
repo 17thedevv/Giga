@@ -135,6 +135,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = async () => {
     setIsLoading(true);
+    setSessionExpired(false);
     let generation: number;
     let logoutRequest: Promise<void>;
     if (mode === 'real') {
