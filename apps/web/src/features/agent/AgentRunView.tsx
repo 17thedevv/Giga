@@ -11,6 +11,7 @@ import {
 import { getDemoWorkspaceSnapshot } from './agent-file-fixtures.js';
 import { AgentFileExplorer } from './AgentFileExplorer.js';
 import { AgentChangeReview } from './AgentChangeReview.js';
+import { AgentVerificationPanel } from './AgentVerificationPanel.js';
 import { getDemoAgentDiffFixtures } from './agent-diff-fixtures.js';
 import { Badge } from '../../components/Badge.js';
 import { Button } from '../../components/Button.js';
@@ -724,89 +725,14 @@ const DemoAgentRunView: React.FC = () => {
           />
         )}
 
-        {/* Tab Content 4: Verification Evidence */}
+        {/* Tab Content 4: Verification Evidence & Step Logs (17T-55) */}
         {activeTab === 'verification' && (
-          <div
-            className="g-card"
-            style={{
-              backgroundColor: 'var(--giga-surface, #111C2D)',
-              border: '1px solid var(--giga-border, #1E293B)',
-              borderRadius: 'var(--giga-radius-lg, 12px)',
-              padding: '20px',
-            }}
-            data-testid="verification-section"
-          >
-            <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--giga-text, #F8FAFC)', marginBottom: '14px' }}>
-              Verification Evidence
-            </h3>
-
-            {run.verifications.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--giga-text-secondary, #94A3B8)', fontSize: '13px' }} data-testid="empty-verification-message">
-                No verification evidence recorded for this task.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} data-testid="verification-checks-list">
-                {run.verifications.map((chk, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '12px 14px',
-                      backgroundColor: 'var(--giga-surface-muted, #18263A)',
-                      borderRadius: 'var(--giga-radius-md, 8px)',
-                      border: '1px solid var(--giga-border, #1E293B)',
-                    }}
-                    data-testid={`verification-check-${i}`}
-                  >
-                    <div>
-                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--giga-text, #F8FAFC)' }}>
-                        {chk.name}
-                      </div>
-                      {chk.summary && (
-                        <div style={{ fontSize: '12px', color: 'var(--giga-text-secondary, #94A3B8)', marginTop: '2px' }}>
-                          {chk.summary}
-                        </div>
-                      )}
-                    </div>
-
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        padding: '3px 8px',
-                        borderRadius: '9999px',
-                        backgroundColor:
-                          chk.outcome === 'passed'
-                            ? 'rgba(22, 163, 74, 0.15)'
-                            : chk.outcome === 'failed'
-                            ? 'rgba(220, 38, 38, 0.15)'
-                            : 'var(--giga-surface-muted, #18263A)',
-                        color:
-                          chk.outcome === 'passed'
-                            ? 'var(--giga-success, #16A34A)'
-                            : chk.outcome === 'failed'
-                            ? 'var(--giga-danger, #EF4444)'
-                            : 'var(--giga-text-secondary, #94A3B8)',
-                        border: `1px solid ${
-                          chk.outcome === 'passed'
-                            ? 'rgba(22, 163, 74, 0.35)'
-                            : chk.outcome === 'failed'
-                            ? 'rgba(220, 38, 38, 0.35)'
-                            : 'var(--giga-border, #1E293B)'
-                        }`,
-                      }}
-                      data-testid={`verification-status-${i}`}
-                    >
-                      {chk.outcome === 'passed' ? 'Passed' : chk.outcome === 'failed' ? 'Failed' : 'Not Run'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <AgentVerificationPanel
+            key={`demo-verification-${run.id}`}
+            run={run}
+            demoRun={run}
+            isDemo={run.isDemo}
+          />
         )}
 
         {/* Tab Content 5: Artifacts */}
