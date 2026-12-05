@@ -155,6 +155,12 @@ export const ChatView: React.FC = () => {
         clearTimeout(stopTimeoutRef.current);
       }
       operationRef.current++;
+      // Pending history loads must not navigate after Chat has been left (for
+      // example, while Settings is recovering an expired session).
+      conversationsLoadRequestIdRef.current++;
+      messageLoadRequestIdRef.current++;
+      modelsLoadRequestIdRef.current++;
+      skillsLoadRequestIdRef.current++;
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }

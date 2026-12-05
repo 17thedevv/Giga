@@ -1,6 +1,6 @@
 # 17T-60 — Unify account, provider settings and session-expiry UX
 
-**Status:** Draft frontend implementation; independent review pending.\
+**Status:** Draft frontend implementation; independent review pending. The initial implementation sections below are historical; the December 5 checkpoint supersedes their dependency status.\
 **Branch:** `feat/17t-60-account-settings-shell`\
 **Base:** `origin/main` at `c3749f757acdcdc71c1afb359be9fd5dc493f9d3`.\
 **Code commit:** `24ca54efeda1ccf11de86f4ab4ff3167d66fbce8`.\
@@ -107,3 +107,26 @@ Executed against local Vite dev server (`http://127.0.0.1:5180`) serving commit 
     - `npm audit --prefix apps/web --omit=dev`: PASS (`0` production vulnerabilities)
 - **Not tested:** Live deployed PostgreSQL / production Droplet acceptance (Chat remains paused on production per `17T-93` rollout gates).
 - **Review status:** Keep PR **Draft** until Trà completes independent Frontend/DTO/Security review. Do not merge or deploy.
+
+
+## December 5 master execution checkpoint
+
+Resumed existing branch at `9aee6c121a5974c548fd4cf3630b0d4a0d462ca0`; the integrated Settings implementation and usage API were retained. PR #60 is merged into main; no backend dependency reimplementation was needed. Recorded Linear owner remains Thư and intended independent reviewer remains Trà. Codex continuation does not imply human review.
+
+Fresh Windows Node 24.20.0/npm 11.19.0 verification exposed a reproducible suite-level failure: 505/506 tests passed but session recovery lost `history.state.returnTo`. The focused Settings file passed 22/22, so that isolated result was insufficient. Temporary instrumentation showed the guard wrote the correct sanitized `/settings?section=providers` target, followed by a late Chat history response navigating the browser to an old conversation after Chat had unmounted.
+
+Remediation increments the existing conversation/message/model/skill request identities during Chat unmount, alongside the existing stream abort/operation fence. A deterministic regression holds a Chat history response, navigates to Account Settings, then releases the response and verifies both rendered route and browser URL stay on Settings. This protects the Settings/session-recovery journey and is the integration reason for the ChatView change. No request is replayed and no server contract changes.
+
+Fresh checks after remediation:
+
+- `npm ci --prefix apps/web`: PASS; no lockfile mutation. Install emitted the existing development-only high `ws` advisory and an esbuild install-script policy notice.
+- `npm run typecheck --prefix apps/web`: PASS.
+- `npm test --prefix apps/web -- tests/account-settings-shell.test.tsx --reporter=dot`: PASS, 23 tests.
+- `npm test --prefix apps/web -- --reporter=dot`: PASS, 28 files and 507 tests, zero failures. Existing React act warnings still appear in unrelated asynchronous fixtures; they were not suppressed.
+- `npm run build --prefix apps/web`: PASS, 90 modules; JS 419.19 kB / 119.39 kB gzip.
+- `npm run test:production-security --prefix apps/web`: PASS, one JavaScript asset.
+- `npm audit --prefix apps/web --omit=dev`: PASS, zero production findings. Full audit remains affected by the pre-existing development `ws` finding; no unrelated lockfile upgrade was bundled.
+- Git convention tests: PASS, 6/6. Skill validation and `git diff --check`: PASS.
+
+No fresh deployed/browser acceptance, credential validation against Gemini, production migration, provider call, or release was performed. The earlier desktop/mobile browser evidence remains historical. Draft PR, new-head CI and independent review are the next gates; keep this issue open until all acceptance criteria are evidenced.
+

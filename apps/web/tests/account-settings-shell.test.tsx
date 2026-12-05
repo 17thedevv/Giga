@@ -239,6 +239,45 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
   });
 
   describe('Voluntary Logout, Session Expiry (401), Auth Recovery & No Auto-Replay', () => {
+    it('does not let a late Chat history response replace Settings navigation', async () => {
+      type HistoryResponse = Awaited<ReturnType<typeof mockDataAdapter.listConversations>>;
+      let resolveHistory!: (value: HistoryResponse) => void;
+      const historyRequest = new Promise<HistoryResponse>(resolve => {
+        resolveHistory = resolve;
+      });
+      const listSpy = vi.spyOn(mockDataAdapter, 'listConversations').mockReturnValue(historyRequest);
+      const LeaveChat = () => {
+        const { navigate } = useRouter();
+        return <button onClick={() => navigate('/settings?section=account')}>Open account settings</button>;
+      };
+      render(
+        <ThemeProvider>
+          <ApiModeProvider initialMode="mock">
+            <AuthProvider>
+              <RouterProvider initialPath="/chat">
+                <AppRoutes />
+                <LeaveChat />
+                <PathProbe />
+              </RouterProvider>
+            </AuthProvider>
+          </ApiModeProvider>
+        </ThemeProvider>
+      );
+      await waitFor(() => expect(listSpy).toHaveBeenCalled());
+      fireEvent.click(screen.getByRole('button', { name: 'Open account settings' }));
+      await waitFor(() => expect(screen.getByTestId('settings-panel-account')).toBeDefined());
+      await act(async () => {
+        resolveHistory({
+          items: [{ id: 'late-history', title: 'Old chat', createdAt: '2026-12-05T00:00:00Z', updatedAt: '2026-12-05T00:00:00Z' }],
+          nextCursor: null,
+        });
+        await historyRequest;
+      });
+      expect(screen.getByTestId('path-probe').textContent).toBe('/settings?section=account');
+      expect(window.location.pathname + window.location.search).toBe('/settings?section=account');
+      expect(screen.getByTestId('settings-panel-account')).toBeDefined();
+    });
+
     it('signs out voluntarily from Account settings without showing session-expired banner or retaining private returnTo', async () => {
       render(
         <ThemeProvider>
