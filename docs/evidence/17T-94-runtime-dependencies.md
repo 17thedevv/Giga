@@ -9,7 +9,7 @@ Baseline head: `4990e5e66f042a001488c3fe02d5cce30bddd42a`. Fresh `npm audit --om
 - [GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f): cross-spawn Windows command-injection bypass affects 7.x before 7.1.1, including the previously pinned 7.1.0. Set the existing cross-env override to 7.1.1. Reachable chain: argon2 0.45.1 → cross-env 10.1.0 → cross-spawn.
 - [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w): minimatch cache poisoning affects 11.0.6–11.0.9; fixed in 11.0.10. Pin E2B's transitive minimatch to 11.0.10. Chain: E2B 2.66.0 → glob 14.0.6 → minimatch.
 
-Only those two lockfile package entries changed. E2B 2.66.0 and tar 8.0.2 remain unchanged. No routes, DTOs, database migrations, feature gates or production settings changed. API remains DRAFT. The execution ledger accompanies this security checkpoint at the user's request.
+Only those two lockfile package entries changed. E2B 2.66.0 and tar 8.0.2 remain unchanged. No routes, DTOs, database migrations, feature gates or production settings changed. API remains DRAFT. The execution ledger was moved to separate [bootstrap PR #63](https://github.com/17thedevv/Giga/pull/63) to keep this security patch scoped.
 
 ## Local checks
 
@@ -35,4 +35,6 @@ Lockfile SHA-256 after clean install and checks: `8de46754917c9920fa5fb692d40e7a
 
 Baseline-only CI (not evidence for the refreshed dependency head): [backend/PostgreSQL](https://github.com/17thedevv/Giga/actions/runs/47049690002), [Compose](https://github.com/17thedevv/Giga/actions/runs/47049690001). Both were directly verified successful on the baseline SHA.
 
-New-head Node 22/PostgreSQL and Compose checks are pending publication. Docker is not available in this Windows session, so local Compose was not run. Full database suite was not rerun against pg-mem as a substitute for PostgreSQL. No live provider isolation, production audit, migration, budget initialization or deployment was attempted. Human peer review and explicit merge/release authorization remain required.
+Refreshed code head `5e15da439298aacc8154486491fa6aef9e1ad100` passed [Node 22/PostgreSQL backend CI](https://github.com/17thedevv/Giga/actions/runs/47492706278), [Compose CI](https://github.com/17thedevv/Giga/actions/runs/47492706402), and Git workflow checks. The subsequent documentation-only commit moves the ledger to its separate PR; those linked checks attest the dependency code revision, not an untested later code change.
+
+Docker is not available in this Windows session, so local Compose was not run. Full database suite was not rerun against pg-mem as a substitute for PostgreSQL. No live provider isolation, production audit, migration, budget initialization or deployment was attempted. Human peer review and explicit merge/release authorization remain required.
