@@ -338,6 +338,7 @@ export class AgentOrchestrator {
             try {
               if (currentRun.mode === 'execute') {
                 // VERIFIED COMPLETION GATE for execute mode:
+                const expectedEvidenceVersion = await this.repository.captureEvidenceVersion(ownerId, runId);
                 const evidence = await this.executionRuntime.getVerificationEvidence(sessionId);
                 const hasPassed = evidence.some((c) => c.outcome === 'passed');
                 const hasFailed = evidence.some((c) => c.outcome === 'failed');
@@ -360,7 +361,7 @@ export class AgentOrchestrator {
                     summary: decision.summary,
                     verifiedChecks: evidence,
                   },
-                  { expectedMaxSequence: maxProcessedRunSequence }
+                  { expectedMaxSequence: maxProcessedRunSequence, expectedEvidenceVersion }
                 );
                 return { status: 'completed', run: finalized.run };
               } else {

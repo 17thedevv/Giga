@@ -41,6 +41,7 @@ import {
   boundUtf8,
 } from './redaction.js';
 import type { AgentPlan } from './decision-provider.js';
+import { evidenceVersion, readStepHistory, type EvidenceVersion } from './step-history.js';
 
 interface MessageRow {
   id: string;
@@ -954,7 +955,7 @@ export class AgentRepository {
     runId: string,
     leaseToken: string,
     outcome: RunFinalizeInput,
-    options?: { expectedMaxSequence?: number }
+    options?: { expectedMaxSequence?: number; expectedEvidenceVersion?: EvidenceVersion }
   ): Promise<{ run: AgentRun; event: AgentEvent }> {
     return this.withRunLock(runId, async () => {
       return this.transaction(async (client) => {
@@ -983,6 +984,17 @@ export class AgentRepository {
         const nextEventSeq = runCurrent.last_event_id + 1;
 
         if (outcome.status === 'completed') {
+          const expected = options?.expectedEvidenceVersion;
+          if (expected) {
+            const current = await evidenceVersion(client, ownerId, runId);
+            const pending = await client.query<{ count: string }>(
+              "SELECT COUNT(*) AS count FROM agent_run_steps WHERE owner_id = $1 AND run_id = $2 AND attempt_number = $3 AND status = 'running'",
+              [ownerId, runId, current.attempt]);
+            if (current.attempt !== expected.attempt || current.workspaceRevision !== expected.workspaceRevision
+              || current.throughStep !== expected.throughStep || Number(pending.rows[0]!.count) !== 0) {
+              throw new ConflictError('Verification evidence revision changed');
+            }
+          }
           const sanitizedSummary = AgentRepository.redactSensitiveContent(outcome.summary);
           const boundedSummary = AgentRepository.boundUtf8(sanitizedSummary);
           const sanitizedChecks = (outcome.verifiedChecks ?? []).map((c) => ({
@@ -992,10 +1004,11 @@ export class AgentRepository {
           const update = await client.query<RunRow>(
             `UPDATE agent_runs
             SET status = 'completed', finished_at = NOW(), verified_checks = $1, result_summary = $2,
-                last_event_id = $3, updated_at = NOW()
+                last_event_id = $3, updated_at = NOW()${expected ? ', verification_attempt = $6, verification_workspace_revision = $7, verification_step_number = $8' : ''}
             WHERE owner_id = $4 AND id = $5 AND status = 'running'
             RETURNING *`,
-            [JSON.stringify(sanitizedChecks), boundedSummary, nextEventSeq, ownerId, runId]
+            [JSON.stringify(sanitizedChecks), boundedSummary, nextEventSeq, ownerId, runId,
+              ...(expected ? [expected.attempt, expected.workspaceRevision, expected.throughStep] : [])]
           );
           const updated = update.rows[0]!;
 
@@ -1106,6 +1119,14 @@ export class AgentRepository {
       [ownerId, runId]
     );
     return result.rows.map(step);
+  }
+
+  async captureEvidenceVersion(ownerId: string, runId: string): Promise<EvidenceVersion> {
+    return evidenceVersion(this.pool, ownerId, runId);
+  }
+
+  async listPublicSteps(ownerId: string, runId: string, query: Record<string, string[]>) {
+    return readStepHistory(this.pool, ownerId, runId, query);
   }
 
   /** Bounded replay window. A captured high-water mark prevents terminal-close races. */
