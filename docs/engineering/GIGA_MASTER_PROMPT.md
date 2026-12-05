@@ -56,3 +56,7 @@ Report exact commands, environment, tested SHA, PASS/FAIL and not-run reasons. I
 ## Session handoff
 
 Record branch, exact HEAD and PR links for each workstream. A report may be partial and must identify remaining work. Keep the canonical ledger on the bootstrap docs branch until its PR is accepted; do not require merging code/security PRs to recover the checkpoint.
+
+## User continuation authorization after 9b89abc
+
+Implement 17T-77 immediately, integrate with the existing verification panel in an isolated worktree/stacked PR, and perform individually analyzed conflict remediation for PR #53. Scoped tested feature-branch pushes are authorized; force push, blanket ours/theirs selection, main merge, production deploy/migrations/budget seeds, paid resources/provider calls and public Agent Execute remain prohibited. Continue the remaining dependency-ordered tasks and push ledger/closure milestones to this master branch. The detailed continuation request was supplied as a user attachment on 2026-12-05; this paragraph records its operative scope and is not a verbatim archive.

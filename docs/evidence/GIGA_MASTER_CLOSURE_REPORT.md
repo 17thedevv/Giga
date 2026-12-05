@@ -32,3 +32,7 @@ Agent evidence UI continuation was published in [Draft PR #64](https://github.co
 Security PR final documentation head `d1e920ab7160dfedb2c41b8b031757e8a7cb56f0` also passed [backend](https://github.com/17thedevv/Giga/actions/runs/47493731956) and [Compose](https://github.com/17thedevv/Giga/actions/runs/47493731935). Master files are published in [Draft PR #63](https://github.com/17thedevv/Giga/pull/63), initial commit `fa26365c2b64b611eb7ded8b8f1ef09ef69c1de9`.
 
 All three active code PRs now have successful final-head CI; keep their human/browser gates open. Resolve observability conflicts only through the documented coordination gate. Then continue unblocked Agent step-history work: the current internal repository method exposes arguments/results and lacks bounded pagination/provenance, so it is unsafe to wire directly to HTTP. Preserve DRAFT review and freshness constraints. Do not mark the 38 outstanding tasks complete from these milestones.
+
+## Continuation milestone — 15:05 Asia/Bangkok
+
+17T-77 is implemented in Draft PR #65 at `b84f14825b52c661e954cf13ef27a3e6b712f1cb`. Dedicated local PostgreSQL 18 full suite passed 700/700 with zero skips, plus API typecheck/build, web typecheck and Git policy checks. Exact-head CI and frontend/browser integration are pending. Snapshot provenance remains null; DRAFT review and all live/runtime/production gates remain open. Per-file PR #53 remediation is explicitly authorized by the user but not yet completed. Project closure remains PARTIAL.

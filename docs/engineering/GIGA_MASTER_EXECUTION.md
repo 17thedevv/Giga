@@ -1,6 +1,6 @@
 # GIGA MASTER EXECUTION
 
-Last verified: 2026-12-05 14:30 Asia/Bangkok (07:30 UTC). Checkpoint reconstructed on 2026-12-05. This is an execution ledger, not approval, API freeze, or evidence of production deployment.
+Last verified: 2026-12-05 15:05 Asia/Bangkok (08:05 UTC). Checkpoint reconstructed on 2026-12-05. This is an execution ledger, not approval, API freeze, or evidence of production deployment.
 
 ## Recovery and scope
 
@@ -60,7 +60,7 @@ States below distinguish observed evidence from Linear labels. BLOCKED means ful
 | [17T-79](https://linear.app/17thedev/issue/17T-79/implement-secure-workspace-upload-ingestion-and-optional-repository) | 3 | 17T-72, 17T-74 | unverified | unverified | BLOCKED for full acceptance | not revalidated | unverified | 17T-74 | inspect existing code, issue comments and evidence before edits |
 | [17T-58](https://linear.app/17thedev/issue/17T-58/prepare-gigaagent-upload-and-repository-import-entry-ux) | 3 | 17T-53, 17T-48 | unverified | unverified | NOT STARTED (conservative; code audit pending) | not revalidated | unverified | see issue gates | inspect existing code, issue comments and evidence before edits |
 | [17T-78](https://linear.app/17thedev/issue/17T-78/implement-bounded-approvals-for-external-agent-effects) | 3 | 17T-76, 17T-68 | unverified | unverified | BLOCKED for full acceptance | not revalidated | unverified | 17T-76 | inspect existing code, issue comments and evidence before edits |
-| [17T-77](https://linear.app/17thedev/issue/17T-77/expose-agent-step-history-and-authoritative-verification-rest-api) | 3 | 17T-68 | unverified | unverified | NOT STARTED (conservative; code audit pending) | not revalidated | unverified | see issue gates | inspect existing code, issue comments and evidence before edits |
+| [17T-77](https://linear.app/17thedev/issue/17T-77/expose-agent-step-history-and-authoritative-verification-rest-api) | 3 | 17T-68 | feat/17t-77-agent-steps-verification | [#65](https://github.com/17thedevv/Giga/pull/65) Draft | VERIFIED LOCALLY; CI pending | PostgreSQL 18: 700/700 PASS, zero skips; API/web typecheck and API build PASS | independent review pending | snapshot provenance explicitly unavailable; integration/browser pending | observe exact-head CI, integrate panel behind disabled default |
 | [17T-76](https://linear.app/17thedev/issue/17T-76/implement-durable-gigaagent-run-cancellation-and-worker-fencing) | 3 | 17T-68, 17T-71 | unverified | unverified | NOT STARTED (conservative; code audit pending) | not revalidated | unverified | see issue gates | inspect existing code, issue comments and evidence before edits |
 | [17T-66](https://linear.app/17thedev/issue/17T-66/optimize-frontend-streaming-long-lists-and-bundle-performance) | 5 | 17T-55, 17T-53, 17T-51, 17T-62, 17T-52 | unverified | unverified | BLOCKED for full acceptance | not revalidated | unverified | 17T-55, 17T-51, 17T-52 | inspect existing code, issue comments and evidence before edits |
 | [17T-43](https://linear.app/17thedev/issue/17T-43/add-frontend-integration-and-regression-tests-for-core-giga-flows) | 5 | 17T-40, 17T-39, 17T-42, 17T-38, 17T-33 | unverified | unverified | NOT STARTED (conservative; code audit pending) | not revalidated | unverified | see issue gates | inspect existing code, issue comments and evidence before edits |
@@ -86,3 +86,13 @@ Next unblocked backend dependency is 17T-77 (17T-68 tracked Done). Actual routes
 Read AGENTS.md, this ledger and relevant skills; inspect checkout/worktrees/status; fetch refs from a clean scoped worktree; verify PR head, comments, review and CI before changes. Finish security remediation first, then independently actionable Phase 1 observability and Phase 2 Settings. Never claim human review, live sandbox isolation, production migration/backup status or cost reconciliation from fixtures or historical chat. Keep Chat/runtime disabled until the actual applicable gates are satisfied.
 
 These three master files are maintained on the separate docs bootstrap branch; security and Settings implementations remain in their own issue PRs. The master PR must not close the architecture issue merely for creating a ledger.
+
+## Continuation from checkpoint 9b89abc — 17T-77 implementation
+
+User explicitly authorized the immediate backend task, subsequent frontend integration and per-file conflict remediation of PR #53 in isolated worktrees, including scoped feature-branch pushes. This does not authorize main merge, production deployment/migration, provider spend or public Cloud Execute. Primary checkout six files remain untouched.
+
+Implemented and pushed Draft [PR #65](https://github.com/17thedevv/Giga/pull/65), exact head `b84f14825b52c661e954cf13ef27a3e6b712f1cb`, worktree `.cache/17t-77-agent-steps`. Adds a metadata-only owner-scoped step endpoint, shared DRAFT DTO/schema, bounded high-water pagination, attempt/workspace provenance migration 023, and fresh verification projection with mutation/timeout fencing. Legacy provenance is null, snapshot provenance remains explicitly unavailable, and Real-mode pagination remains disabled pending integration/review. Existing Run result remains backward compatible and is not a freshness authority.
+
+Final local PostgreSQL 18 full regression: 700/700 tests, zero skips/failures; API typecheck/build, web typecheck and Git workflow PASS. Earlier failed runs/remediations are in the [evidence](https://github.com/17thedevv/Giga/blob/feat/17t-77-agent-steps-verification/docs/evidence/17T-77-step-history.md). Node 22/PostgreSQL 16 and Compose CI pending. Branch inherits main advisories until separate PR #61 is accepted; no duplicate dependency patch or deployment.
+
+PR #53 remediation worktree prepared at `.cache/17t-87-operations-remediation`, branch `feat/17t-87-backend-operations`, original head `d3711fb`. Per-file direct comparison shows main has newer quota/budget ACL, Chat attribution, backup atomicity and readiness fixes; preserve them while reconciling the older observability branch. No conflict resolution has yet been committed.
