@@ -129,4 +129,3 @@ Fresh checks after remediation:
 - Git convention tests: PASS, 6/6. Skill validation and `git diff --check`: PASS.
 
 No fresh deployed/browser acceptance, credential validation against Gemini, production migration, provider call, or release was performed. The earlier desktop/mobile browser evidence remains historical. Draft PR, new-head CI and independent review are the next gates; keep this issue open until all acceptance criteria are evidenced.
-
