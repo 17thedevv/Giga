@@ -20,8 +20,8 @@
     "pg": "^8.13.3"
   },
   "overrides": {
-    "cross-env": { "cross-spawn": "7.1.0" },
-    "e2b": { "tar": "8.0.2" }
+    "cross-env": { "cross-spawn": "7.1.1" },
+    "e2b": { "tar": "8.0.2", "minimatch": "11.0.10" }
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
