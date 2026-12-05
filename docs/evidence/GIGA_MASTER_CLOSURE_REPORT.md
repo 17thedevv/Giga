@@ -1,0 +1,42 @@
+# GIGA MASTER CLOSURE REPORT
+
+Status: **PARTIAL — PROJECT NOT CLOSED**. Last verified 2026-12-05 14:30 Asia/Bangkok.
+
+## Recovery
+
+[Execution ledger](../engineering/GIGA_MASTER_EXECUTION.md) and [reconstructed instructions](../engineering/GIGA_MASTER_PROMPT.md) are canonical for this continuation. The user confirmed the ledger had never been created. Recovery used live GitHub/Linear, actual Git refs/worktrees and existing evidence; old chat summaries are historical context.
+
+Verified main: `efd9cfd7bfa82bbd7539f8a0ae986a90075ac4f7`. Main contains the merged change-review and Giga Key PRs; their implementation was retained. Project query returned 88 issues without pagination remaining, including 38 outstanding. No official statuses were changed.
+
+## Delivered milestones
+
+| Workstream | Delivery and evidence | Remaining gate |
+|---|---|---|
+| Runtime advisories | [PR #61](https://github.com/17thedevv/Giga/pull/61), code `5e15da439298aacc8154486491fa6aef9e1ad100`: cross-spawn 7.1.1 and minimatch 11.0.10; tar 8.0.2 retained. Both audits zero; local typecheck/build and 85/85 simulated sandbox tests PASS. [Node 22/PostgreSQL CI](https://github.com/17thedevv/Giga/actions/runs/47492706278) and [Compose CI](https://github.com/17thedevv/Giga/actions/runs/47492706402) PASS on that code head. | Independent human review and explicit merge/release authorization. |
+| Settings continuation | [Draft PR #62](https://github.com/17thedevv/Giga/pull/62): existing account/provider/usage work retained; stale Chat history responses fenced after unmount. Deterministic delayed-response regression added; Windows full suite 507/507 PASS. Login reset now happens before paint. Final Linux frontend, Compose and Git checks PASS on 0a94b3c. | Browser/deployed acceptance and independent human review remain. Earlier 557989c CI failure is preserved below. |
+| Observability integration audit | [PR #53](https://github.com/17thedevv/Giga/pull/53): verified its former stack base merged and patch delta matched main. Retargeted to main without branch rewrite. | Eight real conflict paths; no resolution attempted. Existing core CI is not full acceptance or merged-integration proof. Durable audit/operator controls and runtime dependencies still outstanding. |
+| Master bootstrap | Three master files in [Draft PR #63](https://github.com/17thedevv/Giga/pull/63), branch `docs/17t-7-master-execution-bootstrap`, based on verified main, separate from implementation. | Review; full Phase 0 code/evidence audit remains incomplete. All 38 outstanding issue comment threads were retrieved without next pages. |
+
+## Limits and preserved state
+
+Six pre-existing uncommitted web files on the primary `feat/17t-80-agent-llm-decider` checkout were left untouched. Task work used isolated worktrees. No branch reset, force push, destructive cleanup, default-branch push, merge, production write, provider call, paid provisioning, live sandbox, migration 021/022 or budget initialization occurred.
+
+No fresh live isolation, cloud cost, backup, production migration or deployed-browser acceptance was claimed. Earlier reports of paused Chat/backup recovery are historical and were not revalidated here. The development-only web ws advisory and existing React act warnings remain documented; runtime audit cleanliness does not imply development audit cleanliness.
+
+## Next executable actions
+
+Final Settings code head `0a94b3c0aa3ae91ae6859d84ea4348ce52fddf93` passed [Linux frontend](https://github.com/17thedevv/Giga/actions/runs/47493506595), [Compose](https://github.com/17thedevv/Giga/actions/runs/47493506600) and Git conventions. It remains Draft for human/browser acceptance; the failed run above is retained as history.
+
+Agent evidence UI continuation was published in [Draft PR #64](https://github.com/17thedevv/Giga/pull/64), code `e6fd134be03525ff24eb6aa0888e406d664b73f8`. A new failing regression demonstrated quoted JSON private-metadata leakage; after remediation 118 focused and 494 full local web tests PASS, alongside typecheck/build/bundle checks. [Linux frontend CI](https://github.com/17thedevv/Giga/actions/runs/47494012320) and Git conventions PASS; [Compose CI](https://github.com/17thedevv/Giga/actions/runs/47494012332) also PASS on the same head. Existing implementation was retained, with no live provider or pagination capability enabled.
+
+Security PR final documentation head `d1e920ab7160dfedb2c41b8b031757e8a7cb56f0` also passed [backend](https://github.com/17thedevv/Giga/actions/runs/47493731956) and [Compose](https://github.com/17thedevv/Giga/actions/runs/47493731935). Master files are published in [Draft PR #63](https://github.com/17thedevv/Giga/pull/63), initial commit `fa26365c2b64b611eb7ded8b8f1ef09ef69c1de9`.
+
+All three active code PRs now have successful final-head CI; keep their human/browser gates open. Resolve observability conflicts only through the documented coordination gate. Then continue unblocked Agent step-history work: the current internal repository method exposes arguments/results and lacks bounded pagination/provenance, so it is unsafe to wire directly to HTTP. Preserve DRAFT review and freshness constraints. Do not mark the 38 outstanding tasks complete from these milestones.
+
+## Continuation milestone — 15:05 Asia/Bangkok
+
+17T-77 is implemented in Draft PR #65 at `b84f14825b52c661e954cf13ef27a3e6b712f1cb`. Dedicated local PostgreSQL 18 full suite passed 700/700 with zero skips, plus API typecheck/build, web typecheck and Git policy checks. Exact-head CI and frontend/browser integration are pending. Snapshot provenance remains null; DRAFT review and all live/runtime/production gates remain open. Per-file PR #53 remediation is explicitly authorized by the user but not yet completed. Project closure remains PARTIAL.
+
+## Backend CI and conflict remediation milestone
+
+PR #65 at `b84f148` now passes Node 22/PostgreSQL 16 backend, frontend, Compose and Git CI. PR #53 is mergeable at `9db34e6`; net changes reconcile evidence/CI triggers because the core code is already on main. Local 688/688 PostgreSQL and 19/19 infra cases pass; final-head backend/Compose CI pending. Candidate frontend integration is isolated, defaults disabled, and has 18 focused tests passing; full-suite/browser acceptance is in progress. Full project closure and human review remain open.
