@@ -129,3 +129,7 @@ Fresh checks after remediation:
 - Git convention tests: PASS, 6/6. Skill validation and `git diff --check`: PASS.
 
 No fresh deployed/browser acceptance, credential validation against Gemini, production migration, provider call, or release was performed. The earlier desktop/mobile browser evidence remains historical. Draft PR, new-head CI and independent review are the next gates; keep this issue open until all acceptance criteria are evidenced.
+
+### CI recovery follow-up
+
+[Frontend CI on 557989c](https://github.com/17thedevv/Giga/actions/runs/47493302363) passed typecheck/build/bundle checks but failed session recovery (506/507 tests): the login email was empty at submit even though the test entered it. The form's passive mode-reset effect can run after an initial paint/input. Move that reset to a layout effect so credentials are cleared before interactive paint, including Real/Mock transitions, rather than erasing newly entered values later. The same Settings recovery test and auth tests pass locally (30/30); typecheck passes. This is a remediation hypothesis awaiting new CI, not a claim that the failed run passed.

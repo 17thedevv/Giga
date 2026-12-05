@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '../../app/context/AuthContext.js';
 import { useApiMode } from '../../app/context/ApiModeContext.js';
 import { useRouter } from '../../app/router.js';
@@ -25,7 +25,7 @@ export const LoginView: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setEmail(mode === 'mock' ? 'trangthu@demo.giga.dev' : '');
     setPassword(mode === 'mock' ? 'CorrectPassword123!' : '');
     setRegistrationError(null);
