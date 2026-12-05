@@ -1,6 +1,6 @@
 # GIGA MASTER CLOSURE REPORT
 
-Status: **PARTIAL — PROJECT NOT CLOSED**. Last verified 2026-12-05 14:20 Asia/Bangkok.
+Status: **PARTIAL — PROJECT NOT CLOSED**. Last verified 2026-12-05 14:28 Asia/Bangkok.
 
 ## Recovery
 
@@ -13,9 +13,9 @@ Verified main: `efd9cfd7bfa82bbd7539f8a0ae986a90075ac4f7`. Main contains the mer
 | Workstream | Delivery and evidence | Remaining gate |
 |---|---|---|
 | Runtime advisories | [PR #61](https://github.com/17thedevv/Giga/pull/61), code `5e15da439298aacc8154486491fa6aef9e1ad100`: cross-spawn 7.1.1 and minimatch 11.0.10; tar 8.0.2 retained. Both audits zero; local typecheck/build and 85/85 simulated sandbox tests PASS. [Node 22/PostgreSQL CI](https://github.com/17thedevv/Giga/actions/runs/47492706278) and [Compose CI](https://github.com/17thedevv/Giga/actions/runs/47492706402) PASS on that code head. | Independent human review and explicit merge/release authorization. |
-| Settings continuation | [Draft PR #62](https://github.com/17thedevv/Giga/pull/62): existing account/provider/usage work retained; stale Chat history responses fenced after unmount. Deterministic delayed-response regression added; Windows full suite 507/507 PASS. | Linux CI on 557989c failed recovery (empty email at submit), despite build/typecheck/bundle PASS. Latest remediation moves login reset before paint; 30/30 focused local tests PASS. New CI on 0a94b3c pending. Browser/deployed acceptance and independent review remain. |
+| Settings continuation | [Draft PR #62](https://github.com/17thedevv/Giga/pull/62): existing account/provider/usage work retained; stale Chat history responses fenced after unmount. Deterministic delayed-response regression added; Windows full suite 507/507 PASS. Login reset now happens before paint. Final Linux frontend, Compose and Git checks PASS on 0a94b3c. | Browser/deployed acceptance and independent human review remain. Earlier 557989c CI failure is preserved below. |
 | Observability integration audit | [PR #53](https://github.com/17thedevv/Giga/pull/53): verified its former stack base merged and patch delta matched main. Retargeted to main without branch rewrite. | Eight real conflict paths; no resolution attempted. Existing core CI is not full acceptance or merged-integration proof. Durable audit/operator controls and runtime dependencies still outstanding. |
-| Master bootstrap | Three master files on `docs/17t-7-master-execution-bootstrap`, based on verified main, separate from security/Settings implementation. | Docs PR/review; full Phase 0 code/comment/evidence audit remains incomplete. |
+| Master bootstrap | Three master files in [Draft PR #63](https://github.com/17thedevv/Giga/pull/63), branch `docs/17t-7-master-execution-bootstrap`, based on verified main, separate from implementation. | Review; full Phase 0 code/evidence audit remains incomplete. All 38 outstanding issue comment threads were retrieved without next pages. |
 
 ## Limits and preserved state
 
@@ -25,4 +25,10 @@ No fresh live isolation, cloud cost, backup, production migration or deployed-br
 
 ## Next executable actions
 
-Observe and remediate the latest Settings CI; keep its PR Draft. Resolve observability conflicts only through the documented coordination gate. Then continue unblocked work from the ledger (Agent step API/backend dependencies and remaining Chat frontend), preserving existing implementations and each approval boundary. Do not mark the 38 outstanding tasks complete from these milestones.
+Final Settings code head `0a94b3c0aa3ae91ae6859d84ea4348ce52fddf93` passed [Linux frontend](https://github.com/17thedevv/Giga/actions/runs/47493506595), [Compose](https://github.com/17thedevv/Giga/actions/runs/47493506600) and Git conventions. It remains Draft for human/browser acceptance; the failed run above is retained as history.
+
+Agent evidence UI continuation was published in [Draft PR #64](https://github.com/17thedevv/Giga/pull/64), code `e6fd134be03525ff24eb6aa0888e406d664b73f8`. A new failing regression demonstrated quoted JSON private-metadata leakage; after remediation 118 focused and 494 full local web tests PASS, alongside typecheck/build/bundle checks. [Linux frontend CI](https://github.com/17thedevv/Giga/actions/runs/47494012320) and Git conventions PASS; Compose pending at this checkpoint. Existing implementation was retained, with no live provider or pagination capability enabled.
+
+Security PR final documentation head `d1e920ab7160dfedb2c41b8b031757e8a7cb56f0` also passed [backend](https://github.com/17thedevv/Giga/actions/runs/47493731956) and [Compose](https://github.com/17thedevv/Giga/actions/runs/47493731935). Master files are published in [Draft PR #63](https://github.com/17thedevv/Giga/pull/63), initial commit `fa26365c2b64b611eb7ded8b8f1ef09ef69c1de9`.
+
+Observe Agent UI Compose CI. Resolve observability conflicts only through the documented coordination gate. Then continue unblocked Agent step-history work: the current internal repository method exposes arguments/results and lacks bounded pagination/provenance, so it is unsafe to wire directly to HTTP. Preserve DRAFT review and freshness constraints. Do not mark the 38 outstanding tasks complete from these milestones.
