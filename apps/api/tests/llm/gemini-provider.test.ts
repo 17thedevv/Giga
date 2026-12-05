@@ -9,15 +9,17 @@ import { startServer } from '../../src/app/server.js';
 import { ModelRegistry } from '../../src/modules/llm/registry.js';
 import { LLMEngine } from '../../src/modules/llm/engine.js';
 import { geminiFrame, providerResponse } from './gemini-fixture.js';
+import { ChatUsageRepository } from '../../src/modules/chat/chat-usage.js';
 
 const key = 'test-only-placeholder-secret';
 const credential = new ProviderCredential(key, 'platform');
+const accounting = { beforeAttempt: async (_maxOutputTokens: number) => {}, observeUsage: () => {} };
 function request(signal = new AbortController().signal): ResolvedLLMRequest {
   return { modelAlias: 'giga-chat-default', providerId: 'gemini', modelId: CHAT_MODEL_ID, messages: [{ role: 'user', content: 'Hello' }], maxOutputTokens: 32, caller: 'chat', requestId: 'test', signal };
 }
 async function collect(provider: GeminiProvider, req = request()): Promise<LLMStreamEvent[]> {
   const events: LLMStreamEvent[] = [];
-  for await (const event of provider.streamText(req, credential)) events.push(event);
+  for await (const event of provider.streamText(req, credential, accounting)) events.push(event);
   return events;
 }
 
@@ -60,17 +62,27 @@ describe('Gemini HTTP adapter', { timeout: 5000 }, () => {
   });
   for (const [reason, expected] of [['STOP', 'stop'], ['MAX_TOKENS', 'length'], ['OTHER', 'other']]) {
     it(`maps finish ${reason} and never invents missing usage`, async () => {
-      const result = await new GeminiProvider(async () => providerResponse(geminiFrame('ok', reason))).generateText(request(), credential);
+      const result = await new GeminiProvider(async () => providerResponse(geminiFrame('ok', reason))).generateText(request(), credential, accounting);
       assert.deepEqual(result, { text: 'ok', finishReason: expected });
     });
   }
   it('generateText collects one bounded stream with final cumulative usage', async () => {
-    const result = await new GeminiProvider(async () => providerResponse()).generateText(request(), credential);
+    const result = await new GeminiProvider(async () => providerResponse()).generateText(request(), credential, accounting);
     assert.deepEqual(result, { text: 'Hello world', finishReason: 'stop', usage: { source: 'provider', inputTokens: 5, outputTokens: 3 } });
   });
   it('keeps unknown output usage absent when thinking/total counters are unavailable', async () => {
-    const result = await new GeminiProvider(async () => providerResponse(geminiFrame('ok', 'STOP', { promptTokenCount: 5, candidatesTokenCount: 2 }))).generateText(request(), credential);
+    const result = await new GeminiProvider(async () => providerResponse(geminiFrame('ok', 'STOP', { promptTokenCount: 5, candidatesTokenCount: 2 }))).generateText(request(), credential, accounting);
     assert.deepEqual(result.usage, { source: 'provider', inputTokens: 5 });
+  });
+  it('rejects an unmetered platform transport before dispatch', async () => {
+    let calls = 0;
+    const provider = new GeminiProvider(async () => { calls++; return providerResponse(); });
+    await assert.rejects(async () => {
+      for await (const _event of provider.streamText(request(), credential)) { /* fail closed before transport */ }
+    }, { code: 'DEMO_PROVIDER_BUDGET_UNAVAILABLE' });
+    assert.equal(calls, 0);
+    await assert.rejects(provider.generateText(request(), credential), { code: 'DEMO_PROVIDER_BUDGET_UNAVAILABLE' });
+    assert.equal(calls, 0);
   });
   it('suppresses thoughts and emits only final reported usage, without summing cumulative chunks', async () => {
     const stream = `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'private thought', thought: true }, { text: 'Visible' }] } }], usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 1 } })}\n\n` +
@@ -78,11 +90,11 @@ describe('Gemini HTTP adapter', { timeout: 5000 }, () => {
     const events = await collect(new GeminiProvider(async () => providerResponse(stream)));
     assert.deepEqual(events, [{ type: 'text.delta', text: 'Visible' }, { type: 'usage', source: 'provider', inputTokens: 5, outputTokens: 6 }, { type: 'completed', finishReason: 'stop' }]);
   });
-  for (const [status, code] of [[400, 'PROVIDER_FAILURE'], [401, 'PROVIDER_FAILURE'], [403, 'PROVIDER_FAILURE'], [429, 'PROVIDER_RATE_LIMIT'], [500, 'PROVIDER_UNAVAILABLE'], [503, 'PROVIDER_UNAVAILABLE']] as const) {
+  for (const [status, code] of [[400, 'PROVIDER_FAILURE'], [401, 'PROVIDER_UNAVAILABLE'], [403, 'PROVIDER_UNAVAILABLE'], [429, 'PROVIDER_RATE_LIMIT'], [500, 'PROVIDER_UNAVAILABLE'], [503, 'PROVIDER_UNAVAILABLE']] as const) {
     it(`classifies HTTP ${status}, discards its body and makes no automatic retry`, async () => {
       let calls = 0;
       const provider = new GeminiProvider(async () => { calls++; return new Response('PRIVATE_PROMPT key=private-provider-response', { status, headers: { 'Retry-After': '2' } }); });
-      await assert.rejects(provider.generateText(request(), credential), (err: unknown) => {
+      await assert.rejects(provider.generateText(request(), credential, accounting), (err: unknown) => {
         const error = err as { code: string; retryAfterMs?: number; message: string };
         assert.equal(error.code, code);
         if (status === 429) assert.equal(error.retryAfterMs, 2000);
@@ -100,7 +112,7 @@ describe('Gemini HTTP adapter', { timeout: 5000 }, () => {
     `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ functionCall: { name: 'forbidden' } }] }, finishReason: 'STOP' }] })}\n\n`]) {
     it('rejects malformed, incomplete, unsafe or oversized provider data without completion', async () => {
       const events: LLMStreamEvent[] = [];
-      await assert.rejects(async () => { for await (const e of new GeminiProvider(async () => providerResponse(stream)).streamText(request(), credential)) events.push(e); }, { code: 'PROVIDER_FAILURE' });
+      await assert.rejects(async () => { for await (const e of new GeminiProvider(async () => providerResponse(stream)).streamText(request(), credential, accounting)) events.push(e); }, { code: 'PROVIDER_FAILURE' });
       assert.ok(!events.some((e) => e.type === 'completed' || e.type === 'usage'));
       assert.ok(!JSON.stringify(events).includes('blocked'));
     });
@@ -117,7 +129,7 @@ describe('Gemini HTTP adapter', { timeout: 5000 }, () => {
     const abort = new AbortController(); let providerSignal: AbortSignal | undefined;
     const events: LLMStreamEvent[] = [];
     const provider = new GeminiProvider(async (_url, init) => { providerSignal = init.signal as AbortSignal; return providerResponse(); });
-    await assert.rejects(async () => { for await (const event of provider.streamText(request(abort.signal), credential)) { events.push(event); abort.abort(); } }, { code: 'LLM_CANCELLED' });
+    await assert.rejects(async () => { for await (const event of provider.streamText(request(abort.signal), credential, accounting)) { events.push(event); abort.abort(); } }, { code: 'LLM_CANCELLED' });
     assert.equal(providerSignal!.aborted, true);
     assert.deepEqual(events, [{ type: 'text.delta', text: 'Hello' }]);
   });
@@ -135,6 +147,19 @@ describe('Gemini HTTP adapter', { timeout: 5000 }, () => {
       assert.ok(!(err as Error).message.includes('PRIVATE_PROMPT')); assert.ok(!JSON.stringify(err).includes(key)); return true;
     });
   });
+  it('fails closed before platform dispatch when the durable reservation database is unavailable', async () => {
+    let calls = 0;
+    const unavailablePool = { connect: async () => { throw new Error('database offline'); } } as unknown as import('pg').Pool;
+    const usage = new ChatUsageRepository(unavailablePool, { perUser: 20, platform: 200 });
+    const provider = new GeminiProvider(async () => { calls++; return providerResponse(); });
+    await assert.rejects(async () => {
+      for await (const _event of provider.streamText(request(), credential, {
+        beforeAttempt: (maxOutputTokens) => usage.recordAttempt('owner', 'generation', 'platform', maxOutputTokens),
+        observeUsage: () => {},
+      })) { /* drain */ }
+    }, { code: 'DEMO_PROVIDER_BUDGET_UNAVAILABLE' });
+    assert.equal(calls, 0);
+  });
 });
 
 describe('Server-only Chat provider bootstrap', () => {
@@ -148,15 +173,15 @@ describe('Server-only Chat provider bootstrap', () => {
   it('fails closed on missing/invalid key, model, limit, endpoint and enable flag without echoing secrets', () => {
     for (const bad of [{ CHAT_ENABLED: 'true' }, { GEMINI_API_KEY: key }, { CHAT_MODEL_ID },
       { ...env, GEMINI_API_KEY: 'bad\nkey' }, { ...env, CHAT_MODEL_ID: 'fake-model' },
-      { ...env, CHAT_MAX_OUTPUT_TOKENS: '2049' }, { ...env, CHAT_MAX_OUTPUT_TOKENS: '0' }, { ...env, CHAT_MAX_OUTPUT_TOKENS: '1.5' },
+      { ...env, CHAT_MAX_OUTPUT_TOKENS: '1025' }, { ...env, CHAT_MAX_OUTPUT_TOKENS: '2049' }, { ...env, CHAT_MAX_OUTPUT_TOKENS: '0' }, { ...env, CHAT_MAX_OUTPUT_TOKENS: '1.5' },
       { ...env, GEMINI_BASE_URL: 'https://invalid.example' }, { ...env, CHAT_ENABLED: 'yes' }]) {
       assert.throws(() => loadChatConfig(bad, false), (err: unknown) => { assert.ok(!(err as Error).message.includes(key)); return true; });
     }
   });
   it('maps the public alias to exactly the server model without HTTP I/O during resolution', async () => {
     let calls = 0;
-    const engine = createChatEngine(loadChatConfig(env, true), async () => { calls++; return providerResponse(); })!;
-    const prepared = engine.prepareStream(request());
+      const engine = createChatEngine(loadChatConfig(env, true), async () => { calls++; return providerResponse(); })!;
+    const prepared = engine.prepareStream(request(), undefined, accounting);
     assert.deepEqual(prepared.identity, { providerId: 'gemini', modelId: CHAT_MODEL_ID });
     assert.equal(calls, 0);
     for await (const _event of prepared.stream) { /* normalized adapter */ }
@@ -172,7 +197,7 @@ describe('Server-only Chat provider bootstrap', () => {
     registry.registerAdapter(new GeminiProvider(async () => providerResponse()));
     registry.registerAlias({ alias: 'giga-chat-default', providerId: 'gemini', modelId: CHAT_MODEL_ID, requiredCapabilities: ['streaming'] });
     const engine = new LLMEngine(registry, credential);
-    const prepared = engine.prepareStream(request());
+    const prepared = engine.prepareStream(request(), undefined, accounting);
     // Simulate trusted server-side alias reconfiguration after resolution.
     const config = registry.resolve('giga-chat-default').config as { modelId: string };
     config.modelId = 'future-reviewed-model';

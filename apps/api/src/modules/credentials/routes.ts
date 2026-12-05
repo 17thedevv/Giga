@@ -5,6 +5,7 @@ import { createAuthMiddleware } from '../auth/auth-middleware.js';
 import { ValidationError } from '../auth/auth-validation.js';
 import { validateUuid } from '../conversations/conversations-validation.js';
 import type { ChatCredentialsService } from './service.js';
+import type { ChatUsageResponse } from '../../../../../packages/contracts/chat.js';
 
 function object(body: unknown, fields: string[]): Record<string, unknown> {
   if (!body || typeof body !== 'object' || Array.isArray(body)
@@ -18,7 +19,8 @@ async function json(request: { text(): Promise<string> }, fields: string[], opti
   return object(body, fields);
 }
 
-export function createCredentialRoutes(service: ChatCredentialsService, auth: AuthService): Hono {
+export function createCredentialRoutes(service: ChatCredentialsService, auth: AuthService,
+  readUsage?: (ownerId: string) => Promise<ChatUsageResponse>): Hono {
   const router = new Hono();
   const authenticate = createAuthMiddleware(auth);
   const limit = bodyLimit({ maxSize: 2048, onError: () => { throw new ValidationError('Request body is too large'); } });
@@ -27,6 +29,7 @@ export function createCredentialRoutes(service: ChatCredentialsService, auth: Au
   for (const path of ['/provider-credentials', '/provider-credentials/*', '/chat-credential-preference']) {
     router.use(path, authenticate, limit, noStore);
   }
+  if (readUsage) router.get('/chat-usage', noStore, authenticate, async (c) => c.json(await readUsage(c.get('user').id)));
   router.get('/provider-credentials', async (c) => c.json({ items: await service.list(c.get('user').id) }));
   router.post('/provider-credentials', async (c) => {
     const body = await json(c.req, ['provider', 'apiKey']);

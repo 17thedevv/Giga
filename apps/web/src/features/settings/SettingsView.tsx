@@ -13,9 +13,14 @@ import { DeleteCredentialModal } from './DeleteCredentialModal.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { SpinnerIcon, SettingsIcon, KeyIcon, RefreshCwIcon } from '../../components/Icons.js';
+import { useAuth } from '../../app/context/AuthContext.js';
+import { useTheme } from '../../app/context/ThemeContext.js';
+import { Link } from '../../app/router.js';
 
 export const SettingsView: React.FC = () => {
   const { mode } = useApiMode();
+  const { user } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const activeModeRef = useRef(mode);
   const isMountedRef = useRef(true);
 
@@ -433,6 +438,22 @@ export const SettingsView: React.FC = () => {
             Configure model providers, API credentials, and Chat runtime preferences.
           </p>
         </div>
+
+        {user && (
+          <section className="g-account-settings" aria-labelledby="account-settings-heading">
+            <h2 id="account-settings-heading">Account</h2>
+            <dl>
+              <dt>Display name</dt><dd>{user.displayName}</dd>
+              <dt>Email</dt><dd>{user.email}</dd>
+            </dl>
+            <div className="g-account-settings-actions">
+              <Button size="sm" variant="outline" onClick={toggleTheme}>
+                Switch to {theme === 'dark' ? 'light' : 'dark'} theme
+              </Button>
+              <Link to="/personalization">Personalization</Link>
+            </div>
+          </section>
+        )}
 
         {/* Settings Navigation Tabs */}
         <div

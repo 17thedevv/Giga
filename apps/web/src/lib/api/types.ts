@@ -1,3 +1,5 @@
+import type { ChatCredentialMode } from '../../../../../packages/contracts/chat.js';
+
 export type ID = string;
 export type ISODateTime = string;
 
@@ -328,7 +330,7 @@ export interface UpdatePreferencesDto {
 
 export type ProviderType = 'gemini';
 export type CredentialStatus = 'unverified' | 'valid' | 'invalid';
-export type ChatCredentialMode = 'platform' | 'byok';
+export type { ChatCredentialMode, ChatUsageResponse, DemoProviderBudgetAvailability, PlatformAvailability } from '../../../../../packages/contracts/chat.js';
 
 export interface ProviderCredential {
   readonly id: string;

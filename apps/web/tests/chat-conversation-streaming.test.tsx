@@ -11,7 +11,9 @@ import {
   validateChatStreamEvent,
   SseValidationError,
 } from '../src/lib/api/sse-parser.js';
-import type { Conversation, Message, ChatGeneration } from '../src/lib/api/types.js';
+import type { Conversation, Message, ChatGeneration, ModelMetadata } from '../src/lib/api/types.js';
+
+const testModel: ModelMetadata = { id: 'giga-chat-default', capabilities: ['text', 'streaming'], reasoning: { supported: false, efforts: [] } };
 
 describe('17T-33 — GigaChat Conversation & Streaming UI Tests', () => {
   beforeEach(() => {
@@ -28,6 +30,8 @@ describe('17T-33 — GigaChat Conversation & Streaming UI Tests', () => {
       email: 'trangthu@demo.giga.dev',
       displayName: 'Tráng A Thư',
     });
+    vi.spyOn(realApiClient, 'listModels').mockResolvedValue({ models: [testModel] });
+    vi.spyOn(realApiClient, 'listSkills').mockResolvedValue({ items: [], nextCursor: null });
   });
 
   afterEach(() => {
@@ -302,8 +306,9 @@ describe('17T-33 — GigaChat Conversation & Streaming UI Tests', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText(/Neon Database pool connection failed/i)).toBeDefined();
+        expect(screen.getByText(/Chat could not reach the service/i)).toBeDefined();
       });
+      expect(document.body.textContent).not.toContain('Neon Database pool connection failed');
 
       // Invariant: MUST NOT fallback silently to mockDataAdapter
       expect(mockListSpy).not.toHaveBeenCalled();
@@ -956,7 +961,7 @@ describe('17T-33 — GigaChat Conversation & Streaming UI Tests', () => {
       // Cancel error must be visibly displayed in error banner
       await waitFor(() => {
         expect(
-          screen.getByText(/Backend cancel service is temporarily unavailable/i)
+          screen.getByText(/Chat is temporarily unavailable/i)
         ).toBeDefined();
       });
 

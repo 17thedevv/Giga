@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Message } from '../../lib/api/types.js';
 import { CopyIcon, CheckIcon, RefreshCwIcon } from '../../components/Icons.js';
 import { sanitizeUntrustedText } from '../../lib/security/untrusted-content.js';
+import { SafeMarkdown } from './SafeMarkdown.js';
 
 interface MessageBubbleProps {
   message: Message;
@@ -17,13 +18,23 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   canRegenerate = true,
 }) => {
   const isUser = message.role === 'user';
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const safeContent = sanitizeUntrustedText(message.content);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(safeContent);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  useEffect(() => () => {
+    if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+  }, []);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(safeContent);
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
+    if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+    copyTimeoutRef.current = setTimeout(() => setCopyState('idle'), 1800);
   };
 
   return (
@@ -63,7 +74,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           boxShadow: 'var(--giga-shadow-sm, 0 1px 2px rgba(0,0,0,0.05))',
         }}
       >
-        {safeContent}
+        {isUser || isStreaming ? safeContent : <SafeMarkdown content={safeContent} />}
         {isStreaming && (
           <span
             style={{
@@ -99,8 +110,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             title="Copy message content"
             aria-label="Copy message content"
           >
-            {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-            <span>{copied ? 'Copied' : 'Copy'}</span>
+            {copyState === 'copied' ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+            <span>{copyState === 'copied' ? 'Copied' : copyState === 'failed' ? 'Copy failed' : 'Copy'}</span>
           </button>
 
           {onRegenerate && (

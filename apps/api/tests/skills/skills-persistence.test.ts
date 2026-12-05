@@ -2,7 +2,15 @@ import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDatabase, migrationsSupportedByTestDatabase, type TestDbInstance } from '../test-db-helper.js';
 import { UserRepository } from '../../src/db/repositories/user-repository.js';
-import { runMigrations, getAppliedMigrationVersions, MIGRATIONS, type Migration } from '../../src/db/migrate.js';
+import {
+  CHAT_SCHEMA_MIGRATION_VERSION,
+  CHAT_USAGE_COUNTERS_MIGRATION_VERSION,
+  RUNTIME_ACL_MIGRATION_VERSION,
+  runMigrations,
+  getAppliedMigrationVersions,
+  MIGRATIONS,
+  type Migration,
+} from '../../src/db/migrate.js';
 import {
   PostgresSkillStorage,
   PostgresUserPreferencesStorage,
@@ -896,6 +904,10 @@ describe('Skills PostgreSQL Persistence — Integration Tests', () => {
     await testDb.pool.query('DELETE FROM schema_migrations WHERE version = 8;');
     // Recreating chat_generations also removes migration 010's column and trigger.
     await testDb.pool.query('DELETE FROM schema_migrations WHERE version = 10;');
+    // Recreating chat_generations also removes the runtime grants and v018/v019 columns.
+    for (const version of [RUNTIME_ACL_MIGRATION_VERSION, CHAT_SCHEMA_MIGRATION_VERSION, CHAT_USAGE_COUNTERS_MIGRATION_VERSION]) {
+      await testDb.pool.query('DELETE FROM schema_migrations WHERE version = $1;', [version]);
+    }
     await testDb.pool.query('DROP TABLE IF EXISTS messages CASCADE;');
     await testDb.pool.query('DROP TABLE IF EXISTS conversations CASCADE;');
     if (testDb.isMemory) {

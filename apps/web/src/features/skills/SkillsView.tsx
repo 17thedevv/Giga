@@ -139,7 +139,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
       await loadSkills();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to install skill.';
-      alert(`Install error: ${msg}`);
+      setErrorMsg(`Could not install skill. ${msg}`);
     }
   };
 
@@ -163,7 +163,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
       await loadSkills();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to update skill status.';
-      alert(`Status update error: ${msg}`);
+      setErrorMsg(`Could not update skill status. ${msg}`);
     }
   };
 
@@ -295,7 +295,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
       await loadSkills();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to delete skill.';
-      alert(`Delete error: ${msg}`);
+      setErrorMsg(`Could not delete skill. ${msg}`);
     } finally {
       setIsDeleting(false);
     }

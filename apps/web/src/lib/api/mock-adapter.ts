@@ -413,7 +413,7 @@ export class MockDataAdapter {
   }
 
   // Conversations
-  async listConversations(): Promise<{ items: Conversation[]; nextCursor: string | null }> {
+  async listConversations(_options?: { limit?: number; cursor?: string }): Promise<{ items: Conversation[]; nextCursor: string | null }> {
     await this.delay(150);
     return { items: [...this.conversations], nextCursor: null };
   }
@@ -445,6 +445,15 @@ export class MockDataAdapter {
     this.conversations.unshift(newConv);
     this.messages[id] = [];
     return { conversation: newConv };
+  }
+
+  async renameConversation(id: string, title: string): Promise<{ conversation: Conversation }> {
+    await this.delay(100);
+    const conversation = this.conversations.find((item) => item.id === id);
+    if (!conversation) throw new Error('Conversation not found');
+    const updated = { ...conversation, title: title.trim(), updatedAt: new Date().toISOString() };
+    this.conversations = this.conversations.map((item) => item.id === id ? updated : item);
+    return { conversation: updated };
   }
 
   async deleteConversation(id: string): Promise<void> {
@@ -507,7 +516,7 @@ export class MockDataAdapter {
 
   async streamMessage(
     conversationId: string, content: string, onEvent: (event: ChatStreamEvent) => void,
-    options?: { signal?: AbortSignal; idempotencyKey?: string; modelId?: string; reasoningEffort?: ReasoningEffort }
+    options?: { signal?: AbortSignal; idempotencyKey?: string; modelId?: string; reasoningEffort?: ReasoningEffort; skillIds?: string[] }
   ): Promise<void> {
     const user = await this.addMessage(conversationId, 'user', content);
     return this.runMockGeneration(conversationId, user.id, 'new_prompt', content, onEvent, options);
@@ -516,7 +525,7 @@ export class MockDataAdapter {
   async streamVariant(
     conversationId: string, userMessageId: string, action: 'retry' | 'regenerate',
     onEvent: (event: ChatStreamEvent) => void,
-    options?: { signal?: AbortSignal; idempotencyKey?: string; modelId?: string; reasoningEffort?: ReasoningEffort }
+    options?: { signal?: AbortSignal; idempotencyKey?: string; modelId?: string; reasoningEffort?: ReasoningEffort; skillIds?: string[] }
   ): Promise<void> {
     const user = (this.messages[conversationId] || []).filter(m => m.role === 'user').at(-1);
     if (!user || user.id !== userMessageId) throw new Error('Only the latest turn can be retried or regenerated');
@@ -526,7 +535,7 @@ export class MockDataAdapter {
   private async runMockGeneration(
     conversationId: string, userMessageId: string, action: 'new_prompt' | 'retry' | 'regenerate',
     content: string, onEvent: (event: ChatStreamEvent) => void,
-    options?: { signal?: AbortSignal; modelId?: string; reasoningEffort?: ReasoningEffort }
+    options?: { signal?: AbortSignal; modelId?: string; reasoningEffort?: ReasoningEffort; skillIds?: string[] }
   ): Promise<void> {
     const id = 'mock_' + crypto.randomUUID();
     let generation: ChatGeneration & { action: typeof action } = {

@@ -37,7 +37,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(null);
       setIsLoading(false);
       setError(null);
-      setSessionExpired(false);
+      setSessionExpired(true);
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, invalidateSession);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, invalidateSession);

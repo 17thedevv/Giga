@@ -4,7 +4,7 @@ import { createApp } from './create-app.js';
 import { loadConfig, type AppConfig } from './config.js';
 import { closeDatabasePool, createDatabasePool } from '../db/client.js';
 import { logSystemEvent } from './observability.js';
-import { RUNTIME_ACL_MIGRATION_VERSION, runMigrations } from '../db/migrate.js';
+import { REQUIRED_RUNTIME_MIGRATION_VERSIONS, runMigrations } from '../db/migrate.js';
 import { findMissingRuntimeTablePrivilege } from '../db/runtime-privileges.js';
 import { createChatEngine } from '../modules/llm/chat-bootstrap.js';
 import type { ProviderTransport } from '../modules/llm/providers/gemini/gemini-provider.js';
@@ -77,13 +77,15 @@ export async function startServer(options: StartServerOptions = {}): Promise<{
         throw new Error('Database startup validation failed: public.schema_migrations table does not exist.');
       }
 
-      // 2. Both migration entry points must apply the runtime ACL migration before serving.
+      // 2. Both migration entry points must apply the runtime ACL and Chat schema before serving.
       const versionCheck = await pool.query<{ version: number }>(
-        'SELECT version FROM public.schema_migrations WHERE version = $1',
-        [RUNTIME_ACL_MIGRATION_VERSION],
+        'SELECT version FROM public.schema_migrations WHERE version = ANY($1::int[])',
+        [REQUIRED_RUNTIME_MIGRATION_VERSIONS],
       );
-      if (!versionCheck.rows.length) {
-        throw new Error(`Database startup validation failed: required migration version ${RUNTIME_ACL_MIGRATION_VERSION} is not applied.`);
+      const appliedVersions = new Set(versionCheck.rows.map(({ version }) => version));
+      const missingVersion = REQUIRED_RUNTIME_MIGRATION_VERSIONS.find(version => !appliedVersions.has(version));
+      if (missingVersion !== undefined) {
+        throw new Error(`Database startup validation failed: required migration version ${missingVersion} is not applied.`);
       }
 
       // 3. Fail-closed check: runtime privileges on schema_migrations and public schema

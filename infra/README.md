@@ -4,7 +4,9 @@ Deployment definitions and operational configuration for Giga.
 
 The root `compose.yaml` provides the local IaaS-ready Nginx/Web/API/PostgreSQL
 stack. Follow the [local Docker runbook](../docs/cloud/runbooks/IAAS_LOCAL_DOCKER_V0.1.md)
-for generated configuration, role separation, startup and recovery. The existing
+for local generated configuration, role separation, startup and recovery, or the
+[DigitalOcean Droplet runbook](../docs/cloud/runbooks/DO_DROPLET_DEPLOY_V1.md)
+for prepared public HTTPS Cloud Demo v1 deployment. The existing
 developer database below remains a separate workflow.
 
 - `docker/`: container definitions and local developer environments.

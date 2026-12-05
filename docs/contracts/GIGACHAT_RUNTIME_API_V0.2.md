@@ -2,6 +2,13 @@
 
 > **DRAFT, NOT FROZEN.** Product design accepted on 2026-10-13; exact endpoints, DTOs, new SSE event types and browser compatibility still require Trà/Thư review. Tracking [17T-25](https://linear.app/17thedev/issue/17T-25/specify-gigachat-runtime-and-shared-llm-engine-v02). Read [Runtime](../architecture/GIGACHAT_RUNTIME_V0.2.md), [LLM Engine](../architecture/LLM_ENGINE_V0.1.md), [API v0.1](API_CONTRACT_V0.1.md) and ADR-001.
 
+**Release implementation snapshot (2026-11-29):** The integration candidate now contains
+the prompt and variant SSE routes, GET reconciliation, durable Stop, cursor-backed
+conversation history, optional Chat skill selection, and admission limits. The issue
+sections below retain the original design history; the concrete current route summary is
+in [API Contract v0.1](API_CONTRACT_V0.1.md). These implementation changes have not passed
+joint compatibility review or deployed-browser validation, and API v1 remains DRAFT.
+
 ## Model reasoning capability candidate — 17T-41
 
 **DRAFT; Thư compatibility review pending.** Tracking [17T-41](https://linear.app/17thedev/issue/17T-41).
@@ -33,16 +40,18 @@ Read [ADR-007](../decisions/ADR-007-model-reasoning-capability.md).
    Returns only registered aliases eligible for Chat streaming. Disabled Chat returns an
    empty list. The response contains no native model IDs, provider configuration or URLs.
 2. **Streaming Prompt:** `POST /api/v1/conversations/:id/messages:stream`
-   Accepts `{ content: string, modelId?: string, reasoningEffort?: 'low' | 'medium' | 'high' }`.
+   Accepts `{ content: string, modelId?: string, reasoningEffort?: 'low' | 'medium' | 'high', skillIds?: UUID[] }`.
 3. **Streaming Variant:** `POST /api/v1/conversations/:id/generations:stream`
-   Accepts `{ userMessageId: UUID, action: 'retry' | 'regenerate', modelId?: string, reasoningEffort?: 'low' | 'medium' | 'high' }`.
+   Accepts `{ userMessageId: UUID, action: 'retry' | 'regenerate', modelId?: string, reasoningEffort?: 'low' | 'medium' | 'high', skillIds?: UUID[] }`.
 4. **Generation Inspection:** `GET /api/v1/conversations/:id/generations/:generationId`
    Response includes `reasoningEffort?: 'low' | 'medium' | 'high'`.
 5. **Turn Variants:** `GET /api/v1/conversations/:id/messages/:userMessageId/generations`
    Response `items` array entries include `reasoningEffort?: 'low' | 'medium' | 'high'`.
 
-The selected alias and its advertised capabilities are authoritative for both admission
-routes. Unsupported effort returns 400 `VALIDATION_ERROR` before generation persistence or
+For both admission routes, `skillIds` is optional, contains at most three unique UUIDs,
+and resolves only to the authenticated owner's installed, enabled Chat skills. No skill is
+implicitly selected. The selected alias and its advertised capabilities are authoritative
+for both admission routes. Unsupported effort returns 400 `VALIDATION_ERROR` before generation persistence or
 provider invocation. Omission selects that generation's model default independently; Retry
 and Regenerate do not inherit a previous attempt's override. Explicit normalized effort is
 both the requested and effective Giga policy: adapters must map it exactly or reject it.
@@ -62,8 +71,9 @@ and requires valid provider/model configuration, or explicit CHAT_ENABLED=false.
 rows remain null. Public DTOs, alias validation, errors, SSE order and usage exposure are
 unchanged. Provider-reported usage stays internal and is not a new REST/SSE billing surface.
 
-**DRAFT; Thư compatibility review pending.** This additive candidate resolves the
-transport/variant gate for 17T-35, building on 17T-32/34 and consumed by 17T-33.
+**Implemented on the release candidate; compatibility review pending.** This additive
+candidate resolves the transport/variant gate for 17T-35, building on 17T-32/34 and
+consumed by 17T-33.
 No plain creation-plus-polling transport is implemented.
 
 | Old behavior | Candidate behavior | Consumers / compatibility / evidence |
@@ -74,7 +84,8 @@ No plain creation-plus-polling transport is implemented.
 | Prompt/cancel key namespace | Extend with retry/regenerate operation identity | Same key cannot change action, target, conversation or payload |
 
 POST accepts strict JSON `{userMessageId: UUID, action: 'retry' | 'regenerate', modelId?:
-'giga-chat-default'}`. Omitted modelId equals explicit default. Unknown fields (including
+'giga-chat-default', reasoningEffort?, skillIds?: UUID[]}`. Omitted modelId equals explicit default.
+`skillIds` follows the three-item Chat skill selection rules above. Unknown fields (including
 source generation IDs), malformed UUIDs/actions/keys/JSON, unsupported models and bodies
 over 100,000 bytes return 400 `VALIDATION_ERROR`. Required Idempotency-Key uses the
 existing 1–128 ASCII policy. Session, strict Origin/CSRF, owner authorization and 503
@@ -259,9 +270,12 @@ Candidate details under review:
 - Every connected stream emits one started, zero or more deltas, and one completed or
   failed terminal event. A post-header error emits diagnostic `stream.error` immediately
   before `message.failed`; both include `{messageId,generationId,error:{code,message}}`.
-  Error text is fixed and redacted. Candidate safe codes are `GENERATION_FAILED`,
-  `UPSTREAM_ERROR`, `GENERATION_TIMEOUT`, `OUTPUT_LIMIT`, `INTERRUPTED` and
-  `SERVICE_UNAVAILABLE`. Raw provider errors never appear in SSE/GET.
+  Error text is fixed and redacted. Candidate safe codes include `GENERATION_FAILED`,
+  `UPSTREAM_ERROR`, `GENERATION_TIMEOUT`, `OUTPUT_LIMIT`, `INTERRUPTED`,
+  `SERVICE_UNAVAILABLE`, `PROVIDER_RATE_LIMIT`, `PROVIDER_UNAVAILABLE` and
+  `PROVIDER_TIMEOUT`. These provider codes classify known safe failure categories;
+  raw provider responses never appear in SSE/GET. Their inclusion remains a DRAFT
+  compatibility candidate for joint review before any API freeze.
 - Completion commits assistant insertion + generation state atomically before emitting
   `message.completed`. A terminal write failure cannot downgrade completed DB state.
   A disconnect may prevent terminal delivery; GET is authoritative.
@@ -286,7 +300,7 @@ No deployed-browser or contract-freeze approval is implied.
 
 | Existing DRAFT | Proposed behavior | Impact |
 |---|---|---|
-| POST /api/v1/conversations/:id/messages:stream | Same route; request still content/modelId; add Idempotency-Key header | A new required header is breaking for draft mock clients; agree before implementation |
+| POST /api/v1/conversations/:id/messages:stream | Same route; content/modelId/reasoningEffort and optional skillIds; require Idempotency-Key | Existing implementations use the required header; draft clients need compatibility review |
 | message.started/delta/completed | Preserve event names and required existing fields; optionally include generationId | Additive only if client tolerates unknown fields |
 | stream.error then close | stream.error diagnostic followed by message.failed terminal; message.stopped for stop | **New event names require review and fixtures** |
 | No stop/reconcile API | Add GET generation status and POST cancel | Additive routes |
@@ -299,10 +313,10 @@ Auth and Agent API are unaffected. The canonical public v1 remains **DRAFT** und
 
 | Method | Path | Request | Result |
 |---|---|---|---|
-| POST | /api/v1/conversations/:id/messages:stream | JSON {content,modelId?}; Idempotency-Key | 200 text/event-stream |
+| POST | /api/v1/conversations/:id/messages:stream | JSON {content,modelId?,reasoningEffort?,skillIds?}; Idempotency-Key | 200 text/event-stream |
 | GET | /api/v1/conversations/:id/generations/:generationId | none | 200 {generation} |
 | POST | /api/v1/conversations/:id/generations/:generationId/cancel | empty; Idempotency-Key | 202 {generation} means stop requested, not necessarily finished |
-| POST | /api/v1/conversations/:id/generations:stream | JSON {userMessageId,action:'retry' or 'regenerate',modelId?}; Idempotency-Key | 200 text/event-stream; 17T-35 DRAFT candidate above |
+| POST | /api/v1/conversations/:id/generations:stream | JSON {userMessageId,action:'retry' or 'regenerate',modelId?,reasoningEffort?,skillIds?}; Idempotency-Key | 200 text/event-stream |
 | GET | /api/v1/conversations/:id/messages/:userMessageId/generations | none | 200 ChatTurnVariants; latest turn only |
 | GET | /api/v1/models | none | Optional MVP discovery; server allowlisted aliases only |
 

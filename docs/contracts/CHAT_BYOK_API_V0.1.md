@@ -41,17 +41,23 @@ pagination is needed. A selected deleted key yields `{mode:"byok",credentialId:n
 saving a replacement while BYOK is selected rebinds that preference to the new ID.
 Newly saved keys are unverified and may be used without a separate validation call.
 
-Validation 401/403 returns metadata with `status=invalid`. Transient failures
+Validation 401/403 or a structured Google `400 API_KEY_INVALID` returns metadata
+with `status=invalid`. Transient failures
 return 429 `PROVIDER_RATE_LIMIT` or 503 `PROVIDER_UNAVAILABLE`, retaining status and
 recording attempt time. Disabled encryption/decryption failures return 503
 `CHAT_CREDENTIAL_UNAVAILABLE`. Response envelopes use the common `{error:{code,message}}`.
 
 For Chat generation failures after stream start, the existing `stream.error` then
-`message.failed` events retain the same generic safe message. Additive BYOK codes:
-`CHAT_CREDENTIAL_UNAVAILABLE`, `BYOK_CREDENTIAL_INVALID`, `PROVIDER_RATE_LIMIT`,
-`PROVIDER_UNAVAILABLE`, `PROVIDER_TIMEOUT`. No raw provider response is included.
-The public alias remains `giga-chat-default`. Source selection occurs once at
-provider invocation; each Retry/Regenerate resolves current preference again.
+`message.failed` events retain the same fixed, redacted message. Safe provider
+classifications apply to both platform and BYOK requests: `PROVIDER_RATE_LIMIT`,
+`PROVIDER_UNAVAILABLE`, and `PROVIDER_TIMEOUT`. BYOK also uses
+`CHAT_CREDENTIAL_UNAVAILABLE` and `BYOK_CREDENTIAL_INVALID`. No raw provider
+response is included. These error-code additions remain a DRAFT compatibility
+candidate pending joint review; API v1 is not frozen.
+The public alias remains `giga-chat-default`. The
+[17T-93 Giga Key candidate](API_CONTRACT_V0.1.md#giga-key-usage-candidate) fixes the mode
+at admission, then resolves the matching credential at provider invocation.
+Each new Retry or Regenerate admits against the then-current selection.
 
 | Old behavior | Candidate behavior | Clients / compatibility | Evidence |
 |---|---|---|---|

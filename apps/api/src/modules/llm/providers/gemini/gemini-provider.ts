@@ -1,7 +1,8 @@
 import type { GeminiKeyPool } from '../../gemini-key-pool.js';
-import type { ProviderAdapter } from '../../adapter.js';
+import { geminiCredentialRejected } from './credential-response.js';
+import type { ProviderAdapter, StreamAccounting } from '../../adapter.js';
 import type { ProviderCredential } from '../../provider-credential.js';
-import { BYOKCredentialInvalidError, BYOKProviderError } from '../../errors.js';
+import { BYOKCredentialInvalidError, BYOKProviderError, DemoProviderBudgetUnavailableError, DemoProviderBudgetExhaustedError } from '../../errors.js';
 import { LLMCancelledError, ProviderFailureError, ProviderRateLimitError, ProviderTimeoutError, ProviderUnavailableError } from '../../errors.js';
 import type { Capability, FinishReason, LLMStreamEvent, LLMUsage, ModelReasoningConfig, ModelResult, ReasoningEffort, ResolvedLLMRequest } from '../../types.js';
 
@@ -136,7 +137,7 @@ export class GeminiProvider implements ProviderAdapter {
     }
   }
 
-  async *streamText(req: ResolvedLLMRequest, credential?: ProviderCredential): AsyncIterable<LLMStreamEvent> {
+  async *streamText(req: ResolvedLLMRequest, credential?: ProviderCredential, accounting?: StreamAccounting): AsyncIterable<LLMStreamEvent> {
     const controller = new AbortController();
     const abort = (): void => controller.abort();
     req.signal.addEventListener('abort', abort, { once: true });
@@ -149,11 +150,27 @@ export class GeminiProvider implements ProviderAdapter {
     try {
       if (controller.signal.aborted) throw new LLMCancelledError();
       if (!credential || credential.providerId !== this.providerId || (credential.source === 'user' && req.caller !== 'chat')) throw failure();
-      if (req.providerId !== this.providerId || req.modelId !== CHAT_MODEL_ID || !Number.isInteger(req.maxOutputTokens) || req.maxOutputTokens < 1 || req.maxOutputTokens > 2048) throw failure();
+      if (req.providerId !== this.providerId || req.modelId !== CHAT_MODEL_ID || !Number.isInteger(req.maxOutputTokens) || req.maxOutputTokens < 1 || req.maxOutputTokens > 1024) throw failure();
       const system = req.messages.filter((m) => m.role === 'system');
       const thinkingConfig = this.mapReasoningEffort(req.reasoningEffort, req.modelId);
-      const send: ProviderTransport = credential.source === 'platform' && this.platformPool
-        ? (url, init) => this.platformPool!.request(this.transport, url, init) : this.transport;
+      const platform = credential.source === 'platform';
+      if (platform && !accounting) throw new DemoProviderBudgetUnavailableError();
+      const transport: ProviderTransport = accounting ? async (url, init) => {
+        controller.signal.throwIfAborted();
+        await accounting.beforeAttempt(req.maxOutputTokens);
+        controller.signal.throwIfAborted();
+        return this.transport(url, init);
+      } : this.transport;
+      const pool = platform ? this.platformPool : undefined;
+      const beforePlatformAttempt = async (): Promise<void> => {
+        if (!accounting) throw new DemoProviderBudgetUnavailableError();
+        await accounting.beforeAttempt(req.maxOutputTokens);
+      };
+      const send: ProviderTransport = pool
+        ? (url, init) => pool.request(this.transport, url, init, beforePlatformAttempt)
+        : platform
+          ? async (url, init) => { await beforePlatformAttempt(); return this.transport(url, init); }
+          : transport;
       const pending = send(GEMINI_CHAT_ENDPOINT, {
         method: 'POST', redirect: 'error', signal: controller.signal,
         headers: { ...credential.transportHeaders(), 'Content-Type': 'application/json', Accept: 'text/event-stream' },
@@ -169,8 +186,12 @@ export class GeminiProvider implements ProviderAdapter {
       const response = await abortable(pending, controller.signal);
       if (controller.signal.aborted) { void response.body?.cancel().catch(() => {}); throw new LLMCancelledError(); }
       if (!response.ok) {
-        void response.body?.cancel().catch(() => {}); // Provider error bodies never reach logs/errors.
-        if ((response.status === 401 || response.status === 403) && credential.source === 'user') throw new BYOKCredentialInvalidError();
+        const rejected = pool ? response.status === 403 : await geminiCredentialRejected(response, controller.signal);
+        void response.body?.cancel().catch(() => {}); // Provider error data stays at the transport boundary.
+        if (rejected) {
+          if (credential.source === 'user') throw new BYOKCredentialInvalidError();
+          throw new ProviderUnavailableError('Platform provider access is unavailable');
+        }
         if (response.status === 429) throw new ProviderRateLimitError('Provider rate limit reached', retryAfter(response.headers.get('retry-after')));
         if (response.status >= 500) throw new ProviderUnavailableError('Provider is temporarily unavailable');
         throw new ProviderFailureError('Provider rejected the request');
@@ -185,7 +206,11 @@ export class GeminiProvider implements ProviderAdapter {
         const row = object(JSON.parse(frame));
         if (row.error || (row.promptFeedback && object(row.promptFeedback).blockReason)) throw failure();
         const currentUsage = usage(row.usageMetadata);
-        if (currentUsage) reported = currentUsage; // Metadata is cumulative, never summed per chunk.
+        if (currentUsage) {
+          // Metadata is cumulative, never summed per chunk. Keep the last observation even on failure.
+          reported = currentUsage;
+          accounting?.observeUsage(currentUsage);
+        }
         if (currentUsage && (row.candidates === undefined || (Array.isArray(row.candidates) && row.candidates.length === 0))) continue;
         if (!Array.isArray(row.candidates) || row.candidates.length !== 1 || reason) throw failure();
         const candidate = object(row.candidates[0]);
@@ -219,6 +244,7 @@ export class GeminiProvider implements ProviderAdapter {
       }
       if (timedOut) throw new ProviderTimeoutError('Provider request deadline exceeded');
       if (error instanceof BYOKCredentialInvalidError) throw new BYOKCredentialInvalidError();
+      if (error instanceof DemoProviderBudgetExhaustedError || error instanceof DemoProviderBudgetUnavailableError) throw error;
       if (error instanceof ProviderRateLimitError) throw new ProviderRateLimitError('Provider rate limit reached',
         error.retryAfterMs === undefined ? undefined : Math.max(0, Math.min(60000, error.retryAfterMs)));
       if (error instanceof ProviderUnavailableError) throw new ProviderUnavailableError('Provider is temporarily unavailable');
@@ -230,9 +256,9 @@ export class GeminiProvider implements ProviderAdapter {
     }
   }
 
-  async generateText(req: ResolvedLLMRequest, credential?: ProviderCredential): Promise<ModelResult> {
+  async generateText(req: ResolvedLLMRequest, credential?: ProviderCredential, accounting?: StreamAccounting): Promise<ModelResult> {
     let text = ''; let reported: LLMUsage | undefined;
-    for await (const event of this.streamText(req, credential)) {
+    for await (const event of this.streamText(req, credential, accounting)) {
       if (event.type === 'text.delta') text += event.text;
       else if (event.type === 'usage') reported = { source: event.source, ...(event.inputTokens === undefined ? {} : { inputTokens: event.inputTokens }), ...(event.outputTokens === undefined ? {} : { outputTokens: event.outputTokens }) };
       else if (event.type === 'completed') return { text, finishReason: event.finishReason, ...(reported ? { usage: reported } : {}) };

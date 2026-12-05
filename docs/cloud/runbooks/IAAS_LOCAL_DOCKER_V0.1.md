@@ -241,14 +241,20 @@ source image SHA and maximum migration version alongside them. Back up the
 configuration separately through an approved secret store; never attach it to
 PRs, CI artifacts or evidence. A backup on the VM's own disk does not cover VM
 loss. The backup script uses the PostgreSQL 16 tools already in the database
-container and checks errors before declaring success.
+container and publishes a nonempty dump only after `pg_dump` succeeds. Use a
+private filesystem that supports hard links so publication can be atomic. The
+script records the result beside the archive in a `.status` file. Keep the
+archive and its status file together. Use a new output path after a failed or
+interrupted attempt.
 
 ```bash
 sh infra/docker/backup.sh --local /absolute/private/giga-test.dump
 sh infra/docker/restore-disposable.sh --local /absolute/private/giga-test.dump
 ```
 
-The restore drill must create a new randomly named `giga_restore_test_*`
+The restore script accepts older archives without a status file. When a
+status file exists, it must read `complete` before the script opens a database
+connection. The restore drill must create a new randomly named `giga_restore_test_*`
 database and refuse an existing target. It must never drop, overwrite or
 restore into the running `giga` database. Ownership/ACLs are preserved with the
 same precreated roles in this cluster; verify test-row counts and restricted
@@ -376,6 +382,8 @@ session. Confirm cookie attributes and foreign-origin mutation rejection. A
 human peer records their result in the independent rehearsal below.
 
 ### D16 independent startup and restore
+
+For the bounded demo after [ADR-011 adoption](../../decisions/ADR-011-owner-approved-academic-demo.md), the technical procedure and reproducible results below are required. The independent human participation and signature workflow described here remains recommended for that demo and required under the standard process.
 
 Use a clean checkout of the proposed PR revision, a new Compose project with
 an empty volume, and disposable data. One of Trà and Thư performs the drill

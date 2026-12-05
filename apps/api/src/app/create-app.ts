@@ -15,10 +15,13 @@ import { PostgresUserPreferencesStorage } from '../modules/skills/preferences-st
 import { SkillsService } from '../modules/skills/skills-service.js';
 import { createSkillsRoutes } from '../modules/skills/skills-routes.js';
 import { createPreferencesRoutes } from '../modules/skills/preferences-routes.js';
+import { InstructionComposer } from '../modules/skills/composer.js';
+import { SkillResolver } from '../modules/skills/resolver.js';
 import { SkillError } from '../modules/skills/types.js';
 import type { LLMEngine } from '../modules/llm/engine.js';
 import { ChatRuntime } from '../modules/chat/chat-runtime.js';
 import { PostgresGenerationRepository } from '../modules/chat/generation-repository.js';
+import { ChatUsageRepository, DEFAULT_CHAT_USAGE_LIMITS } from '../modules/chat/chat-usage.js';
 import { createChatRoutes, createModelRoutes } from '../modules/chat/chat-routes.js';
 import { DEFAULT_DEV_ORIGINS, type AppConfig } from './config.js';
 import { ChatCredentialsService } from '../modules/credentials/service.js';
@@ -130,17 +133,12 @@ export function createApp(dependencies: AppDependencies = {}): Hono {
   const credentials = dependencies.pool ? new ChatCredentialsService(dependencies.pool,
     dependencies.config?.credentialEncryption, dependencies.config?.chat
       ? new ProviderCredential(dependencies.config.chat.apiKey, 'platform') : undefined, dependencies.providerTransport) : undefined;
-  if (credentials && authService) app.route('/api/v1/me', createCredentialRoutes(credentials, authService));
-
-  // Chat uses only the explicitly injected LLM Engine; unconfigured admission fails closed.
-  const chatRuntime = dependencies.chatRuntime ?? (dependencies.pool
-    ? new ChatRuntime(new PostgresGenerationRepository(dependencies.pool), dependencies.llmEngine,
-      { maxOutputTokens: dependencies.config?.chat?.maxOutputTokens,
-        resolveCredential: credentials ? (ownerId) => credentials.resolve(ownerId) : undefined })
-    : undefined);
-  if (chatRuntime && authService) {
-    app.route('/api/v1/conversations', createChatRoutes(chatRuntime, authService));
-    app.route('/api/v1/models', createModelRoutes(chatRuntime, authService));
+  const chatUsage = dependencies.pool ? new ChatUsageRepository(dependencies.pool,
+    dependencies.config?.chatUsageLimits ?? DEFAULT_CHAT_USAGE_LIMITS) : undefined;
+  if (credentials && authService) {
+    app.route('/api/v1/me', createCredentialRoutes(credentials, authService, chatUsage ? (ownerId) =>
+      chatUsage.usage(ownerId, Boolean(dependencies.config?.chat && dependencies.llmEngine),
+        Boolean(dependencies.config?.credentialEncryption)) : undefined));
   }
 
   // Mount Skills and Preferences modules if dependencies/pool are available
@@ -156,6 +154,32 @@ export function createApp(dependencies: AppDependencies = {}): Hono {
   let skillsService = dependencies.skillsService;
   if (!skillsService && skillStorage && preferencesStorage) {
     skillsService = new SkillsService(skillStorage, preferencesStorage);
+  }
+
+  const resolver = skillStorage ? new SkillResolver(skillStorage) : undefined;
+  const composer = new InstructionComposer();
+  const chatRuntime = dependencies.chatRuntime ?? (dependencies.pool
+    ? new ChatRuntime(new PostgresGenerationRepository(dependencies.pool, dependencies.config?.chat?.maxActivePerUser ?? 2, chatUsage), dependencies.llmEngine, {
+      maxOutputTokens: dependencies.config?.chat?.maxOutputTokens,
+      maxPromptBytes: dependencies.config?.chat?.maxPromptBytes,
+      requestsPerMinute: dependencies.config?.chat?.requestsPerMinute,
+      resolveCredential: credentials ? (ownerId, mode) => credentials.resolve(ownerId, mode) : undefined,
+      recordProviderAttempt: chatUsage ? (ownerId, generationId, mode, maxOutputTokens) =>
+        chatUsage.recordAttempt(ownerId, generationId, mode, maxOutputTokens) : undefined,
+      composeInstructions: resolver && skillsService ? async (userId, selectedSkillIds, userPrompt) => {
+        const [resolvedSkills, preferences] = await Promise.all([
+          resolver.resolveSkills({ userId, product: 'chat', selectedSkillIds }),
+          skillsService.getPreferences(userId),
+        ]);
+        return composer.composeInstructions({
+          resolvedSkills, product: 'chat', userId, userPrompt,
+          userPreferences: preferences.revision ? preferences : undefined,
+        });
+      } : undefined,
+    }) : undefined);
+  if (chatRuntime && authService) {
+    app.route('/api/v1/conversations', createChatRoutes(chatRuntime, authService));
+    app.route('/api/v1/models', createModelRoutes(chatRuntime, authService));
   }
 
   if (authService && skillsService) {

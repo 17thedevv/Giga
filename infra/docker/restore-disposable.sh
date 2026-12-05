@@ -11,6 +11,13 @@ giga_backup_arguments "$@"
 case "$GIGA_ARCHIVE" in /*) ;; *) GIGA_ARCHIVE=$GIGA_CALLER/$GIGA_ARCHIVE;; esac
 case "$GIGA_ENV_FILE" in /*) ;; *) GIGA_ENV_FILE=$GIGA_CALLER/$GIGA_ENV_FILE;; esac
 [ -f "$GIGA_ARCHIVE" ] && [ -s "$GIGA_ARCHIVE" ] || { echo 'A non-empty PostgreSQL custom archive is required.' >&2; exit 2; }
+status="$GIGA_ARCHIVE.status"
+if [ -e "$status" ] || [ -L "$status" ]; then
+  [ -f "$status" ] && [ "$(cat -- "$status")" = complete ] || {
+    echo 'The backup status file does not record a complete archive.' >&2
+    exit 2
+  }
+fi
 cd "$GIGA_ROOT"
 
 # Derive a server-generated identifier: callers cannot choose or override target.

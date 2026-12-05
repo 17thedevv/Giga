@@ -5,6 +5,13 @@ import { AuthProvider } from '../src/app/context/AuthContext.js';
 import { RouterProvider } from '../src/app/router.js';
 import { ChatView } from '../src/features/chat/ChatView.js';
 import { mockDataAdapter } from '../src/lib/api/mock-adapter.js';
+import type { ModelMetadata } from '../src/lib/api/types.js';
+
+const testModel: ModelMetadata = {
+  id: 'giga-chat-default',
+  capabilities: ['text', 'streaming'],
+  reasoning: { supported: false, efforts: [] },
+};
 
 describe('Chat Stream Finalization Regression Tests', () => {
   beforeEach(() => {
@@ -17,6 +24,7 @@ describe('Chat Stream Finalization Regression Tests', () => {
       email: 'trangthu@demo.giga.dev',
       displayName: 'Tráng A Thư',
     });
+    mockDataAdapter.setModels([testModel]);
   });
 
   it('accumulates multiple chunks and persists exactly one finalized assistant message in conversation history', async () => {

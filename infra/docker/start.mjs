@@ -18,9 +18,9 @@ export function configureEnvironment(env = process.env) {
     throw new Error('Invalid origin for the selected HTTP/TLS profile');
   }
   if (env.DB_HOST !== 'postgres' || env.DB_NAME !== 'giga') throw new Error('This stack must target its dedicated Compose database');
-  if (env.DB_PASSWORD_MIGRATION || env.DB_PASSWORD_LIFECYCLE || env.DB_PASSWORD_QUOTA ||
+  if (env.DB_PASSWORD_ADMIN || env.DB_PASSWORD_MIGRATION || env.DB_PASSWORD_LIFECYCLE || env.DB_PASSWORD_QUOTA ||
       env.MIGRATION_DATABASE_URL || env.AGENT_LIFECYCLE_FINALIZER_DATABASE_URL) {
-    throw new Error('Privileged database credentials (migration, lifecycle, quota) are forbidden in the API container');
+    throw new Error('Privileged database credentials (admin, migration, lifecycle, quota) are forbidden in the API container');
   }
   const apiPassword = env.DB_PASSWORD_API;
   if (!/^[a-f0-9]{32,128}$/.test(apiPassword ?? '')) {
@@ -29,7 +29,13 @@ export function configureEnvironment(env = process.env) {
   env.DATABASE_URL = `postgresql://giga_runtime:${apiPassword}@postgres:5432/giga`;
   env.MIGRATION_MODE = 'external';
   if (!['true', 'false'].includes(env.CHAT_ENABLED)) throw new Error('CHAT_ENABLED must be explicit');
-  for (const key of ['GEMINI_API_KEY', 'CHAT_MODEL_ID', 'CREDENTIAL_ENCRYPTION_KEY']) if (env[key] === '') delete env[key];
+  for (const key of [
+    'GEMINI_API_KEY', 'GEMINI_API_KEYS', 'CHAT_MODEL_ID', 'CHAT_MAX_OUTPUT_TOKENS',
+    'CHAT_MAX_PROMPT_BYTES', 'CHAT_REQUESTS_PER_MINUTE', 'CHAT_MAX_ACTIVE_PER_USER', 'CHAT_PROVIDER_TIMEOUT_MS',
+    'CREDENTIAL_ENCRYPTION_KEY',
+  ]) {
+    if (env[key] === '') delete env[key];
+  }
   return env;
 }
 

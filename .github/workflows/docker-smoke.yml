@@ -3,6 +3,8 @@ name: Local Docker Compose smoke
 on:
   pull_request:
     paths:
+      - 'docs/evidence/17T-87-observability.md'
+      - 'docs/cloud/runbooks/OBSERVABILITY_V1.md'
       - 'Dockerfile'
       - '.dockerignore'
       - 'compose.yaml'
@@ -57,7 +59,7 @@ jobs:
           google-chrome --version
           git rev-parse HEAD
       - name: Verify fail-closed infrastructure configuration
-        run: node --test infra/docker/tests/config.test.mjs infra/docker/tests/monitor.test.mjs
+        run: node --test infra/docker/tests/config.test.mjs infra/docker/tests/monitor.test.mjs infra/docker/tests/backup.test.mjs
       - name: Generate disposable local configuration and validate Compose
         run: |
           node infra/docker/configure.mjs --local

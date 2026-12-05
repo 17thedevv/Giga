@@ -14,7 +14,7 @@ COPY apps/web/package*.json apps/web/
 RUN npm ci --prefix apps/web --include=dev --no-audit --no-fund
 COPY packages/contracts/ packages/contracts/
 COPY apps/web/ apps/web/
-RUN npm run build --prefix apps/web
+RUN VITE_CLOUD_DEMO=true npm run build --prefix apps/web
 
 FROM node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da AS api-dependencies
 WORKDIR /app

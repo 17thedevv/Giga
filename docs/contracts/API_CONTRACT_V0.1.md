@@ -87,17 +87,37 @@ adds cancel, stopped state and a stopped SSE terminal. The
 adds latest-turn Retry/Regenerate SSE, variant inspection and completed-only selection.
 API v1 remains DRAFT.
 
-> **2026-10-13 approved product direction, proposed technical detail:** See [GigaChat Runtime v0.2](../architecture/GIGACHAT_RUNTIME_V0.2.md), [Shared LLM Engine v0.1](../architecture/LLM_ENGINE_V0.1.md) and [Runtime API/SSE addendum](GIGACHAT_RUNTIME_API_V0.2.md). The existing POST stream route and message.started/delta/completed core remain a DRAFT starting point. Generation status + Stop + streamed retry/regenerate transport, additive terminal events and idempotency header still require Trà/Thư compatibility review; they are **not implemented or frozen**.
+> **Current implementation status; API remains DRAFT:** See [GigaChat Runtime v0.2](../architecture/GIGACHAT_RUNTIME_V0.2.md), [Shared LLM Engine v0.1](../architecture/LLM_ENGINE_V0.1.md) and [Runtime API/SSE addendum](GIGACHAT_RUNTIME_API_V0.2.md). The implementation now includes persisted streaming, generation inspection, durable Stop, Retry/Regenerate, optional skill selection, configured admission limits and provider error normalization. These additions still require joint compatibility review and deployed browser checks; no API freeze is claimed.
 
 
 | Method | Path | Input | Output |
 |---|---|---|---|
+| GET | `/api/v1/me/chat-usage` | session | `200 ChatUsageResponse` |
 | GET | `/api/v1/models` | session | `200 { models: ModelMetadata[] }` |
 | GET | `/api/v1/conversations?cursor=&limit=20` | query pagination | `200 { items: Conversation[], nextCursor }` |
 | POST | `/api/v1/conversations` | `{ title?: string }` | `201 { conversation }` |
 | GET | `/api/v1/conversations/:id` | conversation ID | `200 { conversation, messages: Message[] }` |
+| PATCH | `/api/v1/conversations/:id` | `{ title: string }` (1–255 trimmed characters) | `200 { conversation }` |
 | DELETE | `/api/v1/conversations/:id` | conversation ID | `204` |
-| POST | `/api/v1/conversations/:id/messages:stream` | `{ content: string, modelId?: string, reasoningEffort?: 'low' \| 'medium' \| 'high' }` | `200 text/event-stream` |
+| POST | `/api/v1/conversations/:id/messages:stream` | `{ content: string, modelId?: string, reasoningEffort?: 'low' \| 'medium' \| 'high', skillIds?: UUID[] }` | `200 text/event-stream` |
+| POST | `/api/v1/conversations/:id/generations:stream` | `{ userMessageId: UUID, action: 'retry' \| 'regenerate', modelId?, reasoningEffort?, skillIds?: UUID[] }` | `200 text/event-stream` |
+| GET | `/api/v1/conversations/:id/generations/:generationId` | generation ID | `200 { generation }` |
+| GET | `/api/v1/conversations/:id/messages/:userMessageId/generations` | latest user-message ID | `200 { userMessageId, selectedGenerationId, items }` |
+| POST | `/api/v1/conversations/:id/generations/:generationId/cancel` | empty body + `Idempotency-Key` | `202 { generation }` when cancellation is accepted; terminal state may return `200` |
+
+Conversation listing uses an opaque keyset `cursor`, a default `limit` of 20 and a maximum
+limit of 100. Conversation mutations and message reads require the authenticated owner.
+`skillIds` is optional on both streaming admission routes; when supplied it must contain at
+most three unique UUIDs. The server resolves them only among the authenticated user's
+installed, enabled skills that support Chat. No skill is implicitly selected by the client.
+Unknown request fields are rejected.
+
+| Prior behavior | Implemented candidate | Compatibility and review |
+|---|---|---|
+| Conversation history returned one page | Opaque keyset pagination with `nextCursor` | Additive query/result behavior; frontend and backend review pending |
+| Conversations could be created/read/deleted | Owner-scoped `PATCH` rename and cursor pagination | Additive route behavior; rename title is bounded to 255 characters |
+| New prompt streaming only | Persisted generation inspection, durable cancellation and streamed Retry/Regenerate | Additive routes/state transitions; see the Runtime API/SSE addendum; joint review pending |
+| Chat had no request-selected skills | Optional `skillIds` on prompt and variant admission | Additive request field; absent field preserves existing behavior; review pending |
 
 **Streaming example** (each SSE `data:` is valid JSON):
 
@@ -116,6 +136,82 @@ data: {"messageId":"msg_1","createdAt":"2026-10-12T00:00:00.000Z"}
 - Server persists the user message and completed assistant result; decide on partial-response persistence in W2 design. Errors after a stream starts use `event: stream.error` followed by a terminal event/close, not an HTTP status rewrite.
 - A single conversation must not initiate overlapping chat generations in v0.1 (`409 CONFLICT`). UI handles retry, abort, empty responses, rate limit and unauthenticated states.
 - `modelId` is an allowlisted alias exposed by backend, not arbitrary provider/model parameters. MVP may offer just one model.
+
+### Giga Key usage candidate
+
+`GET /api/v1/me/chat-usage` takes no request fields and returns the session owner's
+metadata with `Cache-Control: no-store`. An absent or expired session returns
+`401 UNAUTHENTICATED`. The shared response is defined in
+[`packages/contracts/chat.d.ts`](../../packages/contracts/chat.d.ts).
+
+```json
+{
+  "selectedMode": "platform",
+  "credentialStatus": "missing",
+  "platform": { "availability": "available", "limit": 20, "used": 1, "remaining": 19 },
+  "byok": { "used": 0 },
+  "demoProviderBudget": {
+    "availability": "unavailable",
+    "providerCalls": { "limit": 20, "used": null, "remaining": null },
+    "outputTokens": { "limit": 20480, "reserved": null, "remaining": null },
+    "maxOutputTokensPerAttempt": 1024
+  },
+  "resetAt": "2026-12-04T00:00:00.000Z"
+}
+```
+
+- `selectedMode` is `platform` or `byok`. `credentialStatus` describes the saved Gemini key
+  and is `disabled`, `missing`, `unverified`, `valid` or `invalid`. The existing
+  [credential and preference routes](CHAT_BYOK_API_V0.1.md) manage the key and selection.
+- `platform.availability` is `not_configured`, `user_quota_exhausted`,
+  `platform_quota_exhausted` or `available`. It reflects configuration and
+  durable admission limits. Provider throttling and outages surface on generation.
+  `limit`, `used` and `remaining` refer to the caller's platform allotment.
+- `byok.used` is the caller's admitted personal-key request count for the same
+  day. `resetAt` is the next UTC midnight in ISO 8601. The response omits provider
+  identifiers, credential IDs, usage by other accounts, and platform totals.
+- `demoProviderBudget` describes the separate, non-resetting platform Gemini
+  acceptance budget. Its availability is `available`, `exhausted` or `unavailable`.
+  A missing/unreconciled ledger or paused budget returns null counters, never zero.
+  `providerCalls.used` includes reconciled prior calls and durable outbound reservations;
+  `outputTokens.reserved` includes reconciled output and worst-case reservation for every
+  dispatched platform attempt. A pool failover reserves a separate call. Each reservation
+  is retained across restart, cancellation, timeout and ambiguous failure. The hard
+  per-attempt output maximum is 1,024 tokens. BYOK traffic is outside the platform-owned
+  Gemini budget and continues to use its personal key and account quota.
+
+Both streaming POSTs can return the existing error envelope with HTTP `429`
+and `Retry-After` before any SSE frame. Use `CHAT_USER_QUOTA_EXHAUSTED` for the
+account's daily platform limit, `CHAT_PLATFORM_QUOTA_EXHAUSTED` for the shared
+daily limit, `CHAT_CONCURRENCY_LIMIT` for the account's active generation limit,
+and the existing `RATE_LIMITED` for process-local request throttling.
+A missing database quota policy or a replica configured with different limits returns
+`503 SERVICE_UNAVAILABLE` for platform admission and usage reads. BYOK remains explicitly selected.
+Same-conversation overlap and idempotency reconciliation retain HTTP `409`.
+Existing SSE event names, data shape and terminal order remain in place.
+Stream error codes include the existing credential and rate/timeout/unavailable
+codes, `DEMO_PROVIDER_BUDGET_EXHAUSTED` when the shared acceptance budget is used,
+`DEMO_PROVIDER_BUDGET_UNAVAILABLE` when its ledger is absent/paused/unavailable, and
+`PROVIDER_FAILURE` for a rejected or malformed provider response. Budget errors occur
+inside the established SSE stream after generation admission, so the daily platform
+quota still counts that admitted generation.
+
+The API fixes credential mode at admission and resolves the matching credential
+immediately before invoking Gemini. If the user's mode changes before resolution,
+the stream fails with `CHAT_CREDENTIAL_UNAVAILABLE`. Replacements in the same mode
+use the latest selected key at resolution. Each new prompt, Retry or Regenerate
+is one request. Idempotency replays, rejected admissions and pool retries do not
+add another generation charge. Admitted cancellation or failure retains the
+charge. Provider attempts and observed token usage are recorded internally.
+
+| Prior behavior | Candidate behavior | Compatibility and evidence |
+|---|---|---|
+| Credential and preference endpoints only | Authenticated self-service usage GET | Additive route; owner/auth/redaction fixtures |
+| Process throttle and generic active-account 429 | Distinct quota and concurrency codes in the same 429 envelope | Existing clients can handle 429; Settings should branch on code; PostgreSQL fixture coverage |
+| Mode resolved immediately before provider | Mode fixed at admission, credential resolved immediately before provider | Mode-change race fails safely; normal explicit selection, requests and SSE remain compatible |
+| Generations record state and completion tokens | Forward-only 020–022 add quota, attempt reservations and a database gate that blocks older API code from starting platform Chat after rollback | Populated 019 upgrade, ACL, concurrent reservations, process restart, fail-closed and transport fixtures; the acceptance row remains unseeded until prior Gemini usage is reconciled |
+
+API v1 remains **DRAFT**, pending joint review and deployed browser checks.
 
 ## 5. GigaAgent — Workspace-first Runs and Approvals (DRAFT v0.2)
 

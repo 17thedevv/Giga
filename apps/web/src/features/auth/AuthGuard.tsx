@@ -5,13 +5,13 @@ import { SpinnerIcon } from '../../components/Icons.js';
 
 export const AuthGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
-  const { navigate, path } = useRouter();
+  const { requireLogin, path } = useRouter();
 
   useEffect(() => {
     if (!isLoading && !user && path !== '/login') {
-      navigate('/login');
+      requireLogin(path);
     }
-  }, [isLoading, user, path, navigate]);
+  }, [isLoading, user, path, requireLogin]);
 
   if (isLoading) {
     return (

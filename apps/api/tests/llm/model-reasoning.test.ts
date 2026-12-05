@@ -20,6 +20,7 @@ import { geminiFrame, providerResponse } from './gemini-fixture.js';
 
 const platformKey = 'test-platform-gemini-key';
 const platformCredential = new ProviderCredential(platformKey, 'platform');
+const platformAccounting = { beforeAttempt: async (_maxOutputTokens: number) => {}, observeUsage: () => {} };
 const userKey = 'test-user-byok-gemini-key';
 const byokCredential = new ProviderCredential(userKey, 'user');
 const origin = 'http://localhost:3000';
@@ -287,7 +288,7 @@ describe('Provider-agnostic Model Reasoning Capability', () => {
 
       for (const [effort, expectedLevel] of [['low', 'LOW'], ['medium', 'MEDIUM'], ['high', 'HIGH']] as const) {
         const events: LLMStreamEvent[] = [];
-        for await (const ev of provider.streamText(makeResolvedRequest(effort), platformCredential)) events.push(ev);
+        for await (const ev of provider.streamText(makeResolvedRequest(effort), platformCredential, platformAccounting)) events.push(ev);
         assert.equal(events.at(-1)?.type, 'completed');
         const lastBody = bodies.at(-1) as { generationConfig: { thinkingConfig: { thinkingLevel: string; includeThoughts: boolean } } };
         assert.deepEqual(lastBody.generationConfig.thinkingConfig, { thinkingLevel: expectedLevel, includeThoughts: false });
@@ -302,7 +303,7 @@ describe('Provider-agnostic Model Reasoning Capability', () => {
       };
       const provider = new GeminiProvider(transport);
       const events: LLMStreamEvent[] = [];
-      for await (const ev of provider.streamText(makeResolvedRequest(undefined), platformCredential)) events.push(ev);
+      for await (const ev of provider.streamText(makeResolvedRequest(undefined), platformCredential, platformAccounting)) events.push(ev);
       assert.equal(events.at(-1)?.type, 'completed');
       const genConfig = (body as { generationConfig: { thinkingConfig: { thinkingLevel: string; includeThoughts: boolean } } }).generationConfig;
       assert.deepEqual(genConfig.thinkingConfig, { thinkingLevel: 'MINIMAL', includeThoughts: false });
@@ -316,7 +317,7 @@ describe('Provider-agnostic Model Reasoning Capability', () => {
       const transport: ProviderTransport = async () => providerResponse(streamWithThoughts);
       const provider = new GeminiProvider(transport);
       const events: LLMStreamEvent[] = [];
-      for await (const ev of provider.streamText(makeResolvedRequest('high'), platformCredential)) events.push(ev);
+      for await (const ev of provider.streamText(makeResolvedRequest('high'), platformCredential, platformAccounting)) events.push(ev);
 
       const deltas = events.filter((e) => e.type === 'text.delta').map((e) => (e as { text: string }).text);
       assert.deepEqual(deltas, ['Visible answer']);
@@ -333,7 +334,7 @@ describe('Provider-agnostic Model Reasoning Capability', () => {
       const provider = new GeminiProvider(transport);
 
       for (const effort of [undefined, 'low', 'medium', 'high'] as const) {
-        for await (const _ of provider.streamText(makeResolvedRequest(effort), platformCredential)) { /* drain */ }
+        for await (const _ of provider.streamText(makeResolvedRequest(effort), platformCredential, platformAccounting)) { /* drain */ }
         for await (const _ of provider.streamText(makeResolvedRequest(effort), byokCredential)) { /* drain */ }
         assert.deepEqual(requestBodies.at(-2), requestBodies.at(-1));
       }
@@ -357,7 +358,7 @@ describe('Provider-agnostic Model Reasoning Capability', () => {
 
     it('rejects provider-native fields such as thinkingLevel or raw token budgets in request body', async () => {
       const repo = new PostgresGenerationRepository(db.pool);
-      const runtime = new ChatRuntime(repo, undefined);
+      const runtime = new ChatRuntime(repo, undefined, { requestsPerMinute: 100 });
 
       // Unknown fields must be rejected with 400
       for (const badField of ['thinkingLevel', 'thinkingBudget', 'reasoning.effort', 'output_config.effort', 'rawBudget',
@@ -572,6 +573,8 @@ describe('Provider-agnostic Model Reasoning Capability', () => {
         const streamRes = await streamPromise;
         const streamText = await streamRes.text();
         assert.match(streamText, /message.stopped/);
+        // Provider reader cancellation settles asynchronously after the durable terminal event.
+        for (let i = 0; i < 50 && !stopped; i++) await new Promise((resolve) => setTimeout(resolve, 10));
         assert.equal(stopped, true);
 
         // Check persisted state

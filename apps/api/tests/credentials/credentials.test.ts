@@ -11,6 +11,7 @@ import { ChatCredentialsService } from '../../src/modules/credentials/service.js
 import { ProviderCredential } from '../../src/modules/llm/provider-credential.js';
 import { createChatEngine } from '../../src/modules/llm/chat-bootstrap.js';
 import { ChatRuntime } from '../../src/modules/chat/chat-runtime.js';
+import { ChatUsageRepository } from '../../src/modules/chat/chat-usage.js';
 import { PostgresGenerationRepository } from '../../src/modules/chat/generation-repository.js';
 import { CHAT_MODEL_ID, GEMINI_CHAT_ENDPOINT, type ProviderTransport } from '../../src/modules/llm/providers/gemini/gemini-provider.js';
 import { geminiFrame, providerResponse } from '../llm/gemini-fixture.js';
@@ -50,8 +51,10 @@ describe('Chat-only BYOK REST, persistence, routing and races', { timeout: 15000
     const id = randomUUID(); await db.pool.query("INSERT INTO conversations (id,user_id,title) VALUES ($1,$2,'BYOK test')", [id, user]); return id;
   }
   function runtime(transport: ProviderTransport, resolveCredential = (id: string) => service.resolve(id)): ChatRuntime {
-    return new ChatRuntime(new PostgresGenerationRepository(db.pool), createChatEngine({ apiKey: platform, modelId: CHAT_MODEL_ID, maxOutputTokens: 32 }, transport),
-      { maxOutputTokens: 32, resolveCredential });
+    const usage = new ChatUsageRepository(db.pool, { perUser: 20, platform: 200 });
+    return new ChatRuntime(new PostgresGenerationRepository(db.pool, 2, usage), createChatEngine({ apiKey: platform, modelId: CHAT_MODEL_ID, maxOutputTokens: 32 }, transport),
+      { maxOutputTokens: 32, resolveCredential,
+        recordProviderAttempt: (ownerId, generationId, mode, maxOutputTokens) => usage.recordAttempt(ownerId, generationId, mode, maxOutputTokens) });
   }
   async function generate(run: ChatRuntime, user = owner, conv?: string): Promise<ChatEvent[]> {
     const admission = await run.admit(user, conv ?? await conversation(user), { content: 'Please answer without accessing credentials' }, randomUUID());
@@ -176,9 +179,9 @@ describe('Chat-only BYOK REST, persistence, routing and races', { timeout: 15000
     assert.equal(bodies.length, 8);
   });
 
-  it('platform provider failure keeps existing generic generation error semantics', async () => {
+  it('platform provider failure uses a safe actionable provider error code', async () => {
     const events = await generate(runtime(async (_url, init) => { matchesKey(init, platform); return new Response('private', { status: 503 }); }));
-    assert.equal((events.at(-1)!.data.error as { code: string }).code, 'GENERATION_FAILED');
+    assert.equal((events.at(-1)!.data.error as { code: string }).code, 'PROVIDER_UNAVAILABLE');
   });
 
   it('enforces sessions and CSRF on the dedicated surface', async () => {

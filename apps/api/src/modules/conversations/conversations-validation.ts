@@ -111,3 +111,18 @@ export function validateCreateConversationInput(body: unknown): CreateConversati
 
   return { title: 'New Conversation' };
 }
+
+export function validateRenameConversationTitle(body: unknown): string {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw new ValidationError('Request body must be a valid JSON object');
+  }
+  const input = body as Record<string, unknown>;
+  if (Object.keys(input).some(key => key !== 'title')) {
+    throw new ValidationError('Only the title field is accepted');
+  }
+  const title = typeof input.title === 'string' ? input.title.trim() : '';
+  if (!title || title.length > 255 || title.includes('\0')) {
+    throw new ValidationError('Title must contain between 1 and 255 characters and no null character');
+  }
+  return title;
+}

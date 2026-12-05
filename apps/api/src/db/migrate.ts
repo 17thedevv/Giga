@@ -8,6 +8,15 @@ export interface Migration {
 }
 
 export const RUNTIME_ACL_MIGRATION_VERSION = 17;
+export const CHAT_SCHEMA_MIGRATION_VERSION = 18;
+export const CHAT_USAGE_COUNTERS_MIGRATION_VERSION = 19;
+export const CHAT_GENERATION_USAGE_MIGRATION_VERSION = 20;
+export const CHAT_PLATFORM_QUOTA_POLICY_MIGRATION_VERSION = 21;
+export const CHAT_GEMINI_ACCEPTANCE_BUDGET_MIGRATION_VERSION = 22;
+export const REQUIRED_RUNTIME_MIGRATION_VERSIONS = [
+  RUNTIME_ACL_MIGRATION_VERSION, CHAT_SCHEMA_MIGRATION_VERSION, CHAT_USAGE_COUNTERS_MIGRATION_VERSION, CHAT_GENERATION_USAGE_MIGRATION_VERSION,
+  CHAT_PLATFORM_QUOTA_POLICY_MIGRATION_VERSION, CHAT_GEMINI_ACCEPTANCE_BUDGET_MIGRATION_VERSION,
+] as const;
 export const RUNTIME_CRUD_TABLES = [
   'users',
   'sessions',
@@ -1379,6 +1388,138 @@ BEGIN
 END;
 $runtime_acl$;
 `,
+  },
+  {
+    version: CHAT_SCHEMA_MIGRATION_VERSION,
+    name: '018_chat_generation_context',
+    sql: `
+ALTER TABLE chat_generations ADD COLUMN instruction_manifest JSONB;
+ALTER TABLE chat_generations ADD COLUMN usage_input_tokens BIGINT CHECK (usage_input_tokens >= 0);
+ALTER TABLE chat_generations ADD COLUMN usage_output_tokens BIGINT CHECK (usage_output_tokens >= 0);
+CREATE INDEX idx_chat_active_generation_owner ON chat_generations (owner_id, created_at)
+    WHERE status IN ('pending', 'streaming');
+
+CREATE OR REPLACE FUNCTION prevent_chat_instruction_manifest_rewrite() RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.instruction_manifest IS DISTINCT FROM OLD.instruction_manifest
+       AND (OLD.instruction_manifest IS NOT NULL OR OLD.status <> 'streaming' OR NEW.status <> 'streaming') THEN
+        RAISE EXCEPTION 'Chat instruction manifest is write-once during streaming';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_chat_instruction_manifest_rewrite BEFORE UPDATE ON chat_generations
+    FOR EACH ROW EXECUTE FUNCTION prevent_chat_instruction_manifest_rewrite();
+`,
+  },
+  {
+    version: CHAT_USAGE_COUNTERS_MIGRATION_VERSION,
+    name: '019_chat_usage_counters_compat',
+    sql: `-- Migration 019 repairs installations where migration 018 was recorded before token counters were added.
+ALTER TABLE chat_generations ADD COLUMN IF NOT EXISTS usage_input_tokens BIGINT CHECK (usage_input_tokens >= 0);
+ALTER TABLE chat_generations ADD COLUMN IF NOT EXISTS usage_output_tokens BIGINT CHECK (usage_output_tokens >= 0);`,
+  },
+  {
+    version: CHAT_GENERATION_USAGE_MIGRATION_VERSION,
+    name: '020_chat_generation_usage',
+    sql: `-- Keep charges after conversation deletion. Account deletion detaches the owner.
+CREATE TABLE chat_generation_usage (
+    generation_id UUID PRIMARY KEY,
+    owner_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    usage_day DATE NOT NULL,
+    credential_mode VARCHAR(10) NOT NULL CHECK (credential_mode IN ('platform', 'byok')),
+    provider_attempts INTEGER NOT NULL DEFAULT 0 CHECK (provider_attempts >= 0),
+    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'streaming', 'completed', 'failed', 'interrupted', 'stopped')),
+    input_tokens BIGINT CHECK (input_tokens >= 0),
+    output_tokens BIGINT CHECK (output_tokens >= 0)
+);
+CREATE INDEX idx_chat_generation_usage_day ON chat_generation_usage (usage_day, credential_mode);
+CREATE INDEX idx_chat_generation_usage_owner_day ON chat_generation_usage (owner_id, usage_day, credential_mode);
+
+CREATE OR REPLACE FUNCTION sync_chat_generation_usage() RETURNS TRIGGER AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        UPDATE chat_generation_usage SET status = CASE
+            WHEN OLD.cancel_requested_at IS NOT NULL THEN 'stopped' ELSE 'interrupted' END
+            WHERE generation_id = OLD.id AND status IN ('pending', 'streaming');
+        RETURN OLD;
+    END IF;
+    UPDATE chat_generation_usage
+        SET status = NEW.status, input_tokens = NEW.usage_input_tokens, output_tokens = NEW.usage_output_tokens
+        WHERE generation_id = NEW.id;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_sync_chat_generation_usage
+    AFTER UPDATE OF status, usage_input_tokens, usage_output_tokens OR DELETE ON chat_generations
+    FOR EACH ROW EXECUTE FUNCTION sync_chat_generation_usage();
+
+GRANT SELECT, INSERT, UPDATE ON chat_generation_usage TO giga_api_runtime;`,
+  },
+  {
+    version: CHAT_PLATFORM_QUOTA_POLICY_MIGRATION_VERSION,
+    name: '021_chat_platform_quota_policy',
+    sql: `-- One policy per database. The runtime may read it but only a migration
+-- operator may change it while all Chat writers are paused.
+CREATE TABLE chat_platform_quota_policy (
+    singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
+    per_user_limit INTEGER NOT NULL CHECK (per_user_limit BETWEEN 0 AND 100000),
+    platform_limit INTEGER NOT NULL CHECK (platform_limit BETWEEN 0 AND 100000)
+);
+INSERT INTO chat_platform_quota_policy (per_user_limit, platform_limit) VALUES (20, 200);
+GRANT SELECT ON chat_platform_quota_policy TO giga_api_runtime;`,
+  },
+  {
+    version: CHAT_GEMINI_ACCEPTANCE_BUDGET_MIGRATION_VERSION,
+    name: '022_chat_gemini_acceptance_budget',
+    sql: `-- The row is deliberately not seeded until actual prior provider use is reconciled.
+ALTER TABLE chat_generations ADD COLUMN provider_budget_gate_version SMALLINT NOT NULL DEFAULT 0
+    CHECK (provider_budget_gate_version IN (0, 1));
+
+CREATE TABLE chat_gemini_acceptance_budget (
+    singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
+    budget_id UUID NOT NULL UNIQUE,
+    state VARCHAR(20) NOT NULL CHECK (state IN ('active', 'paused', 'exhausted')),
+    provider_call_limit INTEGER NOT NULL CHECK (provider_call_limit = 20),
+    output_token_limit INTEGER NOT NULL CHECK (output_token_limit = 20480),
+    max_output_tokens_per_attempt INTEGER NOT NULL CHECK (max_output_tokens_per_attempt = 1024),
+    reconciled_provider_calls BIGINT NOT NULL CHECK (reconciled_provider_calls >= 0),
+    reconciled_output_tokens BIGINT NOT NULL CHECK (reconciled_output_tokens >= 0),
+    consumed_provider_calls BIGINT NOT NULL DEFAULT 0 CHECK (consumed_provider_calls >= 0),
+    reserved_output_tokens BIGINT NOT NULL DEFAULT 0 CHECK (reserved_output_tokens >= 0),
+    reconciliation_ref TEXT NOT NULL CHECK (length(trim(reconciliation_ref)) > 0),
+    reconciled_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE TABLE chat_gemini_acceptance_attempts (
+    attempt_id UUID PRIMARY KEY,
+    generation_id UUID NOT NULL,
+    max_output_tokens INTEGER NOT NULL CHECK (max_output_tokens BETWEEN 1 AND 1024),
+    reserved_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX idx_chat_gemini_acceptance_attempts_generation
+    ON chat_gemini_acceptance_attempts (generation_id, reserved_at);
+GRANT SELECT ON chat_gemini_acceptance_budget TO giga_api_runtime;
+GRANT UPDATE (consumed_provider_calls, reserved_output_tokens) ON chat_gemini_acceptance_budget TO giga_api_runtime;
+GRANT SELECT, INSERT ON chat_gemini_acceptance_attempts TO giga_api_runtime;
+
+CREATE FUNCTION enforce_chat_provider_budget_gate() RETURNS TRIGGER
+LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+    IF NEW.provider_budget_gate_version <> 1 THEN
+        RAISE EXCEPTION 'Chat provider budget gate is required' USING ERRCODE = '55000';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+CREATE TRIGGER trg_chat_provider_budget_gate_update
+    BEFORE UPDATE OF status ON chat_generations FOR EACH ROW
+    WHEN (NEW.status = 'streaming') EXECUTE FUNCTION enforce_chat_provider_budget_gate();`,
   },
 ];
 
