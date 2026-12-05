@@ -29,6 +29,11 @@ export function createAgentRoutes(service: AgentService, auth: AuthService, obse
   });
   router.get('/runs', async (c) => c.json(await service.repository.listRuns(c.get('user').id, listOptions(c.req.queries(), 'runs'))));
   router.get('/runs/:id', async (c) => c.json({ run: await service.repository.getRun(c.get('user').id, agentUuid(c.req.param('id'))) }));
+  router.get('/runs/:id/steps', async (c) => {
+    const page = await service.repository.listPublicSteps(c.get('user').id, agentUuid(c.req.param('id')), c.req.queries());
+    c.header('Cache-Control', 'private, no-store');
+    return c.json(page);
+  });
   router.post('/runs/:id/messages', async (c) => {
     const ownerId = c.get('user').id;
     const runId = agentUuid(c.req.param('id'));
