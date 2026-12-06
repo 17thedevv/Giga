@@ -1,6 +1,6 @@
 # GIGA MASTER CLOSURE REPORT
 
-Status: **PARTIAL — PROJECT NOT CLOSED**. Last verified 2026-12-06 22:34 Asia/Bangkok.
+Status: **PARTIAL — PROJECT NOT CLOSED**. Last verified 2026-12-07 01:53 Asia/Bangkok.
 
 ## Recovery
 
@@ -78,6 +78,6 @@ Next independent backend work is 17T-81 Memory consent and CRUD, with 17T-22 Don
 
 Draft [PR #71](https://github.com/17thedevv/Giga/pull/71) at `c541509cfbb3d1ed2c600e38655cde9d487373e4` delivers the first 17T-81 milestone: session-owner-scoped, disabled-by-default Memory consent settings with explicit auto-mode gating, consent revisions, CSRF/origin checks, no-store responses and restricted migration 027 privileges. This is not the full CRUD acceptance: item create/list/edit/delete/clear/suppression, capture, retrieval, embeddings, worker and UI behavior remain outstanding. [Evidence](https://github.com/17thedevv/Giga/blob/feat/17t-81-memory-consent-crud/docs/evidence/17T-81-memory-consent.md).
 
-Local API typecheck/build passed; isolated PostgreSQL regression passed 720/720 with zero skips; disposable migration 025–027 coexistence and idempotent re-apply passed. Exact-head [Backend CI](https://github.com/17thedevv/Giga/actions/runs/47687559833) and [Git workflow](https://github.com/17thedevv/Giga/actions/runs/47687559777) passed. [Compose smoke](https://github.com/17thedevv/Giga/actions/runs/47687559758) was still in progress at this checkpoint. PR remains Draft and independent review is pending. Linear issue 17T-81 remains In Progress.
+Local API typecheck/build passed; isolated PostgreSQL regression passed 720/720 with zero skips; disposable migration 025–027 coexistence and idempotent re-apply passed. Exact-head [Backend CI](https://github.com/17thedevv/Giga/actions/runs/47687559833), [Git workflow](https://github.com/17thedevv/Giga/actions/runs/47687559777) and [Compose smoke](https://github.com/17thedevv/Giga/actions/runs/47687559758) all passed. PR remains Draft, is mergeable, and independent review is pending. Linear issue 17T-81 remains In Progress.
 
 PR #70 final-head frontend, Compose and Git workflows passed: [Frontend](https://github.com/17thedevv/Giga/actions/runs/47686888598), [Compose](https://github.com/17thedevv/Giga/actions/runs/47686888616), [Git workflow](https://github.com/17thedevv/Giga/actions/runs/47686888606). This supersedes the earlier pending-CI note; independent review remains pending. Project closure remains PARTIAL. Verified `origin/main` is `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`; Linear project inventory is 88 issues: 55 Done, 10 In Progress, 1 In Review, 6 Todo and 16 Backlog. No review, production rollout, live sandbox GO or API freeze is inferred.
