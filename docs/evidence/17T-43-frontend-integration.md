@@ -40,4 +40,4 @@ The existing full suite emits React `act(...)` warnings in earlier Chat/Auth tes
 
 ## Limits and gates
 
-This is local deterministic test evidence. It does not claim deployed browser acceptance or replace the separate browser E2E/release gates. Human peer review and PR CI are pending; keep the PR Draft until review and CI evidence are available.
+This is local deterministic test evidence. It does not claim deployed browser acceptance or replace the separate browser E2E/release gates. Exact-head CI passed at implementation commit `cf8df56a1195654ccaa8c50e2d3f24a087ff3320`: [frontend](https://github.com/17thedevv/Giga/actions/runs/47700219257), [Compose](https://github.com/17thedevv/Giga/actions/runs/47700219146), and [Git conventions](https://github.com/17thedevv/Giga/actions/runs/47700219182). Independent peer review remains pending; keep the PR Draft until review.
