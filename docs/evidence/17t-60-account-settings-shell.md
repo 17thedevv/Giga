@@ -128,8 +128,21 @@ Fresh checks after remediation:
 - `npm audit --prefix apps/web --omit=dev`: PASS, zero production findings. Full audit remains affected by the pre-existing development `ws` finding; no unrelated lockfile upgrade was bundled.
 - Git convention tests: PASS, 6/6. Skill validation and `git diff --check`: PASS.
 
-No fresh deployed/browser acceptance, credential validation against Gemini, production migration, provider call, or release was performed. The earlier desktop/mobile browser evidence remains historical. Draft PR, new-head CI and independent review are the next gates; keep this issue open until all acceptance criteria are evidenced.
+No deployed-browser acceptance, credential validation against Gemini, production migration, provider call, or release was performed. The earlier 1280x800 desktop and 390x844 mobile browser evidence remains historical. Fresh local Mock browser checks on the current PR head are recorded below; they do not replace deployed acceptance or independent review.
 
 ### CI recovery follow-up
 
 [Frontend CI on 557989c](https://github.com/17thedevv/Giga/actions/runs/47493302363) passed typecheck/build/bundle checks but failed session recovery (506/507 tests): the login email was empty at submit even though the test entered it. The form's passive mode-reset effect can run after an initial paint/input. Move that reset to a layout effect so credentials are cleared before interactive paint, including Real/Mock transitions, rather than erasing newly entered values later. The same Settings recovery test and auth tests pass locally (30/30); typecheck passes. This is a remediation hypothesis awaiting new CI, not a claim that the failed run passed.
+
+## Fresh local browser verification — 2026-12-07
+
+Checked exact PR head `0a94b3c0aa3ae91ae6859d84ea4348ce52fddf93` with the local Vite app at `http://127.0.0.1:5182` in Mock mode. The in-app browser presented a narrow responsive viewport; its exact CSS viewport and device-pixel ratio were not controllable or recorded, so this is not reported as the specified 390x844 mobile or 1280x800 desktop acceptance.
+
+- Signed in with the prefilled Demo fixture and opened `/settings?section=account` directly; Account identity and active Demo session rendered.
+- Opened Providers, Personalization and Appearance. The Giga Key card was explicitly labeled `DEMO FIXTURE`; no Real API or provider call was made.
+- Entered only the synthetic value `SYNTHETIC-DEMO-KEY-NOT-REAL-0001` in the local Mock credential form. After save, the UI exposed metadata `Saved Key: ••••0001`; the input value remained redacted in accessibility output. Explicitly selected My Gemini Key (BYOK), and the Mock fixture showed that mode as active without falling back to the platform key.
+- Opened the responsive Settings section menu and verified section selection/navigation and Escape dismissal. Toggled Warm Dark and restored Warm Light before closing the tab.
+- Inspected the destructive Delete confirmation, then canceled it. The synthetic fixture was not deleted or sent to Gemini; the temporary browser tab and local Vite server were closed.
+- Browser screenshots were observed during the session but were not saved as repository artifacts. Existing component tests cover URL/history/storage secret absence; this manual run does not independently inspect browser storage.
+
+Fresh verification on the same clean branch head: `npm test --prefix apps/web -- --reporter=dot` PASS (28 files, 507/507 tests; existing React `act(...)` warnings remain) and `npm run typecheck --prefix apps/web` PASS. Exact-head GitHub frontend, Compose and Git-conventions checks also pass (see PR #62). Remaining acceptance: exact-size desktop/mobile browser journeys, deployed/deterministic Real API and independent-account acceptance, independent Frontend/DTO/Security review, then human-authorized merge. Keep 17T-60 In Progress until those gates have evidence.
