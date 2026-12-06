@@ -42,6 +42,8 @@ import {
 } from './redaction.js';
 import type { AgentPlan } from './decision-provider.js';
 import { evidenceVersion, readStepHistory, type EvidenceVersion } from './step-history.js';
+import { AGENT_APPROVAL_POLICY_REVISION, agentApprovalEffectHash, type AgentApproval, type DecideAgentApproval, type AgentApprovalEffect, type AgentApprovalStatus } from './approvals.js';
+import { agentApprovalSchema } from '../../../../../packages/contracts/agent.js';
 
 interface MessageRow {
   id: string;
@@ -54,6 +56,44 @@ interface MessageRow {
   idempotency_key: string | null;
   request_fingerprint: string | null;
   created_at: Date;
+}
+
+interface ApprovalRow {
+  id: string;
+  owner_id: string;
+  run_id: string;
+  effect_type: string;
+  target_ref: string;
+  parameters: Record<string, unknown>;
+  authorization_scope: string[];
+  canonical_effect_hash: string;
+  policy_revision: string;
+  status: AgentApprovalStatus;
+  expires_at: Date;
+  created_at: Date;
+  decided_at: Date | null;
+}
+
+function approvalDto(row: ApprovalRow, now: Date, currentPolicyRevision: string): AgentApproval {
+  let status = row.status;
+  if (status === 'pending' || status === 'approved') {
+    if (row.policy_revision !== currentPolicyRevision) status = 'revoked';
+    else if (row.expires_at.getTime() <= now.getTime()) status = 'expired';
+  }
+  return agentApprovalSchema.parse({
+    id: row.id,
+    runId: row.run_id,
+    effectType: row.effect_type,
+    targetRef: row.target_ref,
+    parameters: row.parameters,
+    authorizationScope: row.authorization_scope,
+    effectHash: row.canonical_effect_hash,
+    policyRevision: row.policy_revision,
+    status,
+    expiresAt: iso(row.expires_at),
+    createdAt: iso(row.created_at),
+    ...(row.decided_at ? { decidedAt: iso(row.decided_at) } : {}),
+  });
 }
 
 interface WorkspaceRow {
@@ -784,6 +824,124 @@ export class AgentRepository {
       throw error;
     }
     return this.getRun(ownerId, runId);
+  }
+
+  /** Creates an owner-visible request from a live Execute worker; it never dispatches the effect. */
+  async requestApproval(ownerId: string, runId: string, leaseToken: string, effect: AgentApprovalEffect): Promise<AgentApproval> {
+    const effectHash = agentApprovalEffectHash(effect);
+    return this.transaction(async (client) => {
+      await client.query("SET LOCAL lock_timeout = '2s'");
+      await client.query("SET LOCAL statement_timeout = '5s'");
+      const current = (await client.query<RunRow>(
+        'SELECT * FROM agent_runs WHERE owner_id = $1 AND id = $2 FOR UPDATE', [ownerId, runId])).rows[0];
+      if (!current) throw new NotFoundError();
+      this.assertActiveLease(current, leaseToken);
+      if (current.mode !== 'execute') throw new ConflictError('Only Execute runs may request external approval');
+      const existing = (await client.query<ApprovalRow>(
+        'SELECT * FROM agent_approvals WHERE owner_id = $1 AND run_id = $2 AND canonical_effect_hash = $3 FOR UPDATE',
+        [ownerId, runId, effectHash])).rows[0];
+      if (existing) return approvalDto(existing, new Date(), effect.policyRevision);
+      const openStep = await client.query(
+        "SELECT 1 FROM agent_run_steps WHERE owner_id = $1 AND run_id = $2 AND status = 'running' LIMIT 1",
+        [ownerId, runId]);
+      if (openStep.rows.length || !(await this.fenceAttemptForTransition(client, current, 'awaiting_approval')).settled) {
+        throw new ConflictError('Run must settle sandbox operations before awaiting approval');
+      }
+      const created = (await client.query<ApprovalRow>(
+        'INSERT INTO agent_approvals ' +
+        '(owner_id, run_id, effect_type, target_ref, parameters, authorization_scope, canonical_effect_hash, policy_revision, expires_at) ' +
+        'VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9) RETURNING *',
+        [ownerId, runId, effect.effectType, effect.targetRef, JSON.stringify(effect.parameters),
+          [...effect.authorizationScope], effectHash, effect.policyRevision, effect.expiresAt])).rows[0]!;
+      const sequence = current.last_event_id + 1;
+      await client.query(
+        "UPDATE agent_runs SET status = 'awaiting_approval', last_event_id = $3, " +
+        "lease_token = NULL, lease_expires_at = NOW(), updated_at = NOW() WHERE owner_id = $1 AND id = $2",
+        [ownerId, runId, sequence]);
+      await client.query(
+        "INSERT INTO agent_run_events (owner_id, run_id, sequence, event_type, status, payload) " +
+        "VALUES ($1,$2,$3,'run.status','awaiting_approval',$4)",
+        [ownerId, runId, sequence, JSON.stringify({ runId, status: 'awaiting_approval' })]);
+      return approvalDto(created, new Date(), effect.policyRevision);
+    });
+  }
+
+  async getApproval(ownerId: string, approvalId: string, currentPolicyRevision = AGENT_APPROVAL_POLICY_REVISION): Promise<AgentApproval> {
+    const result = await this.pool.query<ApprovalRow & { observed_at: Date }>(
+      'SELECT *, clock_timestamp() AS observed_at FROM agent_approvals WHERE owner_id = $1 AND id = $2', [ownerId, approvalId]);
+    if (!result.rows[0]) throw new NotFoundError();
+    return approvalDto(result.rows[0], result.rows[0].observed_at, currentPolicyRevision);
+  }
+
+  async decideApproval(
+    ownerId: string,
+    approvalId: string,
+    input: DecideAgentApproval,
+    key: string,
+    currentPolicyRevision: string
+  ): Promise<AgentApproval> {
+    const keyHash = createHash('sha256').update(key).digest('hex');
+    let result: { approval: AgentApproval; conflict?: string };
+    try {
+      result = await this.transaction(async (client) => {
+        await client.query("SET LOCAL lock_timeout = '2s'");
+        await client.query("SET LOCAL statement_timeout = '5s'");
+        const before = (await client.query<{ run_id: string }>(
+          'SELECT run_id FROM agent_approvals WHERE owner_id = $1 AND id = $2', [ownerId, approvalId])).rows[0];
+        if (!before) throw new NotFoundError();
+        const runRow = (await client.query<RunRow>(
+          'SELECT * FROM agent_runs WHERE owner_id = $1 AND id = $2 FOR UPDATE', [ownerId, before.run_id])).rows[0];
+        if (!runRow) throw new NotFoundError();
+        const row = (await client.query<ApprovalRow>(
+          'SELECT * FROM agent_approvals WHERE owner_id = $1 AND id = $2 FOR UPDATE', [ownerId, approvalId])).rows[0];
+        if (!row) throw new NotFoundError();
+        const previous = (await client.query<{
+          approval_id: string; decision: 'approve' | 'reject'; effect_hash: string;
+        }>(
+          'SELECT approval_id, decision, effect_hash FROM agent_approval_decisions ' +
+          'WHERE owner_id = $1 AND idempotency_key_hash = $2', [ownerId, keyHash])).rows[0];
+        if (previous && (previous.approval_id !== approvalId || previous.decision !== input.decision || previous.effect_hash !== input.effectHash)) {
+          throw new ConflictError('Idempotency key already used for another approval decision');
+        }
+        if (row.canonical_effect_hash !== input.effectHash) throw new ConflictError('Approval effect has changed');
+        const { observed_at: now } = (await client.query<{ observed_at: Date }>('SELECT clock_timestamp() AS observed_at')).rows[0]!;
+        if (row.policy_revision !== currentPolicyRevision) {
+          if (row.status === 'pending' || row.status === 'approved') {
+            const revoked = (await client.query<ApprovalRow>(
+              "UPDATE agent_approvals SET status = 'revoked', revoked_at = NOW() " +
+              'WHERE owner_id = $1 AND id = $2 RETURNING *', [ownerId, approvalId])).rows[0]!;
+            return { approval: approvalDto(revoked, now, currentPolicyRevision), conflict: 'Approval policy changed; create a new request' };
+          }
+          throw new ConflictError('Approval policy changed');
+        }
+        if (previous) return { approval: approvalDto(row, now, currentPolicyRevision) };
+        if (row.status !== 'pending') throw new ConflictError('Approval is no longer pending');
+        if (runRow.status !== 'awaiting_approval') throw new ConflictError('Run is no longer awaiting approval');
+        if (row.expires_at.getTime() <= now.getTime()) {
+          const expired = (await client.query<ApprovalRow>(
+            "UPDATE agent_approvals SET status = 'expired' WHERE owner_id = $1 AND id = $2 RETURNING *",
+            [ownerId, approvalId])).rows[0]!;
+          return { approval: approvalDto(expired, now, currentPolicyRevision), conflict: 'Approval has expired' };
+        }
+        await client.query(
+          'INSERT INTO agent_approval_decisions (owner_id, approval_id, decision, effect_hash, idempotency_key_hash) ' +
+          'VALUES ($1,$2,$3,$4,$5)',
+          [ownerId, approvalId, input.decision, input.effectHash, keyHash]);
+        const decided = (await client.query<ApprovalRow>(
+          'UPDATE agent_approvals SET status = $3, decided_at = NOW() ' +
+          'WHERE owner_id = $1 AND id = $2 RETURNING *',
+          [ownerId, approvalId, input.decision === 'approve' ? 'approved' : 'rejected'])).rows[0]!;
+        return { approval: approvalDto(decided, now, currentPolicyRevision) };
+      });
+    } catch (error: unknown) {
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+      if (code === '55P03' || code === '57014') throw new ConflictError('Approval is busy; refresh before retrying');
+      if (code === '23505') throw new ConflictError('Idempotency key already used for another approval decision');
+      if (code === 'GA001') throw new ConflictError('Approval is no longer a live pending effect');
+      throw error;
+    }
+    if (result.conflict) throw new ConflictError(result.conflict);
+    return result.approval;
   }
 
   private assertActiveLease(row: RunRow | undefined, leaseToken: string): void {

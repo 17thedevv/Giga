@@ -108,6 +108,35 @@ export const agentMessageSchema = Object.freeze({ parse(value) {
   return { id: uuid(v.id), workspaceId: uuid(v.workspaceId), runId: uuid(v.runId), sequence: positiveInteger(v.sequence),
     role: oneOf(v.role, ['user', 'assistant', 'tool_summary']), content: string(v.content), createdAt: timestamp(v.createdAt) };
 } });
+export const agentApprovalMetadataSchema = Object.freeze({ parse(value) {
+  const v = record(value);
+  const effectType = oneOf(v.effectType, ['publish.preview']);
+  const targetRef = string(v.targetRef);
+  const p = record(v.parameters);
+  const branch = string(p.branch);
+  const visibility = oneOf(p.visibility, ['private']);
+  const scope = array(v.authorizationScope, string);
+  if (!/^repository:[A-Za-z0-9][A-Za-z0-9-]{0,62}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/.test(targetRef) ||
+      !/^[A-Za-z0-9][A-Za-z0-9_/-]{0,95}$/.test(branch) || branch.endsWith('/') || branch.includes('//') ||
+      Object.keys(p).length !== 2 || scope.length !== 1 || scope[0] !== 'repository:write:preview') {
+    throw new TypeError('Invalid approval metadata');
+  }
+  return { effectType, targetRef, parameters: { branch, visibility }, authorizationScope: ['repository:write:preview'] };
+} });
+export const agentApprovalSchema = Object.freeze({ parse(value) {
+  const v = record(value);
+  const effectHash = string(v.effectHash);
+  if (!/^[a-f0-9]{64}$/.test(effectHash)) throw new TypeError('Invalid approval effect hash');
+  const approval = {
+    id: uuid(v.id), runId: uuid(v.runId), ...agentApprovalMetadataSchema.parse(v),
+    effectHash, policyRevision: string(v.policyRevision),
+    status: oneOf(v.status, ['pending', 'approved', 'rejected', 'revoked', 'expired']),
+    expiresAt: timestamp(v.expiresAt), createdAt: timestamp(v.createdAt),
+  };
+  if (!/^[a-z][a-z0-9-]{0,63}$/.test(approval.policyRevision)) throw new TypeError('Invalid approval metadata');
+  if (v.decidedAt !== undefined) approval.decidedAt = timestamp(v.decidedAt);
+  return approval;
+} });
 
 function capability(value) {
   const v = record(value);

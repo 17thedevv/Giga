@@ -45,6 +45,25 @@ export interface AgentMessage {
   readonly content: string;
   readonly createdAt: string;
 }
+export type AgentApprovalStatus = 'pending' | 'approved' | 'rejected' | 'revoked' | 'expired';
+export interface AgentApprovalMetadata {
+  readonly effectType: 'publish.preview';
+  readonly targetRef: string;
+  readonly parameters: { readonly branch: string; readonly visibility: 'private' };
+  readonly authorizationScope: readonly ['repository:write:preview'];
+}
+export interface AgentApproval extends AgentApprovalMetadata {
+  readonly id: string;
+  readonly runId: string;
+  readonly effectHash: string;
+  readonly policyRevision: string;
+  readonly status: AgentApprovalStatus;
+  readonly expiresAt: string;
+  readonly createdAt: string;
+  readonly decidedAt?: string;
+}
+export interface AgentApprovalResponse { readonly approval: AgentApproval }
+export interface DecideAgentApproval { readonly decision: 'approve' | 'reject'; readonly effectHash: string }
 export interface Page<T> { readonly items: readonly T[]; readonly nextCursor: string | null }
 /** DRAFT read-only history. Summaries are server-generated, never raw tool output. */
 export interface AgentStepSummary {
@@ -104,6 +123,8 @@ export const agentStepHistorySchema: RuntimeSchema<AgentStepHistory>;
 export const agentWorkspaceSchema: RuntimeSchema<AgentWorkspace>;
 export const agentRunSchema: RuntimeSchema<AgentRun>;
 export const agentMessageSchema: RuntimeSchema<AgentMessage>;
+export const agentApprovalMetadataSchema: RuntimeSchema<AgentApprovalMetadata>;
+export const agentApprovalSchema: RuntimeSchema<AgentApproval>;
 /** Requires all known metadata; projects public fields and tolerates additive fields. */
 export const agentCapabilitiesSchema: RuntimeSchema<AgentCapabilities>;
 /** Consumer boundary: missing/malformed/unknown metadata disables features individually. */

@@ -14,6 +14,27 @@ export async function findMissingRuntimeTablePrivilege(db: Pick<pg.PoolClient, '
      WHERE has_table_privilege(current_user, to_regclass('public.agent_run_cancellations'), p.privilege)
            IS DISTINCT FROM TRUE
      UNION ALL
+     SELECT 'agent_approvals', p.privilege
+     FROM (VALUES ('SELECT'), ('INSERT')) AS p(privilege)
+     WHERE has_table_privilege(current_user, to_regclass('public.agent_approvals'), p.privilege)
+           IS DISTINCT FROM TRUE
+     UNION ALL
+     SELECT 'agent_approvals', 'UPDATE approval state'
+     WHERE has_column_privilege(current_user, 'public.agent_approvals', 'status', 'UPDATE') IS DISTINCT FROM TRUE
+        OR has_column_privilege(current_user, 'public.agent_approvals', 'decided_at', 'UPDATE') IS DISTINCT FROM TRUE
+        OR has_column_privilege(current_user, 'public.agent_approvals', 'revoked_at', 'UPDATE') IS DISTINCT FROM TRUE
+        OR has_table_privilege(current_user, 'public.agent_approvals', 'UPDATE') IS TRUE
+        OR has_table_privilege(current_user, 'public.agent_approvals', 'DELETE') IS TRUE
+     UNION ALL
+     SELECT 'agent_approval_decisions', p.privilege
+     FROM (VALUES ('SELECT'), ('INSERT')) AS p(privilege)
+     WHERE has_table_privilege(current_user, to_regclass('public.agent_approval_decisions'), p.privilege)
+           IS DISTINCT FROM TRUE
+     UNION ALL
+     SELECT 'agent_approval_decisions', 'immutable'
+     WHERE has_table_privilege(current_user, 'public.agent_approval_decisions', 'UPDATE') IS TRUE
+        OR has_table_privilege(current_user, 'public.agent_approval_decisions', 'DELETE') IS TRUE
+     UNION ALL
      SELECT 'chat_generation_usage', p.privilege
      FROM (VALUES ('SELECT'), ('INSERT'), ('UPDATE')) AS p(privilege)
      WHERE has_table_privilege(current_user, to_regclass('public.chat_generation_usage'), p.privilege)

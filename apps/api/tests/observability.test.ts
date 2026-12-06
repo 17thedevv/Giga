@@ -125,7 +125,7 @@ test('repeated readiness probes share a bounded in-flight database query', async
   assert.equal((await ops.request('/ready')).status, 200);
 });
 
-test('readiness requires both the ACL and Chat context migrations', async () => {
+test('readiness requires the ACL, Chat and Agent runtime migrations', async () => {
   let parameters: unknown[] = [];
   const pool = {
     connect: async () => ({
@@ -140,7 +140,7 @@ test('readiness requires both the ACL and Chat context migrations', async () => 
   } as unknown as pg.Pool;
   const response = await createOperationsApp(pool, false).request('/ready');
   assert.equal(response.status, 200);
-  assert.deepEqual(parameters, [[17, 18, 19, 20, 21, 22, 23, 24]]);
+  assert.deepEqual(parameters, [[17, 18, 19, 20, 21, 22, 23, 24, 26]]);
 });
 
 test('real PostgreSQL ops snapshot finds a simulated stuck Agent run while optional Cloud remains disabled', async (t) => {
