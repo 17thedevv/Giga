@@ -1,6 +1,6 @@
 # GIGA MASTER EXECUTION
 
-Last verified: 2026-12-07 02:41 Asia/Bangkok (2026-12-06 19:41 UTC). Checkpoint reconstructed on 2026-12-05. This is an execution ledger, not approval, API freeze, or evidence of production deployment.
+Last verified: 2026-12-07 05:37 Asia/Bangkok (2026-12-06 22:37 UTC). Checkpoint reconstructed on 2026-12-05. This is an execution ledger, not approval, API freeze, or evidence of production deployment.
 
 ## Recovery and scope
 
@@ -282,3 +282,13 @@ Current proposed migrations are sequential: PR #68/17T-74 adds 025, PR #69/17T-7
 17T-75 is High priority but blocked by 17T-74. 17T-57 is High priority with its direct UI prerequisites 17T-55 and 17T-53 Done. Existing Agent run UI already contains artifact metadata fixtures and a basic Artifacts tab, so do not recreate it. Audit the current implementation against 17T-57 and continue only missing Demo-safe UI/tests; Real mode must stay explicitly unavailable until the 17T-75 API is shipped and reviewed. Keep the PR Draft. 17T-65 remains blocked by 17T-60, 17T-61, 17T-43 and the completed-Agent-flow dependencies.
 
 Human peer/security review, API DRAFT status, production/deployment, paid/live provider, sandbox GO and merge gates remain unchanged. No production action or Linear closure was performed.
+
+## 17T-57 implementation checkpoint — 2026-12-07 05:37 Asia/Bangkok
+
+This section supersedes the previous T57 next-action entry. Verified `origin/main` remains `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`; no main branch change was observed. The original checkout and its six pre-existing user edits remain untouched.
+
+17T-57 is now **In Progress** in Linear and links Draft [PR #76](https://github.com/17thedevv/Giga/pull/76) and its evidence. Code branch `feat/17t-57-agent-artifact-gallery` is at `d36f78956ac6152753e58ea4fb1ab4ee41f6e988`, based directly on the verified main SHA. The branch is clean after commit. The PR is Draft with no review submitted. Frontend CI run `47711267247` and Git workflow run `47711267161` passed; Compose run `47711267199` was still in progress at this checkpoint.
+
+This milestone adds the Demo-safe gallery, bounded text/Markdown preview, metadata/status rendering, disabled download controls, explicit Real-mode unavailability and fixture validation. Local evidence: focused tests 49/49; full web suite 508/508; typecheck/build and production bundle security pass. No API, DTO, persistence or cloud behavior changed. Browser desktop/mobile screenshots were not captured because no CUA browser provider was available and the existing Chrome window could not be activated. Image preview and Real download acceptance remain open pending a verified payload and reviewed backend capability. See [17T-57 evidence](https://github.com/17thedevv/Giga/blob/feat/17t-57-agent-artifact-gallery/docs/evidence/17T-57-agent-artifacts-ui.md).
+
+The live Linear project inventory is 88 issues: 54 Done, 14 In Progress, 1 In Review, 4 Todo, 15 Backlog. 17T-56 already has implementation and desktop/mobile evidence in Draft PR #70; do not duplicate it while reviewer/API gates remain. 17T-58 is the next executable issue: its direct prerequisites 17T-53 and 17T-48 are Done. Restrict work to a blank-first, Demo-gated upload/repository-import entry UX; Real upload/import stays disabled, no file bytes or repository URL may be transmitted, and no backend/API/cloud changes are authorized. 17T-66 remains blocked by Todo issues 17T-51 and 17T-52. Overall closure remains **PARTIAL**.
