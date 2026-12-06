@@ -113,3 +113,7 @@ The 17T-43 test-only candidate is published in Draft [PR #74](https://github.com
 The live Linear inventory is 88 issues: 54 Done, 13 In Progress, 1 In Review, 4 Todo and 16 Backlog. Open PRs: #61, #62, #68–#74. All were without submitted reviews when checked. PR #62 retains a verified CSS merge conflict; #68/#69/#71 retain previously verified migration/source conflicts requiring coordination. The primary checkout's six user changes remain untouched.
 
 17T-87 remains In Progress: its remaining acceptance includes local worker-loss/over-budget and latency/retry tests, approved audit/reporting design, idempotent operator actions, and separately gated live provider billing evidence. Existing 17T-87 branch has no diff against current main. Continue with a local, already-scoped test/instrumentation gap only; owner/API, live billing, Cloud, production, human review, and merge gates remain. Project closure remains PARTIAL.
+
+### T43 exact-head follow-up — 2026-12-07 03:57 Asia/Bangkok
+
+Evidence commit `3b5400d6ff4e8d926c23bdcd20357258471fb1db` on Draft PR #74 changes only the evidence document. The prior implementation head `cf8df56a1195654ccaa8c50e2d3f24a087ff3320` passed all three workflows; Git conventions passed on the new evidence head while frontend and Compose were still running. Keep the PR Draft until final-head CI and independent review are verified.
