@@ -9,6 +9,11 @@ export async function findMissingRuntimeTablePrivilege(db: Pick<pg.PoolClient, '
      WHERE has_table_privilege(current_user, to_regclass(format('public.%I', t.table_name)), p.privilege)
            IS DISTINCT FROM TRUE
      UNION ALL
+     SELECT 'agent_run_cancellations', p.privilege
+     FROM (VALUES ('SELECT'), ('INSERT')) AS p(privilege)
+     WHERE has_table_privilege(current_user, to_regclass('public.agent_run_cancellations'), p.privilege)
+           IS DISTINCT FROM TRUE
+     UNION ALL
      SELECT 'chat_generation_usage', p.privilege
      FROM (VALUES ('SELECT'), ('INSERT'), ('UPDATE')) AS p(privilege)
      WHERE has_table_privilege(current_user, to_regclass('public.chat_generation_usage'), p.privilege)

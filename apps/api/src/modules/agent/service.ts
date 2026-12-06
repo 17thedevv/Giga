@@ -2,10 +2,18 @@ import { createHash } from 'node:crypto';
 import type { AgentRepository } from './repository.js';
 import { idempotencyKey, messageInput, runInput, workspaceInput } from './validation.js';
 import type { AgentMessage, AgentRun, AgentWorkspace } from './types.js';
+import { ValidationError } from '../auth/auth-validation.js';
 
 /** Control-plane admission only. ExecutionRuntime.prepare is reserved for a later durable worker. */
 export class AgentService {
   constructor(readonly repository: AgentRepository) {}
+  async cancelRun(ownerId: string, runId: string, body: unknown, key: string | undefined): Promise<AgentRun> {
+    await this.repository.getRun(ownerId, runId); // Owner authorization precedes resource-specific validation.
+    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length) {
+      throw new ValidationError('Cancellation requires an empty JSON object');
+    }
+    return this.repository.cancelRun(ownerId, runId, idempotencyKey(key));
+  }
   createWorkspace(ownerId: string, body: unknown): Promise<AgentWorkspace> {
     return this.repository.createWorkspace(ownerId, workspaceInput(body).name);
   }

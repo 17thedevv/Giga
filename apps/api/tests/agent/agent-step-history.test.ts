@@ -200,8 +200,8 @@ describe('17T-77 PostgreSQL step history and verification provenance', { timeout
       const legacy = new AgentRepository(isolated);
       const claim = await legacy.claimRun(id, run, 'upgrade-worker');
       await legacy.recordStepStarted(id, run, claim!.leaseToken, { toolName: 'read_file', toolCallId: 'legacy-call', risk: 'read', arguments: {} });
-      assert.deepEqual(await runMigrations(isolated), ['023_agent_step_provenance']);
-      assert.deepEqual(await runMigrations(isolated), []);
+      assert.deepEqual(await runMigrations(isolated, MIGRATIONS.filter(m => m.version <= 23)), ['023_agent_step_provenance']);
+      assert.deepEqual(await runMigrations(isolated, MIGRATIONS.filter(m => m.version <= 23)), []);
       const row = (await isolated.query('SELECT attempt_number,workspace_revision FROM agent_run_steps')).rows[0];
       assert.deepEqual(row, { attempt_number: null, workspace_revision: null });
       const file = await readFile(new URL('../../src/db/migrations/023_agent_step_provenance.sql', import.meta.url), 'utf8');

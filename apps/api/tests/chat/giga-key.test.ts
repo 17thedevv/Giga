@@ -508,7 +508,7 @@ it('migration 020 upgrades a populated 019 schema and grants only the needed led
       VALUES ($1, $2, $3, $4, $5, 'giga-chat-default', 'completed', $6, 'fixture', clock_timestamp())`,
     [generationId, old.id, old.conversation, userMessageId, assistantMessageId, randomUUID()]);
     const snapshot = await isolated.query('SELECT id, owner_id, conversation_id, user_message_id, assistant_message_id, status FROM chat_generations');
-    assert.deepEqual(await runMigrations(isolated), ['020_chat_generation_usage', '021_chat_platform_quota_policy', '022_chat_gemini_acceptance_budget', '023_agent_step_provenance']);
+    assert.deepEqual(await runMigrations(isolated), MIGRATIONS.filter(m => m.version > 19).map(m => m.name));
     assert.deepEqual(await runMigrations(isolated), []);
     assert.deepEqual((await isolated.query('SELECT id, owner_id, conversation_id, user_message_id, assistant_message_id, status FROM chat_generations')).rows, snapshot.rows);
     assert.equal((await isolated.query('SELECT * FROM chat_generation_usage')).rowCount, 0);
