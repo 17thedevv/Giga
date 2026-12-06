@@ -8,6 +8,7 @@ import {
   workspaceFixtureStore,
   type AgentRunDetail,
 } from './workspace-fixtures.js';
+import { AgentArtifactsPanel } from './AgentArtifactsPanel.js';
 import { getDemoWorkspaceSnapshot } from './agent-file-fixtures.js';
 import { AgentFileExplorer } from './AgentFileExplorer.js';
 import { AgentChangeReview } from './AgentChangeReview.js';
@@ -22,7 +23,6 @@ import {
   XIcon,
   SpinnerIcon,
   ShieldIcon,
-  DownloadIcon,
 } from '../../components/Icons.js';
 
 const DemoAgentRunView: React.FC = () => {
@@ -735,102 +735,8 @@ const DemoAgentRunView: React.FC = () => {
           />
         )}
 
-        {/* Tab Content 5: Artifacts */}
-        {activeTab === 'artifacts' && (
-          <div
-            className="g-card"
-            style={{
-              backgroundColor: 'var(--giga-surface, #111C2D)',
-              border: '1px solid var(--giga-border, #1E293B)',
-              borderRadius: 'var(--giga-radius-lg, 12px)',
-              padding: '20px',
-            }}
-            data-testid="artifacts-section"
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--giga-text, #F8FAFC)', margin: 0 }}>
-                Generated Artifacts
-              </h3>
-              <span
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  backgroundColor: 'rgba(234, 88, 12, 0.15)',
-                  color: '#FB923C',
-                  border: '1px solid rgba(234, 88, 12, 0.4)',
-                  padding: '2px 8px',
-                  borderRadius: '9999px',
-                }}
-              >
-                DEMO LABELED
-              </span>
-            </div>
+        {activeTab === 'artifacts' && <AgentArtifactsPanel isDemo={run.isDemo} artifacts={run.artifacts} />}
 
-            <p style={{ fontSize: '12px', color: 'var(--giga-text-secondary, #94A3B8)', marginBottom: '14px' }}>
-              Simulated artifact metadata only. File downloads are not supported or advertised in Demo Mode.
-            </p>
-
-            {run.artifacts.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--giga-text-secondary, #94A3B8)', fontSize: '13px' }} data-testid="empty-artifacts-message">
-                No artifacts produced for this run.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} data-testid="artifacts-list">
-                {run.artifacts.map((art) => (
-                  <div
-                    key={art.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: '12px',
-                      padding: '14px',
-                      backgroundColor: 'var(--giga-surface-muted, #18263A)',
-                      borderRadius: 'var(--giga-radius-md, 8px)',
-                      border: '1px solid var(--giga-border, #1E293B)',
-                    }}
-                    data-testid={`artifact-item-${art.id}`}
-                  >
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--giga-text, #F8FAFC)', fontFamily: 'monospace' }}>
-                          {art.name}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: '10px',
-                            fontWeight: 700,
-                            padding: '1px 5px',
-                            borderRadius: '3px',
-                            backgroundColor: 'rgba(234, 88, 12, 0.2)',
-                            color: '#FB923C',
-                          }}
-                        >
-                          DEMO
-                        </span>
-                      </div>
-                      <div style={{ fontSize: '12px', color: 'var(--giga-text-secondary, #94A3B8)', marginTop: '2px' }}>
-                        {art.type} • {art.size} • {art.summary}
-                      </div>
-                    </div>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled
-                      title="Download unavailable — Demo artifact simulation only"
-                      icon={<DownloadIcon size={14} />}
-                      data-testid={`download-artifact-${art.id}`}
-                    >
-                      Download (Demo)
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </div>
   );

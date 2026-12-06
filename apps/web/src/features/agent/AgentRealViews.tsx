@@ -809,12 +809,18 @@ export const AgentRealRunView: React.FC = () => {
                   </li>
                 ))}</ul>
               ) : <p>No verification checks were reported.</p>}
-              {run.result.artifactIds.length > 0 && (
+              {run.result.artifactIds.length > 0 ? (
                 <div data-testid="real-artifact-references">
                   <h3 style={{ fontSize: 14 }}>Artifact references</h3>
                   <ul>{run.result.artifactIds.map((artifactId) => <li key={artifactId}>{artifactId}</li>)}</ul>
-                  <p>Artifact download is not available through the current API.</p>
+                  <p role="status" data-testid="real-artifacts-unavailable">
+                    Artifact listing, preview and download are unavailable in Real mode until the reviewed backend capability exists.
+                  </p>
                 </div>
+              ) : (
+                <p role="status" data-testid="real-artifacts-unavailable" style={{ color: 'var(--giga-text-secondary, #94A3B8)' }}>
+                  No artifact IDs were reported. Artifact listing, preview and download are unavailable in Real mode until the reviewed backend capability exists.
+                </p>
               )}
             </section>
           )}
