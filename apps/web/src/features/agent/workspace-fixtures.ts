@@ -40,6 +40,9 @@ export interface AgentArtifactItem {
   readonly size: string;
   readonly isDemo: true;
   readonly summary: string;
+  readonly status?: 'ready' | 'pending' | 'failed' | 'expired';
+  readonly mediaType?: string;
+  readonly previewText?: string;
 }
 
 export interface ExternalApprovalRequest {
@@ -283,6 +286,8 @@ const GOLDEN_REACT_RUN: AgentRunDetail = {
       size: '42.8 KB',
       isDemo: true,
       summary: 'Complete source bundle for responsive React task manager application.',
+      status: 'ready',
+      mediaType: 'application/zip',
     },
     {
       id: 'art-build-summary',
@@ -291,6 +296,9 @@ const GOLDEN_REACT_RUN: AgentRunDetail = {
       size: '3.2 KB',
       isDemo: true,
       summary: 'Automated test results, TypeScript verification log, and asset breakdown.',
+      status: 'ready',
+      mediaType: 'text/markdown',
+      previewText: '# Verification report\n\n- TypeScript typecheck: passed\n- Production build: passed\n- Unit tests: 12 passed, 0 failed',
     },
   ],
 };
@@ -836,6 +844,21 @@ export function isValidVerifiedCheck(item: unknown): item is VerifiedCheck {
 export function isValidArtifactItem(item: unknown): item is AgentArtifactItem {
   if (!item || typeof item !== 'object') return false;
   const a = item as Record<string, unknown>;
+  const validStatuses = ['ready', 'pending', 'failed', 'expired'];
+  const validTextPreviewTypes = ['text/plain', 'text/markdown'];
+  const mediaType = a.mediaType;
+  const status = a.status;
+  const previewText = a.previewText;
+  const validMediaType = mediaType === undefined || (
+    typeof mediaType === 'string' && mediaType.length <= 127 && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(mediaType)
+  );
+  const validPreview = previewText === undefined || (
+    typeof previewText === 'string' &&
+    previewText.length <= 8192 &&
+    typeof mediaType === 'string' && validTextPreviewTypes.includes(mediaType) &&
+    (status === undefined || status === 'ready')
+  );
+
   return (
     typeof a.id === 'string' &&
     a.id.length > 0 &&
@@ -843,7 +866,9 @@ export function isValidArtifactItem(item: unknown): item is AgentArtifactItem {
     typeof a.type === 'string' &&
     typeof a.size === 'string' &&
     typeof a.summary === 'string' &&
-    (a.isDemo === undefined || typeof a.isDemo === 'boolean')
+    (a.isDemo === undefined || typeof a.isDemo === 'boolean') &&
+    (status === undefined || (typeof status === 'string' && validStatuses.includes(status))) &&
+    validMediaType && validPreview
   );
 }
 
