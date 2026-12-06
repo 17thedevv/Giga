@@ -18,7 +18,7 @@ import { Modal } from '../../components/Modal.js';
 import { Textarea } from '../../components/Textarea.js';
 import { AgentMessageThread } from './AgentMessageThread.js';
 import { AgentRunTimeline } from './AgentRunTimeline.js';
-import { AgentVerificationPanel } from './AgentVerificationPanel.js';
+import { AgentDurableVerificationPanel } from './AgentDurableVerificationPanel.js';
 import type { AgentTimelineSnapshot } from './agent-verification-model.js';
 import { AgentRealFilesPanel } from './AgentFileExplorer.js';
 import { AgentRealChangeReviewPanel } from './AgentChangeReview.js';
@@ -831,7 +831,7 @@ export const AgentRealRunView: React.FC = () => {
         </section>
         <AgentRealFilesPanel key={run.workspaceId} workspaceId={run.workspaceId} />
         <AgentRealChangeReviewPanel key={`change-review-${run.workspaceId}-${run.id}`} />
-        <AgentVerificationPanel
+        <AgentDurableVerificationPanel
           key={`verification-${run.id}`}
           run={run}
           isDemo={false}

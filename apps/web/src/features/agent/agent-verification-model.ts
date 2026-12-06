@@ -45,7 +45,7 @@ export interface AgentStepLogItem {
   readonly wasTruncated: boolean;
   readonly wasRedacted: boolean;
   readonly containsUnverifiedExitZeroClaim: boolean;
-  readonly source: 'sse-replay' | 'demo-fixture';
+  readonly source: 'sse-replay' | 'demo-fixture' | 'rest-history';
 }
 
 export type VerificationVerdictKind =

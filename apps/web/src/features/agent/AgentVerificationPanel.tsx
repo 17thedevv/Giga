@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { AgentRun } from '../../lib/api/agent-contract.js';
+import type { AgentRun, AgentStepHistory } from '../../lib/api/agent-contract.js';
 import type { PublicAgentRunEvent } from '../../lib/api/agent-events.js';
 import type { AgentRunDetail } from './workspace-fixtures.js';
 import {
@@ -7,6 +7,7 @@ import {
   formatStepDuration,
   MAX_VERIFICATION_STEPS,
   MAX_VERIFIED_CHECKS,
+  redactAgentLogText,
   type AgentStepLogItem,
   type AgentTimelineObservationPhase,
   type StepLogStatus,
@@ -24,6 +25,7 @@ export interface AgentVerificationPanelProps {
   readonly timelinePhase?: AgentTimelineObservationPhase;
   readonly timelineWarning?: string | null;
   readonly onRefreshRun?: () => void;
+  readonly history?: AgentStepHistory;
 }
 
 function stepStatusBadge(status: StepLogStatus): { label: string; badge: 'success' | 'warning' | 'danger' | 'info' | 'queued' } {
@@ -49,18 +51,36 @@ export const AgentVerificationPanel: React.FC<AgentVerificationPanelProps> = ({
   timelinePhase,
   timelineWarning,
   onRefreshRun,
+  history,
 }) => {
   const model = useMemo(
-    () =>
-      buildVerificationEvidenceModel({
-        run,
+    () => {
+      const durable = history?.runId === run.id && history.workspaceId === run.workspaceId ? history : undefined;
+      const checkedRun = durable ? { ...run, result: {
+        summary: run.result?.summary ?? '', artifactIds: run.result?.artifactIds ?? [],
+        verifiedChecks: durable.verification.state === 'current' ? durable.verification.checks : [],
+      } } : run;
+      const base = buildVerificationEvidenceModel({
+        run: checkedRun,
         isDemo,
         demoRun,
         events,
         timelinePhase,
         timelineWarning,
-      }),
-    [run, isDemo, demoRun, events, timelinePhase, timelineWarning]
+      });
+      if (!durable) return base;
+      const steps: AgentStepLogItem[] = durable.items.slice(0, MAX_VERIFICATION_STEPS).map(s => ({
+        id: `durable-${s.attempt ?? 'legacy'}-${s.stepNumber}`, stepNumber: s.stepNumber,
+        sequenceStart: s.stepNumber, sequenceEnd: s.stepNumber, kind: 'tool',
+        toolName: redactAgentLogText(s.toolName, 64, 1).text,
+        status: s.status === 'timed_out' ? 'failed' : s.status,
+        durationMs: s.durationMs, summary: redactAgentLogText(s.summary).text,
+        detail: redactAgentLogText(s.summary).text, errorCode: s.errorCode,
+        wasTruncated: false, wasRedacted: false, containsUnverifiedExitZeroClaim: false, source: 'rest-history',
+      }));
+      return { ...base, verdict: { ...base.verdict, explanation: base.verdict.explanation.replace('Authoritative GET /runs/:id confirmed completed status', 'Current durable evidence confirms completed status') }, steps, stepsTrimmed: durable.items.length > MAX_VERIFICATION_STEPS, totalObservedSteps: durable.items.length };
+    },
+    [run, isDemo, demoRun, events, timelinePhase, timelineWarning, history]
   );
 
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
@@ -253,7 +273,7 @@ export const AgentVerificationPanel: React.FC<AgentVerificationPanelProps> = ({
         </div>
 
         {/* Feature-gated GET /steps pagination notice in Real mode */}
-        {model.stepsPaginationStatus === 'draft_pending_backend' && (
+        {model.stepsPaginationStatus === 'draft_pending_backend' && !history && (
           <div className="g-agent-verify__draft-gate" data-testid="steps-pagination-draft-gate">
             <span>
               <strong>Paginated step-history API pending (Draft / 17T-77):</strong>{' '}
@@ -313,7 +333,7 @@ export const AgentVerificationPanel: React.FC<AgentVerificationPanelProps> = ({
                       <div className="g-agent-verify__step-meta">
                         <span>Duration: {formatStepDuration(step.durationMs)}</span>
                         <span>
-                          Event #{step.sequenceStart}
+                          {step.source === 'rest-history' ? 'Durable step' : 'Event'} #{step.sequenceStart}
                           {step.sequenceEnd !== step.sequenceStart ? `–#${step.sequenceEnd}` : ''}
                         </span>
                       </div>
