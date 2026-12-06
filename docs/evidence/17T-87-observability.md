@@ -77,3 +77,21 @@ Docker CPU and memory readings are point-in-time service samples. Collector CPU 
 | Sandbox cost operations | Deferred pending approval of provider access, budget controls and a reconciliation policy. Quota anomaly counts and simulated provider faults cover local behavior. Live billed usage, invoice matching and orphan recovery remain unverified. |
 
 **Proposed follow-up for product-owner approval.** Specify an append-only, redacted operations audit trail with actor, action, target and outcome, a retention policy, role-gated access, and isolated tests for denied access, duplicates and worker/cleanup failures. Define idempotent retry and kill actions against the existing fencing rules. For cost reconciliation, first compare synthetic usage and charge fixtures with documented tolerances and a mismatch workflow. Treat read-only live provider reconciliation as a separate approval gate with scoped access and an agreed cost limit. Keep the existing Linear criteria open until the owner approves the split.
+
+## December 7 — aggregate lease and quota metric follow-up
+
+Test-only implementation commit `75e9dea59e29ba1bb6b4505925dc4b9edfa749b2` on `feat/17t-87-backend-operations` extends the real-PostgreSQL `/ops` fixture. It now creates an expired worker lease through `AgentRepository`, commits a synthetic quota attempt against a 1 ms test policy through `AgentQuotaService`, and asserts the aggregate counters increase without exposing the prompt, owner ID, lease token or worker ID. It does not change API routes, DTOs, migrations, runtime behavior or Cloud enablement.
+
+Local checks on this source commit:
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | Passed |
+| `npm run build` | Passed |
+| `npx tsx --test tests/observability.test.ts` | 6 passed, 0 failed, 1 skipped |
+| `npm test` | 664 tests reported; 576 passed, 27 failed, 34 skipped |
+| `git diff --check` | Passed |
+
+The new aggregate scenario is the skipped test above: this machine has no `TEST_DATABASE_URL`, so the test helper selected `pg-mem` and explicitly skipped the PostgreSQL-only case. The full API run cannot establish a PostgreSQL result either; it reports dedicated-PostgreSQL suites without their required database and a `pg-mem` out-of-order migration case that encounters an already-existing index. The PostgreSQL backend CI on the pushed PR is required to validate this fixture. Do not infer a pass from the local skip or full-suite run.
+
+No provider, Cloud, production or database service was provisioned. Issue 17T-87 stays In Progress; audit schema/retention/access, operator retry/kill design, latency/retry coverage, and live billing evidence remain open or approval-gated.
