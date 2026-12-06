@@ -1,6 +1,6 @@
 # GIGA MASTER EXECUTION
 
-Last verified: 2026-12-05 15:05 Asia/Bangkok (08:05 UTC). Checkpoint reconstructed on 2026-12-05. This is an execution ledger, not approval, API freeze, or evidence of production deployment.
+Last verified: 2026-12-06 22:28 Asia/Bangkok (15:28 UTC). Checkpoint reconstructed on 2026-12-05. This is an execution ledger, not approval, API freeze, or evidence of production deployment.
 
 ## Recovery and scope
 
@@ -115,3 +115,9 @@ This section supersedes historical pending/conflict statements above. Fetch veri
 - Next executable action: observe PR #66 CI/remediate findings, then audit actual cancellation/fencing implementation against 17T-76 before adding anything already implemented. 17T-74 snapshot storage is also independently actionable after DRAFT contract review; no snapshot provenance is claimed by current UI/API.
 
 No issue is newly marked Done; project remains PARTIAL. All human review, DRAFT contract, public execution, production migration and spend gates remain unchanged.
+
+## Milestone — integration CI complete, cancellation implementation
+
+PR #66 exact head `6b4d883ea6ca8f09f9ee2087beeeeeea0fbe76d9` now passes all applicable checks: [frontend](https://github.com/17thedevv/Giga/actions/runs/47665910453), [Compose](https://github.com/17thedevv/Giga/actions/runs/47665910375), [Git conventions](https://github.com/17thedevv/Giga/actions/runs/47665910357). The backend-only workflow is not triggered by the stacked frontend diff; PR #65 independently has backend success on its exact base. Human review and deployed acceptance remain open.
+
+17T-76 audit found internal fencing/cleanup already implemented but no public cancel endpoint. Continue only the missing control-plane connection and bounded reconciliation. Worktree `.cache/17t-76-agent-cancel`, branch `feat/17t-76-agent-cancel`, explicitly composed on backend PR #65 to preserve provenance and avoid a competing migration 023. Next migration candidate is 024. DRAFT candidate adds durable request identity, transactional stop/fence/cleanup queue, existing Run DTO/event, bounded provider reconciliation; capability discovery remains disabled. Fifteen focused real-PostgreSQL cases pass (including runtime-role execution, 023→024 upgrade, races, late callbacks, request lock budget and provider no-response), API typecheck/build and web typecheck PASS. Full regression running; no PR/acceptance/Done claimed yet. This is an implementation checkpoint, not production activation.

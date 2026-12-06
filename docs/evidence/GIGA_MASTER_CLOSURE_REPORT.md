@@ -1,6 +1,6 @@
 # GIGA MASTER CLOSURE REPORT
 
-Status: **PARTIAL — PROJECT NOT CLOSED**. Last verified 2026-12-05 14:30 Asia/Bangkok.
+Status: **PARTIAL — PROJECT NOT CLOSED**. Last verified 2026-12-06 22:28 Asia/Bangkok.
 
 ## Recovery
 
@@ -44,3 +44,5 @@ PR #65 at `b84f148` now passes Node 22/PostgreSQL 16 backend, frontend, Compose 
 ## Latest verified milestone — 2026-12-06
 
 PR #53 final `9db34e6` backend/Compose/Git CI all SUCCESS. Draft [PR #66](https://github.com/17thedevv/Giga/pull/66) at `6b4d883ea6ca8f09f9ee2087beeeeeea0fbe76d9` publishes the explicitly authorized stacked panel/backend integration. Full web 502/502, final focused 18/18, typecheck/build/bundle security PASS. Real PostgreSQL/Hono/Chrome desktop and mobile rehearsal passed with final exit 0, including bounded pagination, cross-owner denial clearing PASS, reload recovery, safe drawer and no horizontal overflow/private output. [Synthetic screenshots and reproducible evidence](https://github.com/17thedevv/Giga/blob/test/17t-55-step-history-integration/docs/evidence/17t-55-integration/README.md) distinguish component rehearsal from deployed acceptance. Earlier harness failures are documented. PR #66 CI pending; production pagination remains OFF. No provider/sandbox execution, human approval, production migration, merge or release is inferred. Project closure remains PARTIAL; next dependency audit is durable cancellation/fencing before implementing missing behavior.
+
+PR #66 now has final-head frontend/Compose/Git SUCCESS. Missing cancellation behavior is being implemented separately on `feat/17t-76-agent-cancel`, based on PR #65 (migration 024 after provenance 023). Fifteen focused PostgreSQL cases, API typecheck/build, web typecheck and Git/skill checks PASS; full regression pending. Internal cleanup/fence machinery is reused, public capability remains disabled, and stop acknowledgement never claims provider destruction. No issue closure or human sign-off is inferred.
