@@ -1,5 +1,13 @@
 # Giga V1 release readiness
 
+## Latest owner authorization and DigitalOcean preflight
+
+`curl` preflight on the verified hostname: `/login` HTTP 200 and `/health` HTTP 200, both TLS verification result 0. No authenticated or provider smoke was run, and no deployed SHA was established.
+
+On 2026-12-07 the owner authorized deployment after completion without a further routine human approval request. Do not repeatedly request deploy permission. Historical approval-pending entries below are superseded for ordinary deployment; platform branch protection and separate migration/data safety, credentials, provider spend and sandbox conditions remain.
+
+Connected DigitalOcean inventory confirms active Droplet `gigachat-academic-sgp1` (`624799043`, `sgp1`), public `68.183.187.12`; no App Platform apps. Public HTTPS responds with Nginx redirect to `https://gigachat.44b7bb0c.sslip.io/`. SSH port 22 timed out with the existing key and strict known-host checks. Existing live application revision and backup/rollback readiness have not been verified, and the new release has not been deployed. Preserve the host and existing data while completing Real-only and UI acceptance.
+
 > Latest amendment: **Real API-only production**. The [Real-only directive](../engineering/GIGA_V1_REAL_ONLY_DIRECTIVE.md) supersedes Demo allowances in the historical matrix below. #70/#76 Demo changes are deferred, while any useful Real-state copy must be reviewed separately. 17T-95 runtime cleanup and full browser UI acceptance are required release blockers. No production fixture fallback is permitted. The final capability matrix must contain Real or Disabled only; test mocks remain isolated.
 
 Status: **NOT READY / NO RELEASE SIGN-OFF**. Owner feature freeze directive received 2026-12-07 Asia/Bangkok. Product feature freeze does not freeze the DRAFT API contract.

@@ -1,5 +1,13 @@
 # GIGA MASTER EXECUTION
 
+## Latest deployment authorization — 2026-12-07 Asia/Bangkok
+
+Public preflight additionally confirmed `/login` and `/health` on `https://gigachat.44b7bb0c.sslip.io` both return HTTP 200 with TLS verification result 0. This proves reachability only; it does not establish deployed revision, authenticated flows or readiness of the new release.
+
+The owner explicitly directs deployment to DigitalOcean after completion and says no further human deployment approval is needed. Treat routine deployment authorization as granted; do not ask again or invent an independent review. This supersedes earlier requests for another routine deploy sign-off. Actual platform branch protection, security invariants, destructive DB safeguards, separate provider/budget/sandbox constraints and successful technical verification still apply. Do not deploy the incomplete Real-only intermediate tree.
+
+Read-only DigitalOcean inventory found one active Droplet: `gigachat-academic-sgp1`, ID `624799043`, region `sgp1`, public IP `68.183.187.12`; App Platform inventory is empty. Reuse this host; no new resource was created. HTTPS at the public IP returned Nginx 308 to `https://gigachat.44b7bb0c.sslip.io/`. SSH using the existing academic key and strict known-host verification timed out on port 22. Running container revision, host disk/resource state, applied migrations and fresh off-host backup/restore remain unverified. Diagnose access without broadening firewall exposure or leaking credentials before rollout. Permission is granted; SSH reachability and release readiness are the remaining technical gates.
+
 ## Canonical checkpoint after Real-only auth milestone
 
 Restore `docs/17t-7-v1-release-checkpoint` / Draft [PR #77](https://github.com/17thedevv/Giga/pull/77), replacing closed, unmerged #73 without rewriting its branch. Initial replacement commit `76ad53e32d258c0cef94cdbc8c39bf8f97d995ba`; the commit containing this paragraph is the latest docs recovery anchor.
