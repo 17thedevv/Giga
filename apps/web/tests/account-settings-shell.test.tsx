@@ -17,7 +17,7 @@ import { AuthProvider } from '../src/app/context/AuthContext.js';
 import { RouterProvider, useRouter } from '../src/app/router.js';
 import { ThemeProvider } from '../src/app/context/ThemeContext.js';
 import { mockDataAdapter } from '../src/lib/api/mock-adapter.js';
-import { realApiClient, ApiException } from '../src/lib/api/client.js';
+import { realApiClient, ApiException, advanceSessionGeneration } from '../src/lib/api/client.js';
 import type { User, ProviderCredential } from '../src/lib/api/types.js';
 
 const MOCK_USER: User = {
@@ -96,6 +96,14 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
     sessionStorage.clear();
     mockDataAdapter.resetCredentials();
     mockDataAdapter.setMockSession(MOCK_USER);
+    vi.spyOn(realApiClient, 'getMe').mockResolvedValue({ user: MOCK_USER });
+    vi.spyOn(realApiClient, 'login').mockImplementation(async () => {
+      advanceSessionGeneration();
+      return { user: MOCK_USER };
+    });
+    vi.spyOn(realApiClient, 'logout').mockImplementation(async () => {
+      advanceSessionGeneration();
+    });
     window.history.replaceState({}, '', '/settings');
   });
 
@@ -313,7 +321,9 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
       expect(screen.queryByTestId('login-session-expired-alert')).toBeNull();
       expect(window.history.state?.returnTo).toBeUndefined();
 
-      // Re-signing in goes cleanly to /chat (default route), not prior account's private route
+      // Re-signing in uses explicit credentials; there is no prefilled Demo login.
+      fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: MOCK_USER.email } });
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'synthetic-password' } });
       fireEvent.click(screen.getByRole('button', { name: /Sign In to Workspace/i }));
       await waitFor(() => {
         expect(screen.getByTestId('path-probe').textContent).toBe('/chat');

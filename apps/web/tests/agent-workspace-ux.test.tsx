@@ -42,6 +42,7 @@ describe('Workspace-First GigaAgent UX (17T-40)', () => {
     mockDataAdapter.setMockSession(MOCK_USER);
     workspaceFixtureStore.resetToDefaults();
     vi.restoreAllMocks();
+    vi.spyOn(realApiClient, 'getMe').mockResolvedValue({ user: MOCK_USER });
     vi.spyOn(realApiClient, 'getAgentCapabilities').mockResolvedValue(fixture.capabilities as any);
     vi.spyOn(realApiClient, 'listAgentWorkspaces').mockResolvedValue({ items: [], nextCursor: null });
     vi.spyOn(realApiClient, 'listAgentRuns').mockResolvedValue({ items: [], nextCursor: null });

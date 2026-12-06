@@ -5,7 +5,7 @@ import { AuthProvider, useAuth } from '../src/app/context/AuthContext.js';
 import { RouterProvider } from '../src/app/router.js';
 import { LoginView } from '../src/features/auth/LoginView.js';
 import { AuthGuard } from '../src/features/auth/AuthGuard.js';
-import { realApiClient } from '../src/lib/api/client.js';
+import { realApiClient, ApiException, advanceSessionGeneration } from '../src/lib/api/client.js';
 import { useRouter } from '../src/app/router.js';
 
 const RouteProbe: React.FC = () => <span data-testid="route-probe">{useRouter().path}</span>;
@@ -183,6 +183,20 @@ describe('Auth & Routing Integration', () => {
     };
 
     it('guarantees logout persists across checkSession and AuthProvider remount', async () => {
+      let serverUser: { id: string; email: string; displayName: string } | null = null;
+      const getMe = vi.spyOn(realApiClient, 'getMe').mockImplementation(async () => {
+        if (!serverUser) throw new ApiException(401, 'UNAUTHORIZED', 'Sign in');
+        return { user: serverUser };
+      });
+      const login = vi.spyOn(realApiClient, 'login').mockImplementation(async email => {
+        advanceSessionGeneration();
+        serverUser = { id: 'synthetic-owner', email, displayName: 'Test Owner' };
+        return { user: serverUser };
+      });
+      const logout = vi.spyOn(realApiClient, 'logout').mockImplementation(async () => {
+        advanceSessionGeneration();
+        serverUser = null;
+      });
       // Clear sessionStorage initially
       window.sessionStorage.clear();
 
@@ -200,13 +214,13 @@ describe('Auth & Routing Integration', () => {
         expect(screen.getByTestId('auth-user').textContent).toBe('anonymous');
       });
 
-      // 1. Perform mock login
+      // 1. Authenticate against the deterministic server fixture.
       fireEvent.click(screen.getByTestId('login-btn'));
       await waitFor(() => {
         expect(screen.getByTestId('auth-user').textContent).toBe('trangthu@demo.giga.dev');
       });
 
-      // 2. Perform mock logout
+      // 2. Invalidate the server fixture session.
       fireEvent.click(screen.getByTestId('logout-btn'));
       await waitFor(() => {
         expect(screen.getByTestId('auth-user').textContent).toBe('anonymous');
@@ -239,6 +253,9 @@ describe('Auth & Routing Integration', () => {
       await waitFor(() => {
         expect(screen.getByTestId('auth-user').textContent).toBe('trangthu@demo.giga.dev');
       });
+      getMe.mockRestore();
+      login.mockRestore();
+      logout.mockRestore();
     });
   });
 });

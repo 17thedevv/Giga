@@ -8,8 +8,6 @@ import {
   getSessionGeneration,
   isCurrentSessionGeneration,
 } from '../../lib/api/client.js';
-import { mockDataAdapter } from '../../lib/api/mock-adapter.js';
-import { useApiMode } from './ApiModeContext.js';
 
 interface AuthContextType {
   user: User | null;
@@ -26,13 +24,12 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { mode } = useApiMode();
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   useEffect(() => {
-    if (mode !== 'real' || typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return;
     const invalidateSession = () => {
       setUser(null);
       setIsLoading(false);
@@ -41,53 +38,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, invalidateSession);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, invalidateSession);
-  }, [mode]);
+  }, []);
 
   const checkSession = useCallback(async () => {
     const generation = getSessionGeneration();
     setIsLoading(true);
     setError(null);
     try {
-      if (mode === 'real') {
-        const res = await realApiClient.getMe();
-        if (isCurrentSessionGeneration(generation)) setUser(res.user);
-      } else {
-        const res = await mockDataAdapter.getMe();
-        if (isCurrentSessionGeneration(generation)) setUser(res.user);
-      }
+      const res = await realApiClient.getMe();
+      if (isCurrentSessionGeneration(generation)) setUser(res.user);
     } catch (err: unknown) {
       if (isCurrentSessionGeneration(generation)) {
-        if (err instanceof ApiException && err.status === 401) {
-          setUser(null);
-        } else if (mode === 'real') {
-          // If real backend is offline or unauthenticated
-          setUser(null);
-        } else {
-          setUser(null);
+        setUser(null);
+        if (!(err instanceof ApiException && err.status === 401)) {
+          setError('Could not verify your session. Check your connection and try again.');
         }
       }
     } finally {
       if (isCurrentSessionGeneration(generation)) setIsLoading(false);
     }
-  }, [mode]);
+  }, []);
 
   useLayoutEffect(() => {
     let active = true;
-    // Mode transitions invalidate outstanding auth/API requests through the
-    // same generation used by the real API client; Mock and Real stay isolated.
+    // Mount establishes a session generation; login/logout and 401 invalidate it.
     const generation = advanceSessionGeneration();
     setIsLoading(true);
     setError(null);
     const isCurrent = () => active && isCurrentSessionGeneration(generation);
     const run = async () => {
       try {
-        if (mode === 'real') {
-          const res = await realApiClient.getMe();
-          if (isCurrent()) setUser(res.user);
-        } else {
-          const res = await mockDataAdapter.getMe();
-          if (isCurrent()) setUser(res.user);
-        }
+        const res = await realApiClient.getMe();
+        if (isCurrent()) setUser(res.user);
       } catch {
         if (isCurrent()) setUser(null);
       } finally {
@@ -98,21 +80,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => {
       active = false;
     };
-  }, [mode]);
+  }, []);
 
   const login = async (email: string, password: string) => {
     setIsLoading(true);
     setError(null);
-    let generation: number;
-    let loginRequest: Promise<{ user: User }>;
-    if (mode === 'real') {
-      // RealApiClient advances the generation synchronously when login begins.
-      loginRequest = realApiClient.login(email, password);
-      generation = getSessionGeneration();
-    } else {
-      generation = advanceSessionGeneration();
-      loginRequest = mockDataAdapter.login(email, password);
-    }
+    const loginRequest = realApiClient.login(email, password);
+    const generation = getSessionGeneration();
     try {
       const res = await loginRequest;
       if (isCurrentSessionGeneration(generation)) setUser(res.user);
@@ -136,17 +110,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = async () => {
     setIsLoading(true);
     setSessionExpired(false);
-    let generation: number;
-    let logoutRequest: Promise<void>;
-    if (mode === 'real') {
-      // The real client advances before the request is sent, so a later login
-      // fences this response and its local state update.
-      logoutRequest = realApiClient.logout();
-      generation = getSessionGeneration();
-    } else {
-      generation = advanceSessionGeneration();
-      logoutRequest = mockDataAdapter.logout();
-    }
+    const logoutRequest = realApiClient.logout();
+    const generation = getSessionGeneration();
     try {
       await logoutRequest;
     } catch {
