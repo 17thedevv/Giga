@@ -1,5 +1,11 @@
 # GIGA MASTER EXECUTION
 
+## Academic closing phase and cover reference — 2026-12-07
+
+Owner added the final academic submission phase, tracked by 17T-96. Prepare layout/theory/evidence register now; finalize Word/PDF/PPTX/user guide/demo/Q&A/diagrams/ZIP only after verified final deployment and acceptance. This does not replace unfinished Real-only 17T-95, UI audit or DigitalOcean rollout.
+
+Prepared branch `docs/17t-96-academic-package`, commit `e2b0d28c35f6a6cc29552a44f711e0873e9c22c7`: full academic directive, canonical content_manifest.json, evidence index and native DOCX layout builder. Owner subsequently supplied a DOCX cover reference; its original remains unchanged. Layout reuses the actual cover paragraphs and logo with Giga topic and unknown identity placeholders. Native Word export and Poppler render produced a 4-page preparation layout, all pages inspected. Source hash/logo/no-old-student-name/body-margin/7-heading checks pass. This is not the final report, PPTX or submission package; final release fields remain null. Generated files are local in the academic worktree's `deliverables/academic/_work`, deliberately excluded from commits as preparation artifacts.
+
 ## Latest deployment authorization — 2026-12-07 Asia/Bangkok
 
 Public preflight additionally confirmed `/login` and `/health` on `https://gigachat.44b7bb0c.sslip.io` both return HTTP 200 with TLS verification result 0. This proves reachability only; it does not establish deployed revision, authenticated flows or readiness of the new release.
