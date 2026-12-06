@@ -29,6 +29,12 @@ export function createAgentRoutes(service: AgentService, auth: AuthService, obse
   });
   router.get('/runs', async (c) => c.json(await service.repository.listRuns(c.get('user').id, listOptions(c.req.queries(), 'runs'))));
   router.get('/runs/:id', async (c) => c.json({ run: await service.repository.getRun(c.get('user').id, agentUuid(c.req.param('id'))) }));
+  router.post('/runs/:id/cancel', async c => {
+    if (Object.keys(c.req.queries()).length) throw new ValidationError('Unknown query parameters');
+    const run = await service.cancelRun(c.get('user').id, agentUuid(c.req.param('id')), await json(c.req), c.req.header('Idempotency-Key'));
+    c.header('Cache-Control', 'private, no-store');
+    return c.json({ run });
+  });
   router.get('/runs/:id/steps', async (c) => {
     const page = await service.repository.listPublicSteps(c.get('user').id, agentUuid(c.req.param('id')), c.req.queries());
     c.header('Cache-Control', 'private, no-store');

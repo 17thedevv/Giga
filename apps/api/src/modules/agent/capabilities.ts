@@ -21,7 +21,7 @@ export function getAgentCapabilities(): AgentCapabilities {
       durableMessages: available,
       followUp: runtimeDisabled,
       eventReplay: available,
-      cancellation: proposed,
+      cancellation: proposed, // DRAFT route candidate is not advertised before runtime/review gates.
       sandboxFiles: proposed,
       artifacts: proposed,
       artifactDownload: proposed,

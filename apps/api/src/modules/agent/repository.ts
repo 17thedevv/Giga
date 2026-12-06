@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { ConflictError, NotFoundError } from '../auth/auth-validation.js';
 import { encodeAgentCursor, encodeMessageCursor } from './validation.js';
 import {
@@ -630,7 +630,7 @@ export class AgentRepository {
         // worker must not overlap an allocation, sandbox, or runtime operation whose
         // provider outcome is still unknown. The fence and the replacement claim share
         // this run-row transaction/lock, so admission cannot slip between them.
-        const previousAttempt = await this.fenceExpiredAttemptBeforeTakeover(client, row);
+        const previousAttempt = await this.fenceAttemptForTransition(client, row);
         if (!previousAttempt.settled) {
           return previousAttempt.finalizeSessionId
             ? { finalizeSessionId: previousAttempt.finalizeSessionId }
@@ -666,9 +666,10 @@ export class AgentRepository {
     return result;
   }
 
-  private async fenceExpiredAttemptBeforeTakeover(
+  private async fenceAttemptForTransition(
     client: pg.PoolClient,
-    runRow: RunRow
+    runRow: RunRow,
+    reason = 'expired_run_lease_takeover'
   ): Promise<{ settled: boolean; finalizeSessionId?: string }> {
     const attemptNumber = runRow.attempt_count;
     if (attemptNumber <= 0) return { settled: true };
@@ -681,16 +682,16 @@ export class AgentRepository {
       fence = (await client.query<{ generation: string; fenced_at: Date | null }>(
         `INSERT INTO agent_sandbox_attempt_fences
            (owner_id, workspace_id, run_id, attempt_number, generation, fenced_at, fence_reason)
-         VALUES ($1, $2, $3, $4, $5, NOW(), 'expired_run_lease_takeover')
+         VALUES ($1, $2, $3, $4, $5, NOW(), $6)
          RETURNING generation, fenced_at`,
-        [runRow.owner_id, runRow.workspace_id, runRow.id, attemptNumber, randomUUID()]
+        [runRow.owner_id, runRow.workspace_id, runRow.id, attemptNumber, randomUUID(), reason]
       )).rows[0]!;
     } else if (!fence.fenced_at) {
       fence = (await client.query<{ generation: string; fenced_at: Date | null }>(
-        `UPDATE agent_sandbox_attempt_fences SET fenced_at = NOW(), fence_reason = 'expired_run_lease_takeover'
+        `UPDATE agent_sandbox_attempt_fences SET fenced_at = NOW(), fence_reason = $5
          WHERE owner_id = $1 AND workspace_id = $2 AND run_id = $3 AND attempt_number = $4
          RETURNING generation, fenced_at`,
-        [runRow.owner_id, runRow.workspace_id, runRow.id, attemptNumber]
+        [runRow.owner_id, runRow.workspace_id, runRow.id, attemptNumber, reason]
       )).rows[0]!;
     }
 
@@ -736,6 +737,53 @@ export class AgentRepository {
       return { settled: false };
     }
     return { settled: true };
+  }
+
+  /** Durable stop acknowledgement, never a claim of provider teardown or rollback. */
+  async cancelRun(ownerId: string, runId: string, key: string): Promise<AgentRun> {
+    const hash = createHash('sha256').update(key).digest('hex');
+    try { await this.transaction(async client => {
+      await client.query("SET LOCAL lock_timeout = '2s'");
+      await client.query("SET LOCAL statement_timeout = '5s'");
+      const current = (await client.query<RunRow>(
+        'SELECT * FROM agent_runs WHERE owner_id = $1 AND id = $2 FOR UPDATE', [ownerId, runId])).rows[0];
+      if (!current) throw new NotFoundError();
+      // Repeated keys are scoped to the authenticated owner, including across runs.
+      const inserted = await client.query(
+        `INSERT INTO agent_run_cancellations (owner_id, run_id, key_hash) VALUES ($1, $2, $3)
+         ON CONFLICT (owner_id, key_hash) DO NOTHING RETURNING run_id`, [ownerId, runId, hash]);
+      if (!inserted.rows.length) {
+        const previous = (await client.query<{ run_id: string }>(
+          'SELECT run_id FROM agent_run_cancellations WHERE owner_id = $1 AND key_hash = $2', [ownerId, hash])).rows[0];
+        if (previous?.run_id !== runId) throw new ConflictError('Idempotency key already used for another run');
+      }
+      if (current.status === 'cancelled') return;
+      if (current.status === 'completed' || current.status === 'failed') throw new ConflictError('Run is already terminal');
+      // Applying is reserved for non-reversible effects: do not claim their rollback.
+      if (current.status === 'applying') throw new ConflictError('Run has an action requiring reconciliation');
+      await this.fenceAttemptForTransition(client, current, 'cancel_requested');
+      // Keep live cleanup leases and ambiguous allocation facts intact. Reconciliation
+      // owns provider calls and authoritative destruction; this HTTP transaction never waits on them.
+      await client.query(
+        `UPDATE agent_sandbox_sessions SET lifecycle_state = 'cleanup_pending', cleanup_state = 'pending',
+           next_cleanup_retry_at = NOW(), updated_at = NOW()
+         WHERE owner_id = $1 AND run_id = $2 AND lifecycle_state IN ('allocating', 'active', 'stopping', 'cleanup_pending')
+           AND (cleanup_state <> 'in_progress' OR cleanup_lease_expires_at IS NULL OR cleanup_lease_expires_at <= NOW())`, [ownerId, runId]);
+      const sequence = current.last_event_id + 1;
+      await client.query(
+        `UPDATE agent_runs SET status = 'cancelled', finished_at = NOW(), last_event_id = $3,
+           lease_token = NULL, lease_expires_at = NOW(), updated_at = NOW()
+         WHERE owner_id = $1 AND id = $2`, [ownerId, runId, sequence]);
+      await client.query(
+        `INSERT INTO agent_run_events (owner_id, run_id, sequence, event_type, status, payload)
+         VALUES ($1, $2, $3, 'run.status', 'cancelled', $4)`,
+        [ownerId, runId, sequence, JSON.stringify({ runId, status: 'cancelled' })]);
+    }); } catch (error: unknown) {
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+      if (code === '55P03' || code === '57014') throw new ConflictError('Run is busy; refresh before retrying cancellation');
+      throw error;
+    }
+    return this.getRun(ownerId, runId);
   }
 
   private assertActiveLease(row: RunRow | undefined, leaseToken: string): void {

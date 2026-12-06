@@ -25,6 +25,7 @@ ALTER TABLE agent_run_steps ADD COLUMN workspace_revision INTEGER;
 ALTER TABLE agent_runs ADD COLUMN verification_attempt INTEGER;
 ALTER TABLE agent_runs ADD COLUMN verification_workspace_revision INTEGER;
 ALTER TABLE agent_runs ADD COLUMN verification_step_number INTEGER;` }
+    : migration.version === 24 ? { ...migration, sql: migration.sql.split('DO $$')[0]! }
     : migration.version !== 22
     ? migration
     : {
