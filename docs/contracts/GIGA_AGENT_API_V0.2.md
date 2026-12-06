@@ -52,7 +52,8 @@ Attempt/workspace revision changes return 409 and require a fresh first page. St
 status may advance while observing active work; keyset pagination is not a frozen snapshot.
 
 Response fields: `runId`, `workspaceId`, `attempt`, `workspaceRevision`,
-`snapshotRevision: null`, `throughStep`, `items`, `nextCursor`, `verification`.
+`snapshotRevision` (positive integer when this run's verification is tied to the active
+saved snapshot; otherwise `null`), `throughStep`, `items`, `nextCursor`, `verification`.
 Each item has `stepNumber`, allowlisted `toolName` (otherwise `unknown_tool`),
 `status: running | completed | failed | timed_out | interrupted`, nullable duration,
 server-generated summary, allowlisted nullable error code, nullable attempt/workspace
@@ -64,11 +65,13 @@ failed TIMEOUT is shown as timed_out. No exit code is inferred from text.
 
 Migration 023 adds immutable attempt/workspace revision stamps for new steps and
 optional verification stamps on runs. Historical rows remain unknown (null), with no
-invented provenance backfill. Existing persisted snapshots do not yet exist: the null
-snapshot field is explicit, and a workspace metadata revision must not be described as
-a source snapshot checksum/revision. Snapshot-aware integration remains dependent on
-the snapshot workstream. Migration is forward-only and is NOT authorization to run it
-on production or initialize any provider budget.
+invented provenance backfill. Verified Execute completion captures bounded file bytes
+and atomically publishes an immutable snapshot with run finalization. Step history reports
+its revision only when the active snapshot was created by that same run attempt from the
+exact workspace revision used for verification; later workspace changes make old evidence
+stale and remove that snapshot association. A workspace metadata revision alone is never
+presented as a source snapshot revision. Migration is forward-only and is NOT authorization
+to run it on production or initialize any provider budget.
 
 Verification states: `current`, `stale`, `missing`, `not_run`. Checks appear only for
 current completed-run evidence with matching attempt, workspace revision and step high
@@ -336,18 +339,19 @@ Public cancellation is the separate DRAFT candidate above. Results/events persis
 chain-of-thought, provider credentials or worker/lease metadata in public DTOs.
 `approval.required`, `approval.decided`, `artifact.ready`, `run.phase` are future proposals.
 
-## 7. Proposed endpoints — NOT IMPLEMENTED
+## 7. Proposed endpoints — DRAFT / implementation in review
 
-These have no handlers: generic route 404, subject to existing auth/CSRF middleware.
-Requests/responses/errors below are candidates only. Implementations must add session,
-owner, validation, idempotency and lifecycle checks before claiming support.
+This document remains DRAFT. The file-list and file-content routes below have candidate
+handlers on the current implementation branch; they are not frozen, and return 409 until
+an isolated worker has published a saved snapshot. All routes remain subject to the
+existing session, owner-scope, validation and lifecycle checks. Other rows remain proposals.
 
 | Method / route | Proposed request/result | Status |
 |---|---|---|
 | PATCH `/workspaces/:id` | name + expectedRevision → workspace; stale 409 | Proposed |
 | DELETE `/workspaces/:id` | Authorized lifecycle/retention cleanup → 204 | Proposed |
-| GET `/workspaces/:id/files` | Safe path → saved snapshot file tree | Proposed |
-| GET `/workspaces/:id/files/content` | Bounded text → content/encoding/revision | Proposed |
+| GET `/workspaces/:id/files` | `limit` (1–100) + opaque cursor (max 2,048 chars) → path, size, SHA-256, snapshot revision and manifest; private/no-store | DRAFT implementation candidate; no snapshot → 409; stale cursor → 409 |
+| GET `/workspaces/:id/files/content` | `path` + `revision` → bounded UTF-8 preview; binary or unsupported files → 415 | DRAFT implementation candidate; no snapshot or stale revision → 409 |
 | POST `/workspaces/:id/uploads` | Checked upload/import → upload metadata; protocol TBD | Proposed |
 | POST `/runs/:id/cancel` | Durable bounded stop acknowledgement; provider cleanup remains separate | DRAFT implementation candidate, human review pending |
 | GET `/runs/:id/artifacts` | Owner-scoped durable artifact list/cursor | Proposed |

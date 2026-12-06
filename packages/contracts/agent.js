@@ -53,7 +53,7 @@ export const agentStepHistorySchema = Object.freeze({ parse(value) {
   const state = oneOf(evidence.state, ['current', 'missing', 'stale', 'not_run']);
   const checks = array(evidence.checks, check);
   if (checks.length > 32 || (state !== 'current' && checks.length)) throw new TypeError('Invalid verification evidence');
-  if (v.snapshotRevision !== null) throw new TypeError('Unsupported snapshot provenance');
+  const snapshotRevision = v.snapshotRevision === null ? null : positiveInteger(v.snapshotRevision);
   const throughStep = nonNegativeInteger(v.throughStep);
   const attempt = nonNegativeInteger(v.attempt), workspaceRevision = positiveInteger(v.workspaceRevision);
   let previous = 0;
@@ -77,7 +77,45 @@ export const agentStepHistorySchema = Object.freeze({ parse(value) {
     throw new TypeError('Invalid step page');
   }
   return { runId: uuid(v.runId), workspaceId: uuid(v.workspaceId), attempt, workspaceRevision,
-    snapshotRevision: null, throughStep, verification: { state, checks }, items, nextCursor: v.nextCursor };
+    snapshotRevision, throughStep, verification: { state, checks }, items, nextCursor: v.nextCursor };
+} });
+const workspacePath = (value) => {
+  const path = string(value);
+  if (!path || new TextEncoder().encode(path).length > 1024 || path.startsWith('/') || path.includes('\\')
+      || path.includes('\0') || path !== path.normalize('NFC') || /^[A-Za-z]:/.test(path)
+      || path.split('/').some(part => !part || part === '.' || part === '..' || /[\u0000-\u001f\u007f]/.test(part))) {
+    throw new TypeError('Invalid workspace file path');
+  }
+  return path;
+};
+const sha256 = value => {
+  const hash = string(value);
+  if (!/^[0-9a-f]{64}$/.test(hash)) throw new TypeError('Invalid workspace file checksum');
+  return hash;
+};
+const compareUtf8 = (left, right) => {
+  const a = new TextEncoder().encode(left), b = new TextEncoder().encode(right);
+  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return a.length - b.length;
+};
+const workspaceFile = value => {
+  const v = record(value);
+  return { path: workspacePath(v.path), sizeBytes: nonNegativeInteger(v.sizeBytes), sha256: sha256(v.sha256) };
+};
+export const agentWorkspaceFilePageSchema = Object.freeze({ parse(value) {
+  const v = record(value), items = array(v.items, workspaceFile);
+  if (items.length > 100 || (v.nextCursor !== null && !/^[A-Za-z0-9_-]{1,2048}$/.test(string(v.nextCursor)))) {
+    throw new TypeError('Invalid workspace file page');
+  }
+  for (let i = 1; i < items.length; i++) if (compareUtf8(items[i - 1].path, items[i].path) >= 0) throw new TypeError('Invalid workspace file order');
+  return { workspaceId: uuid(v.workspaceId), snapshotId: uuid(v.snapshotId), revision: positiveInteger(v.revision),
+    manifestSha256: sha256(v.manifestSha256), items, nextCursor: v.nextCursor };
+} });
+export const agentWorkspaceFileContentSchema = Object.freeze({ parse(value) {
+  const v = record(value), file = workspaceFile(v.file), content = string(v.content);
+  if (new TextEncoder().encode(content).length > 65536 || typeof v.truncated !== 'boolean') throw new TypeError('Invalid workspace file preview');
+  return { workspaceId: uuid(v.workspaceId), snapshotId: uuid(v.snapshotId), revision: positiveInteger(v.revision), file,
+    contentType: oneOf(v.contentType, ['text/plain; charset=utf-8']), content, truncated: v.truncated };
 } });
 export const agentWorkspaceSchema = Object.freeze({ parse(value) {
   const v = record(value);

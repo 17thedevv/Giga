@@ -13,6 +13,7 @@ import {
   escapeShellArg,
   buildShellCommandLine,
   type E2bSdkSeam,
+  type E2bTransport,
 } from '../../src/modules/agent/e2b-provider.js';
 import {
   IsolatedCloudSandboxAdapter,
@@ -611,6 +612,48 @@ describe('E2B Cloud Sandbox Provider Client (17T-69)', () => {
       assert.ok(snapshot.files[0]?.sha256);
       assert.equal(snapshot.files[1]?.path, 'b.txt');
       assert.ok(snapshot.files[1]?.sha256);
+      const captured = await client.captureSnapshotFiles(sandboxId);
+      assert.deepEqual(captured.map(file => [file.path, Buffer.from(file.content).toString('utf8')]), [
+        ['a.txt', 'alpha'], ['b.txt', 'beta'],
+      ]);
+    });
+
+    it('rejects symbolic links and incomplete snapshots instead of publishing partial file lists', async () => {
+      let readCount = 0;
+      const makeTransport = (entries: readonly { name: string; path: string; type: 'file' | 'symlink'; size: number }[], read: (path: string) => Promise<string | Uint8Array>): E2bTransport => ({
+        async createSandbox() {
+          return {
+            sandboxId: randomUUID(),
+            commands: { async run() { return { exitCode: 0, stdout: '', stderr: '' }; } },
+            files: { read, async write() {}, async list() { return entries; } },
+            async kill() {},
+          };
+        },
+      });
+      const symlinkTransport = makeTransport([
+        { name: 'safe.txt', path: 'safe.txt', type: 'file', size: 4 },
+        { name: 'linked.txt', path: 'linked.txt', type: 'symlink', size: 6 },
+      ], async () => { readCount++; return 'data'; });
+      const symlinkClient = new E2bCloudSandboxProviderClient({ enabled: true, apiKey: 'e2b_valid_key_123',
+        networkIsolationGuaranteed: true, networkIsolationProof: 'vpc-gw-proof-verified', transport: symlinkTransport });
+      const symlinkSandbox = await symlinkClient.createSandbox({ workspaceId: dummyWorkspaceId, ownerId: dummyOwnerId,
+        timeoutMs: 30_000, networkPolicy: { egressEnabled: false, allowlist: [] } });
+      await assert.rejects(symlinkClient.createSnapshot(symlinkSandbox.sandboxId), (error: unknown) => {
+        assert.ok(error instanceof E2bProviderError); assert.equal(error.code, 'SECURITY_VIOLATION'); return true;
+      });
+      assert.equal(readCount, 0, 'the provider must reject symlink metadata before reading any target');
+
+      const partialTransport = makeTransport([
+        { name: 'a.txt', path: 'a.txt', type: 'file', size: 4 },
+        { name: 'b.txt', path: 'b.txt', type: 'file', size: 5 },
+      ], async path => { if (path === 'b.txt') throw new Error('synthetic read failure'); return 'safe'; });
+      const partialClient = new E2bCloudSandboxProviderClient({ enabled: true, apiKey: 'e2b_valid_key_123',
+        networkIsolationGuaranteed: true, networkIsolationProof: 'vpc-gw-proof-verified', transport: partialTransport });
+      const partialSandbox = await partialClient.createSandbox({ workspaceId: dummyWorkspaceId, ownerId: dummyOwnerId,
+        timeoutMs: 30_000, networkPolicy: { egressEnabled: false, allowlist: [] } });
+      await assert.rejects(partialClient.createSnapshot(partialSandbox.sandboxId), (error: unknown) => {
+        assert.ok(error instanceof E2bProviderError); assert.equal(error.code, 'PROVIDER_ERROR'); return true;
+      });
     });
   });
 

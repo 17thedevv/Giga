@@ -180,7 +180,8 @@ describe('17T-77 PostgreSQL step history and verification provenance', { timeout
     const result = await page();
     assert.throws(() => agentStepHistorySchema.parse({ ...result,
       verification: { state: 'stale', checks: [{ name: 'Forged', outcome: 'passed' }] } }));
-    assert.throws(() => agentStepHistorySchema.parse({ ...result, snapshotRevision: 99 }));
+    assert.equal(agentStepHistorySchema.parse({ ...result, snapshotRevision: 99 }).snapshotRevision, 99);
+    assert.throws(() => agentStepHistorySchema.parse({ ...result, snapshotRevision: 0 }));
     const projected = agentStepHistorySchema.parse({ ...result, leaseToken: 'synthetic-private-field' });
     assert.ok(!JSON.stringify(projected).includes('synthetic-private-field'));
   });

@@ -76,7 +76,7 @@ describe('gated durable Agent verification integration', () => {
   });
   it('rejects wrong-run and malformed pages at the typed client boundary', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(page('99999999-9999-4999-8999-999999999999')))
-      .mockResolvedValueOnce(Response.json({ ...page(), snapshotRevision: 12 })));
+      .mockResolvedValueOnce(Response.json({ ...page(), snapshotRevision: 0 })));
     await expect(realApiClient.getAgentSteps(run.id)).rejects.toMatchObject({ status: 502 });
     await expect(realApiClient.getAgentSteps(run.id)).rejects.toMatchObject({ status: 502 });
   });

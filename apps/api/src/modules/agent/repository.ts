@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { createHash, randomUUID } from 'node:crypto';
-import { ConflictError, NotFoundError } from '../auth/auth-validation.js';
+import { AppError, ConflictError, NotFoundError } from '../auth/auth-validation.js';
 import { encodeAgentCursor, encodeMessageCursor } from './validation.js';
 import {
   RUNTIME_UNAVAILABLE,
@@ -42,6 +42,8 @@ import {
 } from './redaction.js';
 import type { AgentPlan } from './decision-provider.js';
 import { evidenceVersion, readStepHistory, type EvidenceVersion } from './step-history.js';
+import { compareWorkspacePaths, encodeWorkspaceFilesCursor, prepareSnapshotFiles, previewText, workspaceFileContentQuery, workspaceFilesQuery, workspaceManifestSha256, type SnapshotFileInput } from './workspace-files.js';
+import type { AgentWorkspaceFileContent, AgentWorkspaceFilePage } from '../../../../../packages/contracts/agent.js';
 
 interface MessageRow {
   id: string;
@@ -61,6 +63,7 @@ interface WorkspaceRow {
   name: string;
   source_kind: 'blank';
   revision: number;
+  active_snapshot_id?: string | null;
   created_at: Date;
   updated_at: Date;
   cursor_created_at?: string;
@@ -85,6 +88,14 @@ interface RunRow extends Omit<RunInput, 'workspaceId' | 'modelId'> {
   updated_at: Date;
   finished_at: Date | null;
   cursor_created_at?: string;
+}
+
+interface WorkspaceSnapshotPublication {
+  readonly snapshotId: string;
+  readonly revision: number;
+  readonly manifestSha256: string;
+  readonly fileCount: number;
+  readonly totalBytes: number;
 }
 
 interface EventRow {
@@ -345,6 +356,107 @@ export class AgentRepository {
     );
     if (!result.rows[0]) throw new NotFoundError();
     return workspace(result.rows[0]);
+  }
+
+  private async persistWorkspaceSnapshot(
+    client: pg.PoolClient,
+    input: { readonly ownerId: string; readonly workspaceId: string; readonly runId: string; readonly expectedRevision: number },
+    runRow: RunRow,
+    current: WorkspaceRow,
+    files: ReturnType<typeof prepareSnapshotFiles>
+  ): Promise<WorkspaceSnapshotPublication> {
+    if (!Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 1
+      || current.revision !== input.expectedRevision) {
+      throw new ConflictError('Workspace revision changed; reload before publishing a snapshot');
+    }
+    if (runRow.workspace_id !== input.workspaceId || runRow.owner_id !== input.ownerId
+      || runRow.id !== input.runId || runRow.status !== 'running' || runRow.mode !== 'execute') {
+      throw new ConflictError('Only the active verified Execute run can publish a workspace snapshot');
+    }
+    const totalBytes = files.reduce((sum, file) => sum + file.sizeBytes, 0);
+    const manifestSha256 = workspaceManifestSha256(files);
+    const snapshotId = randomUUID(), revision = current.revision + 1;
+    await client.query(
+      `INSERT INTO agent_workspace_snapshots
+       (id,owner_id,workspace_id,revision,parent_snapshot_id,source_run_id,source_attempt,based_on_revision,manifest_sha256,total_bytes,file_count)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      [snapshotId,input.ownerId,input.workspaceId,revision,current.active_snapshot_id ?? null,input.runId,runRow.attempt_count,current.revision,manifestSha256,totalBytes,files.length]);
+    for (const file of files) {
+      const blobId = randomUUID();
+      await client.query(
+        'INSERT INTO agent_snapshot_blobs (id,owner_id,workspace_id,snapshot_id,sha256,content) VALUES ($1,$2,$3,$4,$5,$6)',
+        [blobId,input.ownerId,input.workspaceId,snapshotId,file.sha256,file.content]);
+      await client.query(
+        `INSERT INTO agent_workspace_snapshot_files (owner_id,workspace_id,snapshot_id,path,size_bytes,sha256,blob_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [input.ownerId,input.workspaceId,snapshotId,file.path,file.sizeBytes,file.sha256,blobId]);
+    }
+    await client.query(
+      'UPDATE agent_workspaces SET revision=$3,active_snapshot_id=$4,updated_at=NOW() WHERE owner_id=$1 AND id=$2',
+      [input.ownerId,input.workspaceId,revision,snapshotId]);
+    return { snapshotId, revision, manifestSha256, fileCount: files.length, totalBytes };
+  }
+
+  async listWorkspaceFiles(ownerId: string, workspaceId: string, rawQuery: Record<string, string[]>): Promise<AgentWorkspaceFilePage> {
+    const authorized = await this.getWorkspace(ownerId, workspaceId); // Owner check precedes cursor parsing.
+    const query = workspaceFilesQuery(rawQuery, authorized.id);
+    const snapshot = (await this.pool.query<{ id: string; revision: number; manifest_sha256: string; total_bytes: number; file_count: number }>(
+      `SELECT s.id,s.revision,s.manifest_sha256,s.total_bytes,s.file_count FROM agent_workspaces w
+       JOIN agent_workspace_snapshots s ON s.owner_id=w.owner_id AND s.workspace_id=w.id AND s.id=w.active_snapshot_id
+       WHERE w.owner_id=$1 AND w.id=$2`, [ownerId,workspaceId])).rows[0];
+    if (!snapshot) throw new AppError('SNAPSHOT_UNAVAILABLE', 'Workspace has no saved snapshot', 409);
+    if (query.cursor && query.cursor.snapshotId !== snapshot.id) throw new ConflictError('Workspace snapshot changed; restart file pagination');
+    const rows = (await this.pool.query<{ path: string; size_bytes: number; sha256: string }>(
+      `SELECT path,size_bytes,sha256 FROM agent_workspace_snapshot_files
+       WHERE owner_id=$1 AND workspace_id=$2 AND snapshot_id=$3`,
+      [ownerId,workspaceId,snapshot.id])).rows;
+    rows.sort((left, right) => compareWorkspacePaths(left.path, right.path));
+    this.verifySnapshotManifest(snapshot, rows);
+    const afterPath = query.cursor?.afterPath;
+    const remaining = afterPath ? rows.filter(row => compareWorkspacePaths(row.path, afterPath) > 0) : rows;
+    const hasMore = remaining.length > query.limit, visible = remaining.slice(0,query.limit);
+    const last = visible.at(-1);
+    return { workspaceId, snapshotId:snapshot.id, revision:snapshot.revision, manifestSha256:snapshot.manifest_sha256,
+      items:visible.map(row => ({ path:row.path,sizeBytes:row.size_bytes,sha256:row.sha256 })),
+      nextCursor:hasMore && last ? encodeWorkspaceFilesCursor(workspaceId,snapshot.id,last.path) : null };
+  }
+
+  private verifySnapshotManifest(snapshot: { manifest_sha256: string; total_bytes: number; file_count: number }, files: readonly { path: string; size_bytes: number; sha256: string }[]): void {
+    const totalBytes = files.reduce((sum, file) => sum + file.size_bytes, 0);
+    const manifest = workspaceManifestSha256(files.map(file => ({ path: file.path, sizeBytes: file.size_bytes, sha256: file.sha256 })));
+    if (files.length !== snapshot.file_count || totalBytes !== Number(snapshot.total_bytes) || manifest !== snapshot.manifest_sha256) {
+      throw new AppError('SNAPSHOT_CORRUPT', 'Saved workspace manifest verification failed', 503);
+    }
+  }
+
+  async getWorkspaceFileContent(ownerId: string, workspaceId: string, rawQuery: Record<string, string[]>): Promise<AgentWorkspaceFileContent> {
+    const authorized = await this.getWorkspace(ownerId,workspaceId); // Hide foreign workspaces before validating query details.
+    const query = workspaceFileContentQuery(rawQuery);
+    const snapshot = (await this.pool.query<{ id:string;revision:number;manifest_sha256:string;total_bytes:number;file_count:number }>(
+      `SELECT s.id,s.revision,s.manifest_sha256,s.total_bytes,s.file_count FROM agent_workspaces w
+       JOIN agent_workspace_snapshots s ON s.owner_id=w.owner_id AND s.workspace_id=w.id AND s.id=w.active_snapshot_id
+       WHERE w.owner_id=$1 AND w.id=$2`, [ownerId,authorized.id])).rows[0];
+    if (!snapshot) throw new AppError('SNAPSHOT_UNAVAILABLE','Workspace has no saved snapshot',409);
+    if (snapshot.revision !== query.revision) throw new ConflictError('Workspace snapshot revision changed; reload the file list');
+    const manifestFiles = (await this.pool.query<{path:string;size_bytes:number;sha256:string}>(
+      `SELECT path,size_bytes,sha256 FROM agent_workspace_snapshot_files WHERE owner_id=$1 AND workspace_id=$2 AND snapshot_id=$3`,
+      [ownerId,authorized.id,snapshot.id])).rows;
+    manifestFiles.sort((left, right) => compareWorkspacePaths(left.path, right.path));
+    this.verifySnapshotManifest(snapshot,manifestFiles);
+    const row = (await this.pool.query<{path:string;size_bytes:number;sha256:string;content:Buffer;blob_sha256:string}>(
+      `SELECT f.path,f.size_bytes,f.sha256,b.content,b.sha256 AS blob_sha256
+       FROM agent_workspace_snapshot_files f JOIN agent_snapshot_blobs b
+         ON b.owner_id=f.owner_id AND b.workspace_id=f.workspace_id AND b.snapshot_id=f.snapshot_id AND b.id=f.blob_id
+       WHERE f.owner_id=$1 AND f.workspace_id=$2 AND f.snapshot_id=$3 AND f.path=$4`,
+      [ownerId,workspaceId,snapshot.id,query.path])).rows[0];
+    if (!row) throw new NotFoundError();
+    const digest = createHash('sha256').update(row.content).digest('hex');
+    if (digest !== row.sha256 || digest !== row.blob_sha256 || row.content.length !== row.size_bytes) {
+      throw new AppError('SNAPSHOT_CORRUPT','Saved file checksum verification failed',503);
+    }
+    const preview = previewText(row.path,row.content);
+    return { workspaceId:authorized.id,snapshotId:snapshot.id,revision:snapshot.revision,
+      file:{path:row.path,sizeBytes:row.size_bytes,sha256:row.sha256},contentType:'text/plain; charset=utf-8',...preview };
   }
 
   private async runRow(ownerId: string, id: string): Promise<RunRow> {
@@ -1003,12 +1115,26 @@ export class AgentRepository {
     runId: string,
     leaseToken: string,
     outcome: RunFinalizeInput,
-    options?: { expectedMaxSequence?: number; expectedEvidenceVersion?: EvidenceVersion }
-  ): Promise<{ run: AgentRun; event: AgentEvent }> {
+    options?: {
+      expectedMaxSequence?: number;
+      expectedEvidenceVersion?: EvidenceVersion;
+      snapshot?: { readonly expectedRevision: number; readonly files: readonly SnapshotFileInput[]; readonly signal?: AbortSignal };
+    }
+  ): Promise<{ run: AgentRun; event: AgentEvent; snapshot?: WorkspaceSnapshotPublication }> {
+    if (options?.snapshot && (outcome.status !== 'completed' || !options.expectedEvidenceVersion
+      || options.snapshot.expectedRevision !== options.expectedEvidenceVersion.workspaceRevision)) {
+      throw new ConflictError('Workspace snapshots require matching verified completion evidence');
+    }
+    if (options?.snapshot && (outcome.status !== 'completed'
+      || !outcome.verifiedChecks.some((check) => check.outcome === 'passed')
+      || outcome.verifiedChecks.some((check) => check.outcome === 'failed'))) {
+      throw new ConflictError('Workspace snapshots require at least one passing verification check');
+    }
+    const preparedSnapshotFiles = options?.snapshot ? prepareSnapshotFiles(options.snapshot.files) : undefined;
     return this.withRunLock(runId, async () => {
       return this.transaction(async (client) => {
         const lock = await client.query<RunRow>(
-          'SELECT lease_token, status, last_event_id, lease_expires_at FROM agent_runs WHERE owner_id = $1 AND id = $2 FOR UPDATE',
+          'SELECT * FROM agent_runs WHERE owner_id = $1 AND id = $2 FOR UPDATE',
           [ownerId, runId]
         );
         this.assertActiveLease(lock.rows[0], leaseToken);
@@ -1033,6 +1159,7 @@ export class AgentRepository {
 
         if (outcome.status === 'completed') {
           const expected = options?.expectedEvidenceVersion;
+          let snapshotPublication: WorkspaceSnapshotPublication | undefined;
           if (expected) {
             const current = await evidenceVersion(client, ownerId, runId);
             const pending = await client.query<{ count: string }>(
@@ -1041,6 +1168,18 @@ export class AgentRepository {
             if (current.attempt !== expected.attempt || current.workspaceRevision !== expected.workspaceRevision
               || current.throughStep !== expected.throughStep || Number(pending.rows[0]!.count) !== 0) {
               throw new ConflictError('Verification evidence revision changed');
+            }
+            if (preparedSnapshotFiles && options?.snapshot) {
+              if (options.snapshot.signal?.aborted) throw new ConflictError('Run was cancelled before snapshot publication');
+              const currentWorkspace = (await client.query<WorkspaceRow>(
+                'SELECT * FROM agent_workspaces WHERE owner_id=$1 AND id=$2 FOR UPDATE',
+                [ownerId, runCurrent.workspace_id])).rows[0];
+              if (!currentWorkspace) throw new NotFoundError();
+              snapshotPublication = await this.persistWorkspaceSnapshot(client, {
+                ownerId, workspaceId: runCurrent.workspace_id, runId,
+                expectedRevision: options.snapshot.expectedRevision,
+              }, runCurrent, currentWorkspace, preparedSnapshotFiles);
+              if (options.snapshot.signal?.aborted) throw new ConflictError('Run was cancelled before snapshot completion');
             }
           }
           const sanitizedSummary = AgentRepository.redactSensitiveContent(outcome.summary);
@@ -1087,6 +1226,7 @@ export class AgentRepository {
           return {
             run: run(updated),
             event: { sequence: nextEventSeq, type: 'run.completed', data: payload },
+            ...(snapshotPublication ? { snapshot: snapshotPublication } : {}),
           };
         }
 

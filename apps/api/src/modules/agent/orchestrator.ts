@@ -352,6 +352,26 @@ export class AgentOrchestrator {
                   return { status: 'failed', run: finalized.run };
                 }
 
+                let snapshotFiles;
+                try {
+                  snapshotFiles = await this.executionRuntime.captureSnapshotFiles(sessionId, runAbortController.signal);
+                } catch {
+                  if (runAbortController.signal.aborted) {
+                    const finalized = await this.repository.finalizeRun(ownerId, runId, leaseToken, { status: 'cancelled' });
+                    return { status: 'cancelled', run: finalized.run };
+                  }
+                  const finalized = await this.repository.finalizeRun(ownerId, runId, leaseToken, {
+                    status: 'failed',
+                    errorCode: 'EXECUTION_FAILED',
+                    errorMessage: 'Run completion denied because the verified workspace snapshot could not be saved',
+                  });
+                  return { status: 'failed', run: finalized.run };
+                }
+                if (runAbortController.signal.aborted) {
+                  const finalized = await this.repository.finalizeRun(ownerId, runId, leaseToken, { status: 'cancelled' });
+                  return { status: 'cancelled', run: finalized.run };
+                }
+
                 const finalized = await this.repository.finalizeRun(
                   ownerId,
                   runId,
@@ -361,7 +381,15 @@ export class AgentOrchestrator {
                     summary: decision.summary,
                     verifiedChecks: evidence,
                   },
-                  { expectedMaxSequence: maxProcessedRunSequence, expectedEvidenceVersion }
+                  {
+                    expectedMaxSequence: maxProcessedRunSequence,
+                    expectedEvidenceVersion,
+                    snapshot: {
+                      expectedRevision: expectedEvidenceVersion.workspaceRevision,
+                      files: snapshotFiles,
+                      signal: runAbortController.signal,
+                    },
+                  }
                 );
                 return { status: 'completed', run: finalized.run };
               } else {
@@ -381,6 +409,10 @@ export class AgentOrchestrator {
                 return { status: 'completed', run: finalized.run };
               }
             } catch (err) {
+              if (runAbortController.signal.aborted) {
+                const finalized = await this.repository.finalizeRun(ownerId, runId, leaseToken, { status: 'cancelled' });
+                return { status: 'cancelled', run: finalized.run };
+              }
               if (err instanceof ConflictError && err.message.includes('follow-up message')) {
                 // A new user follow-up message arrived while deciding / verifying!
                 // Continue execution loop to process the new message with fresh context.
