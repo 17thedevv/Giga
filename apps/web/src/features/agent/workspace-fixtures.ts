@@ -50,7 +50,14 @@ export interface ExternalApprovalRequest {
   readonly reason: string;
   readonly scope: string;
   readonly sideEffects: string;
+  readonly expiresAt?: string;
   readonly status: 'pending' | 'approved' | 'rejected';
+}
+
+const demoApprovalExpiry = () => new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+export function isDemoApprovalPending(request: ExternalApprovalRequest, now = Date.now()): boolean {
+  return request.status === 'pending' && Date.parse(request.expiresAt ?? '') > now;
 }
 
 export interface AgentRunDetail extends AgentRun {
@@ -695,6 +702,7 @@ const AWAITING_APPROVAL_RUN: AgentRunDetail = {
     reason: 'External network egress and publishing outside the isolated sandbox requires explicit human review.',
     scope: 'One-time HTTPS POST deployment of /dist assets to staging bucket.',
     sideEffects: 'Modifies live preview URL visible to external reviewers.',
+    expiresAt: demoApprovalExpiry(),
     status: 'pending',
   },
 };
@@ -860,6 +868,7 @@ export function isValidApprovalRequest(item: unknown): item is ExternalApprovalR
     typeof app.reason === 'string' &&
     typeof app.scope === 'string' &&
     typeof app.sideEffects === 'string' &&
+    (app.expiresAt === undefined || (typeof app.expiresAt === 'string' && Number.isFinite(Date.parse(app.expiresAt)))) &&
     typeof app.status === 'string' &&
     VALID_APPROVAL_STATUSES.has(app.status)
   );
@@ -1037,7 +1046,9 @@ export class WorkspaceFixtureStore {
 
     // Deterministic seeded fixtures are always preserved and deduplicated
     this.workspaces = [...userWorkspaces, ...INITIAL_WORKSPACES];
-    this.runs = [...userRuns, ...INITIAL_RUNS];
+    this.runs = [...userRuns, ...INITIAL_RUNS.map(run => run.approvalRequest
+      ? { ...run, approvalRequest: { ...run.approvalRequest, expiresAt: demoApprovalExpiry() } }
+      : run)];
   }
 
   reset(): void {
@@ -1236,36 +1247,13 @@ export class WorkspaceFixtureStore {
     return updated;
   }
 
-  decideApproval(id: string, decision: 'approve' | 'reject'): AgentRunDetail | null {
+  decideApproval(id: string, displayed: ExternalApprovalRequest, decision: 'approve' | 'reject'): AgentRunDetail | null {
     const run = this.getRun(id);
-    if (!run || !run.approvalRequest) return null;
-
-    if (decision === 'reject') {
-      const updated: AgentRunDetail = {
-        ...run,
-        status: 'cancelled',
-        updatedAt: new Date().toISOString(),
-        approvalRequest: { ...run.approvalRequest, status: 'rejected' },
-        error: { code: 'APPROVAL_REJECTED', message: 'External action was rejected by reviewer.' },
-      };
-      const idx = this.runs.findIndex((r) => r.id === id);
-      if (idx !== -1) this.runs[idx] = updated;
-      this.persistRuns();
-      return updated;
-    }
-
-    // Approve
+    if (!run || run.status !== 'awaiting_approval' || run.approvalRequest !== displayed || !isDemoApprovalPending(displayed)) return null;
     const updated: AgentRunDetail = {
       ...run,
-      status: 'completed',
       updatedAt: new Date().toISOString(),
-      finishedAt: new Date().toISOString(),
-      approvalRequest: { ...run.approvalRequest, status: 'approved' },
-      result: {
-        summary: 'External action approved and executed successfully.',
-        artifactIds: [],
-        verifiedChecks: run.verifications,
-      },
+      approvalRequest: { ...displayed, status: decision === 'approve' ? 'approved' : 'rejected' },
     };
     const idx = this.runs.findIndex((r) => r.id === id);
     if (idx !== -1) this.runs[idx] = updated;
@@ -1305,6 +1293,7 @@ export class WorkspaceFixtureStore {
               reason: 'Deploy sandbox build to staging environment',
               scope: 'Network deployment to external staging host',
               sideEffects: 'Changes remote cluster state',
+              expiresAt: demoApprovalExpiry(),
               status: 'pending',
             },
           }

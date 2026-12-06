@@ -430,6 +430,20 @@ describe('Workspace-First GigaAgent UX (17T-40)', () => {
   });
 
   describe('Sensitive External Action Approval Card', () => {
+    it('refuses a substituted or expired demo request without recording a decision', () => {
+      const run = workspaceFixtureStore.getRun('run-approval-demo')!;
+      const request = run.approvalRequest!;
+      expect(workspaceFixtureStore.decideApproval(run.id, { ...request, target: 'synthetic replacement' }, 'approve')).toBeNull();
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(request.expiresAt!) + 1);
+      try {
+        expect(workspaceFixtureStore.decideApproval(run.id, request, 'reject')).toBeNull();
+        renderWithProviders(<AgentRunView />, '/agent/runs/run-approval-demo');
+        expect(screen.getByTestId('demo-approval-status').textContent).toContain('expired');
+        expect(screen.queryByTestId('confirm-approval-btn')).toBeNull();
+        expect(workspaceFixtureStore.getRun(run.id)?.approvalRequest?.status).toBe('pending');
+      } finally { clock.mockRestore(); }
+    });
+
     it('Scenario 13: Approval Card renders ONLY when status === "awaiting_approval" with risk and action details', async () => {
       renderWithProviders(<AgentRunView />, '/agent/runs/run-approval-demo');
 
@@ -464,7 +478,7 @@ describe('Workspace-First GigaAgent UX (17T-40)', () => {
       expect(screen.queryByTestId('approval-action-card')).toBeNull();
     });
 
-    it('Scenario 15: Approving external action transitions to applying and then completed', async () => {
+    it('records a demo approval only after confirmation and preserves truthful run status', async () => {
       renderWithProviders(<AgentRunView />, '/agent/runs/run-approval-demo');
 
       await waitFor(() => {
@@ -472,15 +486,26 @@ describe('Workspace-First GigaAgent UX (17T-40)', () => {
       });
 
       fireEvent.click(screen.getByTestId('confirm-approval-btn'));
+      const back = screen.getByRole('button', { name: 'Go back' });
+      expect(document.activeElement).toBe(back);
+      fireEvent.keyDown(back, { key: 'Escape' });
+      expect(document.activeElement).toBe(screen.getByTestId('confirm-approval-btn'));
+      expect(workspaceFixtureStore.getRun('run-approval-demo')?.approvalRequest?.status).toBe('pending');
+      fireEvent.click(screen.getByTestId('confirm-approval-btn'));
+      fireEvent.click(screen.getByTestId('submit-demo-decision'));
 
       await waitFor(() => {
-        expect(screen.getByTestId('run-status-badge').textContent?.toLowerCase()).toContain('completed');
+        expect(screen.getByTestId('demo-approval-status').textContent).toContain('Demo approval recorded.');
       });
 
-      expect(screen.queryByTestId('approval-action-card')).toBeNull();
+      expect(screen.queryByTestId('confirm-approval-btn')).toBeNull();
+      const saved = workspaceFixtureStore.getRun('run-approval-demo');
+      expect(saved?.status).toBe('awaiting_approval');
+      expect(saved?.result).toBeUndefined();
+      expect(saved?.approvalRequest?.status).toBe('approved');
     });
 
-    it('Scenario 16: Rejecting external action transitions to cancelled', async () => {
+    it('records demo rejection without claiming a durable Stop', async () => {
       // Create a fresh awaiting_approval run
       const approvalRun = workspaceFixtureStore.createRun({
         workspaceId: 'ws-react-task-manager',
@@ -496,12 +521,16 @@ describe('Workspace-First GigaAgent UX (17T-40)', () => {
       });
 
       fireEvent.click(screen.getByTestId('reject-approval-btn'));
+      fireEvent.click(screen.getByTestId('submit-demo-decision'));
 
       await waitFor(() => {
-        expect(screen.getByTestId('run-status-badge').textContent?.toLowerCase()).toContain('cancelled');
+        expect(screen.getByTestId('demo-approval-status').textContent).toContain('Demo rejection recorded.');
       });
 
-      expect(screen.queryByTestId('approval-action-card')).toBeNull();
+      expect(screen.queryByTestId('reject-approval-btn')).toBeNull();
+      const saved = workspaceFixtureStore.getRun(approvalRun.id)!;
+      expect(saved.status).toBe('awaiting_approval');
+      expect(workspaceFixtureStore.decideApproval(saved.id, saved.approvalRequest!, 'approve')).toBeNull();
     });
   });
 
@@ -990,6 +1019,7 @@ describe('Workspace-First GigaAgent UX (17T-40)', () => {
 
       await waitFor(() => expect(screen.getByTestId('agent-run-view')).toBeDefined());
       expect(screen.queryByTestId('cancel-run-btn')).toBeNull();
+      expect(screen.getByTestId('real-stop-unavailable').textContent).toContain('Stop is unavailable');
       firstMount.unmount();
 
       // 2. The public AgentRun DTO has no approvalRequest. Ignore the legacy fixture field
@@ -1019,6 +1049,7 @@ describe('Workspace-First GigaAgent UX (17T-40)', () => {
       });
       expect(screen.queryByTestId('approval-action-card')).toBeNull();
       expect(screen.queryByTestId('confirm-approval-btn')).toBeNull();
+      expect(screen.getByTestId('real-approval-unavailable').textContent).toContain('Approval controls are unavailable');
 
       secondMount.unmount();
     });
