@@ -338,3 +338,16 @@ The live Linear project inventory is 88 issues: 54 Done, 14 In Progress, 1 In Re
 ### T57 exact-head CI follow-up — 2026-12-07 05:42 Asia/Bangkok
 
 All exact-head workflows for PR #76 are now green: Frontend `47711267247`, Compose `47711267199`, and Git workflow `47711267161`. GitHub reports PR #76 mergeable; its state remains Draft and there is no independent review submission. This supersedes the “Compose running” note above. No other acceptance or human gates are satisfied by CI alone.
+
+## Deployment recovery milestone — 2026-12-07 06:36 Asia/Bangkok
+
+This entry supersedes earlier SSH-timeout and generic deployment-approval blockers. Owner authorization is preserved verbatim in [deployment directive](GIGA_V1_DEPLOYMENT_AUTHORIZATION.md). Ordinary deployment, exact operator-IP SSH repair, backup/restore, restart and rollback on the existing Droplet are authorized; separate migration/budget/spend/Execute gates remain.
+
+- Existing DigitalOcean Droplet 624799043 `gigachat-academic-sgp1` / sgp1 / public `68.183.187.12` is active. No new resource was created.
+- SSH root cause verified: the current operator IPv4, independently confirmed by two IP services, was absent from Cloud Firewall `0c641c56-e9f7-4c1d-854d-e083e253179a`. Added only that verified `/32` to TCP 22. Preserved all existing rules, host-key verification and authentication policy. SSH now succeeds. No public PostgreSQL listener.
+- Running previous API image: `giga-api:f9f81cc8dfd4d83b201a05303b97be5e596bfb13`, image ID `sha256:505b6efca3eaff6b276df3642766c17479a8b00a2ea756a91b3db6da24dc0047`. `/opt/giga` is an archive checkout, not a Git worktree; image tag is revision evidence, not independently proven source provenance. API, Nginx and PostgreSQL containers healthy. Root disk 6% used, ~3.2 GiB RAM available at preflight.
+- Production migration registry contains 001–019. Current main's candidate adds 020–024. **No migration executed.** Starting the new API may auto-migrate; do not start it until the exact production migration plan is approved, especially 021/022 and budget reconciliation.
+- Fresh encrypted backup copied off-host: `giga-cloud-20261206T233040Z-96cff38e59fe440ba1b3bcc1a295ebae.dump.age`, 224604 bytes, SHA-256 `d7479a5e4d03409e7125b76e689e8e7121f215abe841681c80b5c63490183d7b`. Authenticated age decryption and restore into a newly generated disposable database passed; role checks passed and restored migration count was 19. Wrapper removed only its own disposable database. No production data replaced; no plaintext backup retained or committed.
+- Public target remains https://gigachat.44b7bb0c.sslip.io/ . Prior HTTP 200 is evidence of the OLD application, not a V1 deployment. No application replacement performed at this milestone.
+
+Next executable work: finish Real-only production paths under 17T-95 / PR #78, run final integration verification and obtain actual review. Prepare one consolidated migration approval package with exact 020–024 impact, backup and rollback before any production migration. Final release SHA remains unassigned. Browser acceptance and independent review remain open. Preserve all six original primary-checkout edits.
