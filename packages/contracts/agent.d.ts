@@ -46,6 +46,32 @@ export interface AgentMessage {
   readonly createdAt: string;
 }
 export interface Page<T> { readonly items: readonly T[]; readonly nextCursor: string | null }
+/** DRAFT read-only history. Summaries are server-generated, never raw tool output. */
+export interface AgentStepSummary {
+  readonly stepNumber: number;
+  readonly toolName: string;
+  readonly status: 'running' | 'completed' | 'failed' | 'timed_out' | 'interrupted';
+  readonly durationMs: number | null;
+  readonly summary: string;
+  readonly errorCode: string | null;
+  readonly attempt: number | null;
+  readonly workspaceRevision: number | null;
+  readonly createdAt: string;
+  readonly completedAt: string | null;
+}
+export interface AgentStepHistory extends Page<AgentStepSummary> {
+  readonly runId: string;
+  readonly workspaceId: string;
+  readonly attempt: number;
+  readonly workspaceRevision: number;
+  /** No persisted snapshot exists yet; a workspace metadata revision is not a snapshot. */
+  readonly snapshotRevision: null;
+  readonly throughStep: number;
+  readonly verification: {
+    readonly state: 'current' | 'missing' | 'stale' | 'not_run';
+    readonly checks: readonly VerifiedCheck[];
+  };
+}
 export interface CreateAgentWorkspace { readonly name?: string; readonly source: { readonly kind: 'blank' } }
 export interface CreateAgentRun {
   readonly workspaceId: string;
@@ -74,6 +100,7 @@ export interface AgentCapabilities {
   readonly capabilities: Readonly<Record<AgentCapabilityName, AgentCapability>>;
 }
 export interface RuntimeSchema<T> { parse(value: unknown): T }
+export const agentStepHistorySchema: RuntimeSchema<AgentStepHistory>;
 export const agentWorkspaceSchema: RuntimeSchema<AgentWorkspace>;
 export const agentRunSchema: RuntimeSchema<AgentRun>;
 export const agentMessageSchema: RuntimeSchema<AgentMessage>;

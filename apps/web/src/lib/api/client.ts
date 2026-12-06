@@ -29,6 +29,8 @@ import { SseStreamParser, validateChatStreamEvent, type SseEvent } from './sse-p
 import { projectAgentRunEvent, type PublicAgentRunEvent } from './agent-events.js';
 import {
   agentRunSchema,
+  agentStepHistorySchema,
+  type AgentStepHistory,
   agentMessageSchema,
   agentWorkspaceSchema,
   readAgentCapabilities,
@@ -1124,6 +1126,16 @@ export class RealApiClient {
     if (options?.workspaceId !== undefined) params.set('workspaceId', options.workspaceId);
     const query = params.toString();
     return projectAgentPage(await this.request(`/api/v1/agent/runs${query ? `?${query}` : ''}`), projectAgentRun);
+  }
+
+  async getAgentSteps(id: string, cursor?: string): Promise<AgentStepHistory> {
+    const query = cursor ? '?cursor=' + encodeURIComponent(cursor) : '';
+    const raw = await this.request(`/api/v1/agent/runs/${encodeURIComponent(id)}/steps${query}`, { method: 'GET' });
+    try {
+      const page = agentStepHistorySchema.parse(raw);
+      if (page.runId !== id) throw new TypeError('Mismatched run');
+      return page;
+    } catch { throw invalidDto(); }
   }
 
   async getAgentRun(id: string): Promise<{ run: AgentRun }> {

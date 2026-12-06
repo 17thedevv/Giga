@@ -44,6 +44,41 @@ const check = (value) => {
   return { name: string(v.name), outcome: oneOf(v.outcome, ['passed', 'failed', 'not_run']),
     ...(v.summary === undefined ? {} : { summary: string(v.summary) }) };
 };
+const nonNegativeInteger = (value) => {
+  if (!Number.isSafeInteger(value) || value < 0 || value > 2147483647) throw new TypeError('Invalid Agent counter');
+  return value;
+};
+export const agentStepHistorySchema = Object.freeze({ parse(value) {
+  const v = record(value), evidence = record(v.verification);
+  const state = oneOf(evidence.state, ['current', 'missing', 'stale', 'not_run']);
+  const checks = array(evidence.checks, check);
+  if (checks.length > 32 || (state !== 'current' && checks.length)) throw new TypeError('Invalid verification evidence');
+  if (v.snapshotRevision !== null) throw new TypeError('Unsupported snapshot provenance');
+  const throughStep = nonNegativeInteger(v.throughStep);
+  const attempt = nonNegativeInteger(v.attempt), workspaceRevision = positiveInteger(v.workspaceRevision);
+  let previous = 0;
+  const items = array(v.items, value => {
+    const s = record(value), stepNumber = positiveInteger(s.stepNumber);
+    if (stepNumber <= previous || stepNumber > throughStep) throw new TypeError('Invalid step ordering');
+    previous = stepNumber;
+    if ((s.attempt === null) !== (s.workspaceRevision === null)) throw new TypeError('Incomplete step provenance');
+    const stepAttempt = s.attempt === null ? null : positiveInteger(s.attempt);
+    const revision = s.workspaceRevision === null ? null : positiveInteger(s.workspaceRevision);
+    if (stepAttempt > attempt || revision > workspaceRevision || string(s.toolName).length > 64 || string(s.summary).length > 256) {
+      throw new TypeError('Invalid step metadata');
+    }
+    return { stepNumber, toolName: s.toolName,
+      status: oneOf(s.status, ['running', 'completed', 'failed', 'timed_out', 'interrupted']),
+      durationMs: s.durationMs === null ? null : nonNegativeInteger(s.durationMs), summary: s.summary,
+      errorCode: s.errorCode === null ? null : string(s.errorCode), attempt: stepAttempt, workspaceRevision: revision,
+      createdAt: timestamp(s.createdAt), completedAt: s.completedAt === null ? null : timestamp(s.completedAt) };
+  });
+  if (items.length > 100 || (v.nextCursor !== null && !/^[A-Za-z0-9_-]{1,1024}$/.test(string(v.nextCursor)))) {
+    throw new TypeError('Invalid step page');
+  }
+  return { runId: uuid(v.runId), workspaceId: uuid(v.workspaceId), attempt, workspaceRevision,
+    snapshotRevision: null, throughStep, verification: { state, checks }, items, nextCursor: v.nextCursor };
+} });
 export const agentWorkspaceSchema = Object.freeze({ parse(value) {
   const v = record(value);
   return { id: uuid(v.id), name: string(v.name), sourceKind: oneOf(v.sourceKind, ['blank']),
