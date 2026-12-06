@@ -117,3 +117,9 @@ The live Linear inventory is 88 issues: 54 Done, 13 In Progress, 1 In Review, 4 
 ### T43 exact-head follow-up — 2026-12-07 03:57 Asia/Bangkok
 
 Evidence commit `3b5400d6ff4e8d926c23bdcd20357258471fb1db` on Draft PR #74 changes only the evidence document. The prior implementation head `cf8df56a1195654ccaa8c50e2d3f24a087ff3320` passed all three workflows; Git conventions passed on the new evidence head while frontend and Compose were still running. Keep the PR Draft until final-head CI and independent review are verified.
+
+### 17T-87 exact-head follow-up — 2026-12-07
+
+PR [#75](https://github.com/17thedevv/Giga/pull/75) adds test-only local operational coverage on branch `feat/17t-87-backend-operations`, exact head `e81b3eec7b22d5ad34f28270e996d334173d1110`, based on main `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`. It tests aggregate expired-lease and over-budget counters through the existing repository/quota service and checks that prompts, owner IDs, worker IDs and lease tokens do not appear in `/ops` output. No API contract, migration, runtime, provider, Cloud or production behavior changed.
+
+Local API typecheck/build passed; the focused observability file reports 6 passed, 0 failed, 1 skipped. The PostgreSQL-only scenario skipped because `TEST_DATABASE_URL` is unavailable locally. The full API suite reported 576 passed, 27 failed, 34 skipped; PostgreSQL-dependent suites lack their required test database and a pg-mem migration-order case reports a duplicate index. Exact-head Git conventions passed; Backend CI and Compose smoke were still running. Independent review is absent. Keep 17T-87 In Progress and PR #75 Draft until database CI completes and review is recorded. Other acceptance for audit/reporting design, operator actions, dedicated latency/retry metrics and live billing remains open or approval-gated; overall closure remains PARTIAL.
