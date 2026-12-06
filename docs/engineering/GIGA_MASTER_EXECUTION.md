@@ -1,6 +1,6 @@
 # GIGA MASTER EXECUTION
 
-Last verified: 2026-12-07 05:37 Asia/Bangkok (2026-12-06 22:37 UTC). Checkpoint reconstructed on 2026-12-05. This is an execution ledger, not approval, API freeze, or evidence of production deployment.
+Last verified: 2026-12-07 05:42 Asia/Bangkok (2026-12-06 22:42 UTC). Checkpoint reconstructed on 2026-12-05. This is an execution ledger, not approval, API freeze, or evidence of production deployment.
 
 ## Recovery and scope
 
@@ -292,3 +292,7 @@ This section supersedes the previous T57 next-action entry. Verified `origin/mai
 This milestone adds the Demo-safe gallery, bounded text/Markdown preview, metadata/status rendering, disabled download controls, explicit Real-mode unavailability and fixture validation. Local evidence: focused tests 49/49; full web suite 508/508; typecheck/build and production bundle security pass. No API, DTO, persistence or cloud behavior changed. Browser desktop/mobile screenshots were not captured because no CUA browser provider was available and the existing Chrome window could not be activated. Image preview and Real download acceptance remain open pending a verified payload and reviewed backend capability. See [17T-57 evidence](https://github.com/17thedevv/Giga/blob/feat/17t-57-agent-artifact-gallery/docs/evidence/17T-57-agent-artifacts-ui.md).
 
 The live Linear project inventory is 88 issues: 54 Done, 14 In Progress, 1 In Review, 4 Todo, 15 Backlog. 17T-56 already has implementation and desktop/mobile evidence in Draft PR #70; do not duplicate it while reviewer/API gates remain. 17T-58 is the next executable issue: its direct prerequisites 17T-53 and 17T-48 are Done. Restrict work to a blank-first, Demo-gated upload/repository-import entry UX; Real upload/import stays disabled, no file bytes or repository URL may be transmitted, and no backend/API/cloud changes are authorized. 17T-66 remains blocked by Todo issues 17T-51 and 17T-52. Overall closure remains **PARTIAL**.
+
+### T57 exact-head CI follow-up — 2026-12-07 05:42 Asia/Bangkok
+
+All exact-head workflows for PR #76 are now green: Frontend `47711267247`, Compose `47711267199`, and Git workflow `47711267161`. GitHub reports PR #76 mergeable; its state remains Draft and there is no independent review submission. This supersedes the “Compose running” note above. No other acceptance or human gates are satisfied by CI alone.
