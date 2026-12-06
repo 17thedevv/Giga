@@ -1,8 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useAuth } from '../../app/context/AuthContext.js';
-import { useApiMode } from '../../app/context/ApiModeContext.js';
 import { useRouter } from '../../app/router.js';
-import { cloudDemo } from '../../app/release-config.js';
 import { Card } from '../../components/Card.js';
 import { Badge } from '../../components/Badge.js';
 import { Button } from '../../components/Button.js';
@@ -15,7 +13,6 @@ interface AccountSettingsPanelProps {
 
 export const AccountSettingsPanel: React.FC<AccountSettingsPanelProps> = ({ onSelectSection }) => {
   const { user, logout } = useAuth();
-  const { mode } = useApiMode();
   const { navigate } = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -51,8 +48,8 @@ export const AccountSettingsPanel: React.FC<AccountSettingsPanelProps> = ({ onSe
             <h2 id="account-settings-heading">Account identity</h2>
             <p>Signed-in workspace profile and active session metadata.</p>
           </div>
-          <Badge status={mode === 'real' ? 'real' : 'demo'} data-testid="account-session-mode-badge">
-            {cloudDemo || mode === 'real' ? 'Real API Session' : 'Demo Mock Session'}
+          <Badge status="real" data-testid="account-session-mode-badge">
+            Authenticated session
           </Badge>
         </div>
 

@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from './router.js';
 import { useAuth } from './context/AuthContext.js';
-import { useApiMode } from './context/ApiModeContext.js';
 import { useTheme } from './context/ThemeContext.js';
 import { GigaLogo } from '../components/GigaLogo.js';
 import { ChatIcon, AgentIcon, WorkflowIcon, SettingsIcon, MenuIcon, XIcon, SunIcon, MoonIcon } from '../components/Icons.js';
@@ -12,7 +11,6 @@ import { cloudDemo } from './release-config.js';
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { path, navigate } = useRouter();
   const { user, logout } = useAuth();
-  const { mode, toggleMode } = useApiMode();
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -83,7 +81,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           onClick={() => go(item.path)}><item.icon size={21} /><span>{item.path === '/chat' ? 'Chat' : item.path === '/agent' ? 'Agent' : item.path === '/skills' ? 'Skills' : 'Settings'}</span></button>)}</nav>
         <div className="g-rail-footer">
           <button className="g-iconbtn" onClick={toggleTheme} title={themeLabel} aria-label={themeLabel}>{theme === 'dark' ? <SunIcon size={19} /> : <MoonIcon size={19} />}</button>
-          {!cloudDemo && <button className={`g-mode g-mode--${mode}`} onClick={toggleMode} title={`Active: ${mode.toUpperCase()} mode. Click to toggle.`}>{mode.toUpperCase()}</button>}
           {avatar}
         </div>
       </aside>
@@ -98,7 +95,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </header>
         {menuOpen && <nav id="mobile-navigation" className="g-mobile-drawer" aria-label="Mobile workspace navigation" onKeyDown={event => { if (event.key === 'Escape') setMenuOpen(false); }}>
           {items.map(item => <button key={item.path} onClick={() => go(item.path)} data-testid={item.path === '/settings' ? 'mobile-nav-settings' : undefined}><item.icon size={20} />{item.label}</button>)}
-          {!cloudDemo && <button onClick={toggleMode}>Switch Mode (Current: {mode.toUpperCase()})</button>}
         </nav>}
         <main className="g-shell-content">{children}</main>
       </div>

@@ -1,3 +1,4 @@
+import { buildDemoChatUsageFixture } from '../src/features/settings/chat-usage-model.js';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
@@ -68,6 +69,12 @@ function renderSettingsShell(
   } = {}
 ) {
   const { initialPath = '/settings', initialMode = 'mock', withLayout = false } = options;
+  if (initialMode === 'mock') {
+    for (const method of ['getProviderCredentials', 'getChatCredentialPreference', 'saveProviderCredential', 'validateProviderCredential', 'deleteProviderCredential', 'setChatCredentialPreference', 'getPreferences', 'updatePreferences'] as const) {
+      vi.spyOn(realApiClient, method).mockImplementation((...args: any[]) => (mockDataAdapter[method] as any)(...args));
+    }
+    vi.spyOn(realApiClient, 'getChatUsage').mockResolvedValue(buildDemoChatUsageFixture('platform', null));
+  }
   const content = withLayout ? (
     <Layout>
       <SettingsView {...props} />
@@ -765,13 +772,13 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
       expect(accountBUsage.platform.remaining).toBe(19);
     });
 
-    it('renders clearly labeled Demo fixture usage in Mock mode aligned with active BYOK/Platform state', async () => {
+    it('renders authenticated usage without a fixture-mode badge', async () => {
       renderSettingsShell({}, { initialPath: '/settings', initialMode: 'mock' });
 
       await waitFor(() => {
         expect(screen.getByTestId('usage-ready-state')).toBeDefined();
       });
-      expect(screen.getByTestId('usage-demo-badge').textContent).toContain('Demo fixture');
+      expect(screen.queryByTestId('usage-demo-badge')).toBeNull();
       expect(screen.getByTestId('usage-platform-availability-badge').textContent).toContain('Available');
       expect(screen.getByTestId('usage-reset-time').textContent).toMatch(/UTC$/);
     });

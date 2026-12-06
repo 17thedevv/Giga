@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useApiMode } from '../../app/context/ApiModeContext.js';
 import { realApiClient, ApiException } from '../../lib/api/client.js';
-import { mockDataAdapter } from '../../lib/api/mock-adapter.js';
 import type {
   ProviderCredential,
   ChatCredentialPreference,
@@ -14,10 +12,8 @@ import { AccountSettingsPanel } from './AccountSettingsPanel.js';
 import { AppearanceSettingsPanel } from './AppearanceSettingsPanel.js';
 import { GigaKeyUsageCard, type GigaKeyUsageState } from './GigaKeyUsageCard.js';
 import {
-  buildDemoChatUsageFixture,
   classifySettingsApiError,
   projectChatUsageResponse,
-  type ChatUsageResponse,
 } from './chat-usage-model.js';
 import { sanitizeUntrustedText } from '../../lib/security/untrusted-content.js';
 import { PersonalizationView } from '../skills/PersonalizationView.js';
@@ -63,21 +59,16 @@ export interface SettingsViewProps {
   readonly initialSection?: SettingsSection;
   /**
    * Optional usage loader override for deterministic fixture tests.
-   * When omitted in Real mode, calls authenticated GET /api/v1/me/chat-usage via realApiClient.
+   * When omitted, calls authenticated GET /api/v1/me/chat-usage via realApiClient.
    */
   readonly usageLoader?: () => Promise<unknown>;
-  /** Optional initial demo usage overrides for deterministic UI tests in Mock mode. */
-  readonly demoUsageOverrides?: Partial<ChatUsageResponse>;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   initialSection,
   usageLoader,
-  demoUsageOverrides,
 }) => {
-  const { mode } = useApiMode();
   const { path, navigate, requireLogin } = useRouter();
-  const activeModeRef = useRef(mode);
   const isMountedRef = useRef(true);
 
   const [activeSection, setActiveSection] = useState<SettingsSection>(
@@ -182,109 +173,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     tabButtonRefs.current[nextSection]?.focus();
   };
 
-  // Operation identity and mode fencing helpers
-  const isValidateOpActive = useCallback((opId: number, opMode: 'real' | 'mock'): boolean => {
-    return isMountedRef.current && opId === validateOpIdRef.current && opMode === activeModeRef.current;
+  // Operation identity and mount fencing helpers
+  const isValidateOpActive = useCallback((opId: number): boolean => {
+    return isMountedRef.current && opId === validateOpIdRef.current;
   }, []);
 
-  const isModeOpActive = useCallback((opId: number, opMode: 'real' | 'mock'): boolean => {
-    return isMountedRef.current && opId === modeOpIdRef.current && opMode === activeModeRef.current;
+  const isModeOpActive = useCallback((opId: number): boolean => {
+    return isMountedRef.current && opId === modeOpIdRef.current;
   }, []);
 
-  const isLoadOpActive = useCallback((opId: number, opMode: 'real' | 'mock'): boolean => {
-    return isMountedRef.current && opId === loadOpIdRef.current && opMode === activeModeRef.current;
+  const isLoadOpActive = useCallback((opId: number): boolean => {
+    return isMountedRef.current && opId === loadOpIdRef.current;
   }, []);
 
-  const isSaveOpActive = useCallback((opId: number, opMode: 'real' | 'mock'): boolean => {
-    return isMountedRef.current && opId === saveOpIdRef.current && opMode === activeModeRef.current;
+  const isSaveOpActive = useCallback((opId: number): boolean => {
+    return isMountedRef.current && opId === saveOpIdRef.current;
   }, []);
 
-  const isDeleteOpActive = useCallback((opId: number, opMode: 'real' | 'mock'): boolean => {
-    return isMountedRef.current && opId === deleteOpIdRef.current && opMode === activeModeRef.current;
+  const isDeleteOpActive = useCallback((opId: number): boolean => {
+    return isMountedRef.current && opId === deleteOpIdRef.current;
   }, []);
 
-  const isUsageOpActive = useCallback((opId: number, opMode: 'real' | 'mock'): boolean => {
-    return isMountedRef.current && opId === usageOpIdRef.current && opMode === activeModeRef.current;
+  const isUsageOpActive = useCallback((opId: number): boolean => {
+    return isMountedRef.current && opId === usageOpIdRef.current;
   }, []);
 
-  const loadUsage = useCallback(
-    async (
-      targetMode: 'real' | 'mock',
-      currentPref: ChatCredentialPreference,
-      currentCred: ProviderCredential | null
-    ) => {
-      const opId = ++usageOpIdRef.current;
-
-      if (usageLoader) {
-        setUsageState({ kind: 'loading' });
-        try {
-          const raw = await usageLoader();
-          if (!isUsageOpActive(opId, targetMode)) return;
-          const projected = projectChatUsageResponse(raw);
-          if (!projected) {
-            setUsageState({
-              kind: 'error',
-              error: {
-                category: 'generic',
-                severity: 'error',
-                retryable: true,
-                requiresReauth: false,
-                status: 502,
-                code: 'INVALID_USAGE_RESPONSE',
-                title: 'Invalid Usage Metadata',
-                message: 'The server returned malformed Giga Key usage metadata.',
-              },
-            });
-            return;
-          }
-          setUsageState({ kind: 'ready', usage: projected, isDemo: targetMode === 'mock' });
-        } catch (err: unknown) {
-          if (!isUsageOpActive(opId, targetMode)) return;
-          setUsageState({
-            kind: 'error',
-            error: classifySettingsApiError(err, 'Unable to load Giga Key usage metadata.'),
-          });
-        }
-        return;
-      }
-
-      if (targetMode === 'real') {
-        setUsageState({ kind: 'loading' });
-        try {
-          const usage = await realApiClient.getChatUsage();
-          if (!isUsageOpActive(opId, targetMode)) return;
-          setUsageState({ kind: 'ready', usage, isDemo: false });
-        } catch (err: unknown) {
-          if (!isUsageOpActive(opId, targetMode)) return;
-          setUsageState({
-            kind: 'error',
-            error: classifySettingsApiError(err, 'Unable to load Giga Key usage metadata.'),
-          });
-        }
-        return;
-      }
-
-      // Mock/Demo mode shows clearly labeled synthetic usage aligned with the active mode and credential status.
-      setUsageState({
-        kind: 'ready',
-        usage: buildDemoChatUsageFixture(currentPref.mode, currentCred?.status ?? null, demoUsageOverrides),
-        isDemo: true,
-      });
-    },
-    [usageLoader, demoUsageOverrides, isUsageOpActive]
-  );
+  const loadUsage = useCallback(async () => {
+    const opId = ++usageOpIdRef.current;
+    setUsageState({ kind: 'loading' });
+    try {
+      const raw = await (usageLoader ? usageLoader() : realApiClient.getChatUsage());
+      if (!isUsageOpActive(opId)) return;
+      const usage = projectChatUsageResponse(raw);
+      if (!usage) throw new ApiException(502, 'INVALID_USAGE_RESPONSE', 'The server returned malformed Giga Key usage metadata.');
+      setUsageState({ kind: 'ready', usage, isDemo: false });
+    } catch (err: unknown) {
+      if (!isUsageOpActive(opId)) return;
+      setUsageState({ kind: 'error', error: classifySettingsApiError(err, 'Unable to load Giga Key usage metadata.') });
+    }
+  }, [usageLoader, isUsageOpActive]);
 
   // Helper to reconcile authoritative state from active API
   const reconcileState = useCallback(
-    async (targetMode: 'real' | 'mock', opId: number) => {
-      const currentApi = targetMode === 'real' ? realApiClient : mockDataAdapter;
+    async (opId: number) => {
+      const currentApi = realApiClient;
       const [credsRes, prefRes] = await Promise.all([
         currentApi.getProviderCredentials(),
         currentApi.getChatCredentialPreference(),
       ]);
 
-      // Check if stale, cancelled by newer load, or mode changed
-      if (!isLoadOpActive(opId, targetMode)) {
+      // Ignore a response superseded by a newer load
+      if (!isLoadOpActive(opId)) {
         return null;
       }
 
@@ -293,7 +232,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setPreference(prefRes);
       setHasLoaded(true);
       setInitialLoadFailed(false);
-      void loadUsage(targetMode, prefRes, activeCred);
+      void loadUsage();
       return { credential: activeCred, preference: prefRes };
     },
     [isLoadOpActive, loadUsage]
@@ -301,10 +240,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   // Load authoritative credentials and preference from active backend
   const loadSettings = useCallback(
-    async (targetMode?: 'real' | 'mock') => {
-      const opMode = targetMode ?? activeModeRef.current;
+    async () => {
+
       const opId = ++loadOpIdRef.current;
-      activeModeRef.current = opMode;
+
 
       setLoading(true);
       setErrorBanner(null);
@@ -312,9 +251,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setErrorBannerCategory('generic');
 
       try {
-        await reconcileState(opMode, opId);
+        await reconcileState(opId);
       } catch (err: unknown) {
-        if (!isLoadOpActive(opId, opMode)) {
+        if (!isLoadOpActive(opId)) {
           return;
         }
 
@@ -339,7 +278,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               : 'generic'
         );
       } finally {
-        if (isLoadOpActive(opId, opMode)) {
+        if (isLoadOpActive(opId)) {
           setLoading(false);
         }
       }
@@ -347,38 +286,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     [reconcileState, isLoadOpActive]
   );
 
-  // Mode change effect: invalidate pending operations and clear source-specific metadata immediately
   useEffect(() => {
-    activeModeRef.current = mode;
-    loadOpIdRef.current += 1;
-    validateOpIdRef.current += 1;
-    modeOpIdRef.current += 1;
-    saveOpIdRef.current += 1;
-    deleteOpIdRef.current += 1;
-    usageOpIdRef.current += 1;
-
-    // Clear source-specific credential metadata immediately when changing API mode
-    setCredential(null);
-    setPreference({ mode: 'platform', credentialId: null });
-    setHasLoaded(false);
-    setInitialLoadFailed(false);
-    setValidationFeedback(null);
-    setErrorBanner(null);
-    setErrorBannerTitle(undefined);
-    setErrorBannerCategory('generic');
-    setSuccessBanner(null);
-    setIsSavingMode(false);
-    setIsValidating(false);
-    setUsageState({ kind: 'loading' });
-
-    loadSettings(mode);
-  }, [mode, loadSettings, usageLoader]);
+    void loadSettings();
+  }, [loadSettings]);
 
   // Handle Save / Replace API Key
   const handleSaveCredential = async (apiKey: string) => {
     const opId = ++saveOpIdRef.current;
-    const opMode = activeModeRef.current;
-    const currentApi = opMode === 'real' ? realApiClient : mockDataAdapter;
+
+    const currentApi = realApiClient;
 
     try {
       setErrorBanner(null);
@@ -388,7 +304,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         apiKey,
       });
 
-      if (!isSaveOpActive(opId, opMode)) return;
+      if (!isSaveOpActive(opId)) return;
 
       // Invalidate any pending validation on the replaced credential
       validateOpIdRef.current += 1;
@@ -403,7 +319,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         refreshFailed = true;
       }
 
-      if (!isSaveOpActive(opId, opMode)) return;
+      if (!isSaveOpActive(opId)) return;
 
       if (refreshFailed) {
         // Retain mode with updated credential ID if BYOK
@@ -424,7 +340,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           ? 'Gemini API key successfully replaced. Your active BYOK configuration has been updated.'
           : 'Gemini API key successfully saved.'
       );
-      void loadUsage(opMode, updatedPref ?? preference, res.credential);
+      void loadUsage();
     } catch (err: unknown) {
       if (err instanceof ApiException && (err.status === 401 || err.status === 403 || err.status === 409)) {
         const classified = classifySettingsApiError(err, 'Failed to save credential');
@@ -437,18 +353,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // Handle Validate Key
   const handleValidateCredential = async (id: string) => {
     const opId = ++validateOpIdRef.current;
-    const opMode = activeModeRef.current;
-    const currentApi = opMode === 'real' ? realApiClient : mockDataAdapter;
+
+    const currentApi = realApiClient;
 
     try {
       setIsValidating(true);
       setValidationFeedback(null);
       const res = await currentApi.validateProviderCredential(id);
 
-      if (!isValidateOpActive(opId, opMode)) return;
+      if (!isValidateOpActive(opId)) return;
 
       setCredential(res.credential);
-      void loadUsage(opMode, preference, res.credential);
+      void loadUsage();
 
       if (res.credential.status === 'valid') {
         setValidationFeedback({
@@ -462,7 +378,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         });
       }
     } catch (err: unknown) {
-      if (!isValidateOpActive(opId, opMode)) return;
+      if (!isValidateOpActive(opId)) return;
 
       const isAuthOrPermFailure = err instanceof ApiException && (err.status === 401 || err.status === 403);
 
@@ -495,7 +411,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (!isAuthOrPermFailure) {
         try {
           const credsRes = await currentApi.getProviderCredentials();
-          if (isValidateOpActive(opId, opMode) && credsRes.items[0]) {
+          if (isValidateOpActive(opId) && credsRes.items[0]) {
             setCredential(credsRes.items[0]);
           }
         } catch {
@@ -503,7 +419,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         }
       }
     } finally {
-      if (isValidateOpActive(opId, opMode)) {
+      if (isValidateOpActive(opId)) {
         setIsValidating(false);
       }
     }
@@ -513,8 +429,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleDeleteCredential = async () => {
     if (!credential) return;
     const opId = ++deleteOpIdRef.current;
-    const opMode = activeModeRef.current;
-    const currentApi = opMode === 'real' ? realApiClient : mockDataAdapter;
+
+    const currentApi = realApiClient;
     const credentialId = credential.id;
 
     // Invalidate any pending validation for this credential so it cannot resurrect it
@@ -526,7 +442,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setErrorBannerCategory('generic');
       await currentApi.deleteProviderCredential(credentialId);
 
-      if (!isDeleteOpActive(opId, opMode)) return;
+      if (!isDeleteOpActive(opId)) return;
 
       // Reconcile authoritative state after deletion
       let freshCred: ProviderCredential | null = null;
@@ -544,7 +460,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         freshPref = { mode: preference.mode, credentialId: null };
       }
 
-      if (!isDeleteOpActive(opId, opMode)) return;
+      if (!isDeleteOpActive(opId)) return;
 
       setCredential(freshCred);
       if (freshPref) {
@@ -552,9 +468,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }
       setValidationFeedback(null);
       setSuccessBanner('Gemini API key has been deleted.');
-      void loadUsage(opMode, freshPref ?? preference, freshCred);
+      void loadUsage();
     } catch (err: unknown) {
-      if (!isDeleteOpActive(opId, opMode)) return;
+      if (!isDeleteOpActive(opId)) return;
 
       if (err instanceof ApiException && (err.status === 401 || err.status === 403 || err.status === 409)) {
         const classified = classifySettingsApiError(err, 'Failed to delete credential');
@@ -564,21 +480,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       // Check if already deleted before failing
       try {
         const currentCreds = await currentApi.getProviderCredentials();
-        if (!isDeleteOpActive(opId, opMode)) return;
+        if (!isDeleteOpActive(opId)) return;
 
         if (!currentCreds.items.some((item) => item.id === credentialId)) {
           setCredential(null);
           const nextPref = { ...preference, credentialId: null };
           setPreference(nextPref);
           setSuccessBanner('Gemini API key has been deleted.');
-          void loadUsage(opMode, nextPref, null);
+          void loadUsage();
           return;
         }
       } catch {
         // Ignore check failure
       }
 
-      if (!isDeleteOpActive(opId, opMode)) return;
+      if (!isDeleteOpActive(opId)) return;
       throw err;
     }
   };
@@ -594,8 +510,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
 
     const opId = ++modeOpIdRef.current;
-    const opMode = activeModeRef.current;
-    const currentApi = opMode === 'real' ? realApiClient : mockDataAdapter;
+
+    const currentApi = realApiClient;
 
     try {
       setIsSavingMode(true);
@@ -607,7 +523,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         credentialId: newMode === 'byok' ? credential?.id : null,
       });
 
-      if (!isModeOpActive(opId, opMode)) return;
+      if (!isModeOpActive(opId)) return;
 
       setPreference(updatedPref);
       setSuccessBanner(
@@ -615,9 +531,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           ? 'Switched to My Gemini Key (BYOK) for Chat.'
           : 'Switched to Giga Platform Key for Chat.'
       );
-      void loadUsage(opMode, updatedPref, credential);
+      void loadUsage();
     } catch (err: unknown) {
-      if (!isModeOpActive(opId, opMode)) return;
+      if (!isModeOpActive(opId)) return;
 
       const isNonReconcilableClientError =
         err instanceof ApiException && (err.status === 401 || err.status === 403 || err.status === 409);
@@ -626,7 +542,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         // Check if update succeeded on server despite lost transport response
         try {
           const currentPref = await currentApi.getChatCredentialPreference();
-          if (!isModeOpActive(opId, opMode)) return;
+          if (!isModeOpActive(opId)) return;
 
           if (currentPref.mode === newMode) {
             setPreference(currentPref);
@@ -635,7 +551,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 ? 'Switched to My Gemini Key (BYOK) for Chat.'
                 : 'Switched to Giga Platform Key for Chat.'
             );
-            void loadUsage(opMode, currentPref, credential);
+            void loadUsage();
             return;
           }
         } catch {
@@ -643,7 +559,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         }
       }
 
-      if (!isModeOpActive(opId, opMode)) return;
+      if (!isModeOpActive(opId)) return;
 
       const classified = classifySettingsApiError(err, 'Failed to update Chat credential preference');
       setErrorBannerTitle(classified.category !== 'generic' ? classified.title : undefined);
@@ -656,7 +572,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             : 'generic'
       );
     } finally {
-      if (isModeOpActive(opId, opMode)) {
+      if (isModeOpActive(opId)) {
         setIsSavingMode(false);
       }
     }
@@ -856,7 +772,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       state={usageState}
                       activeMode={preference.mode}
                       credentialStatus={credential?.status ?? null}
-                      onRefresh={() => void loadUsage(activeModeRef.current, preference, credential)}
+                      onRefresh={() => void loadUsage()}
                       onRequireLogin={() => requireLogin(path)}
                     />
                   </div>
