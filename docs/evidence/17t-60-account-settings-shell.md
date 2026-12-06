@@ -146,3 +146,17 @@ Checked exact PR head `0a94b3c0aa3ae91ae6859d84ea4348ce52fddf93` with the local 
 - Browser screenshots were observed during the session but were not saved as repository artifacts. Existing component tests cover URL/history/storage secret absence; this manual run does not independently inspect browser storage.
 
 Fresh verification on the same clean branch head: `npm test --prefix apps/web -- --reporter=dot` PASS (28 files, 507/507 tests; existing React `act(...)` warnings remain) and `npm run typecheck --prefix apps/web` PASS. Exact-head GitHub frontend, Compose and Git-conventions checks also pass (see PR #62). Remaining acceptance: exact-size desktop/mobile browser journeys, deployed/deterministic Real API and independent-account acceptance, independent Frontend/DTO/Security review, then human-authorized merge. Keep 17T-60 In Progress until those gates have evidence.
+
+## Reconcile current main — 2026-12-07
+
+PR #62 branch `feat/17t-60-account-settings-shell` was based on `efd9cfd7bfa82bbd7539f8a0ae986a90075ac4f7`; verified `origin/main` is `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`. Merged current main into the existing branch without rewriting history. The only conflict was `apps/web/src/styles/workspace.css`: preserved both the 17T-60 Settings styles and the 17T-55 Agent verification styles from main.
+
+Merge commit `1419094452a6473a766ea8d8074f18bb1b805f57` was tested before publication:
+
+- `npm --prefix apps/web test -- --reporter=dot`: PASS, 30 files / 525 tests, zero failures. Existing React `act(...)` warnings remain visible.
+- `npm --prefix apps/web run typecheck`: PASS.
+- `npm --prefix apps/web run build`: PASS, 93 modules.
+- `npm --prefix apps/web run test:production-security`: PASS, one JavaScript asset.
+- `git diff --check origin/main`: PASS.
+
+Pushed the merge commit to PR #62. GitHub reports the PR mergeable again; final-head Frontend and Compose checks were still running at the time of this note. No API/DTO, migration, credential, provider, cloud or production behavior changed. The PR remains Draft with no submitted peer review. Exact-size desktop/mobile and deployed Real-mode acceptance remain open; issue 17T-60 remains In Progress.
