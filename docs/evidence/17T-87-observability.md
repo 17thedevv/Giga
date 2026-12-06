@@ -92,6 +92,10 @@ Local checks on this source commit:
 | `npm test` | 664 tests reported; 576 passed, 27 failed, 34 skipped |
 | `git diff --check` | Passed |
 
-The new aggregate scenario is the skipped test above: this machine has no `TEST_DATABASE_URL`, so the test helper selected `pg-mem` and explicitly skipped the PostgreSQL-only case. The full API run cannot establish a PostgreSQL result either; it reports dedicated-PostgreSQL suites without their required database and a `pg-mem` out-of-order migration case that encounters an already-existing index. The PostgreSQL backend CI on the pushed PR is required to validate this fixture. Do not infer a pass from the local skip or full-suite run.
+The new aggregate scenario is the skipped test above: this machine has no `TEST_DATABASE_URL`, so the test helper selected `pg-mem` and explicitly skipped the PostgreSQL-only case. The full API run cannot establish a PostgreSQL result either; it reports dedicated-PostgreSQL suites without their required database and a `pg-mem` out-of-order migration case that encounters an already-existing index. At the local checkpoint, PostgreSQL backend CI was still required; exact-head CI subsequently passed as recorded below. Do not infer a pass from the local skip or full-suite run.
 
 No provider, Cloud, production or database service was provisioned. Issue 17T-87 stays In Progress; audit schema/retention/access, operator retry/kill design, latency/retry coverage, and live billing evidence remain open or approval-gated.
+
+## December 7 — exact-head PostgreSQL CI
+
+Draft [PR #75](https://github.com/17thedevv/Giga/pull/75) head `e81b3eec7b22d5ad34f28270e996d334173d1110` was based on `main` `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`. Its Backend CI [run 47702571984](https://github.com/17thedevv/Giga/actions/runs/47702571984) passed 715 tests with 0 failures and 0 skips on a PostgreSQL 16 service. Compose smoke [run 47702572118](https://github.com/17thedevv/Giga/actions/runs/47702572118) and Git workflow [run 47702572038](https://github.com/17thedevv/Giga/actions/runs/47702572038) also passed on that head. The ops fixture therefore ran in PostgreSQL CI; it was not inferred from the local pg-mem skip. No independent review was submitted. The follow-up evidence commit is documentation-only; the latest PR head and its checks are tracked in the master execution ledger.
