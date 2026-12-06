@@ -213,6 +213,33 @@ test('real PostgreSQL ops snapshot reports stuck queues, expired leases and quot
       [expiredLease.runId],
     );
 
+    const retryFixture = await createClaimedFixture('private retry fixture');
+    await db.pool.query(
+      "UPDATE agent_runs SET lease_expires_at = now() - interval '1 second' WHERE id = $1",
+      [retryFixture.runId],
+    );
+    const retryClaim = await repository.claimRun(user, retryFixture.runId, 'ops-retry-worker-' + randomUUID(), 60_000);
+    assert.ok(retryClaim);
+    assert.equal(retryClaim.attemptCount, 2);
+
+    const queueLatencyInsert = await db.pool.query<{ id: string }>(
+      "INSERT INTO agent_runs (owner_id,workspace_id,task,mode,runtime,model_alias,status,idempotency_key,request_fingerprint,created_at,updated_at) VALUES ($1,$2,'private queue latency fixture','execute','cloud','giga-agent-default','queued',$3,$4,now()-interval '10 seconds',now()-interval '10 seconds') RETURNING id",
+      [user, workspace, randomUUID(), 'c'.repeat(64)],
+    );
+    const queueLatencyRunId = queueLatencyInsert.rows[0]!.id;
+    const queueLatencyWorkerId = 'ops-latency-worker-' + randomUUID();
+    const queueLatencyClaim = await repository.claimRun(user, queueLatencyRunId, queueLatencyWorkerId, 60_000);
+    assert.ok(queueLatencyClaim);
+    const toolCallId = randomUUID();
+    const startedStep = await repository.recordStepStarted(user, queueLatencyRunId, queueLatencyClaim.leaseToken, {
+      toolName: 'read_file',
+      toolCallId,
+      risk: 'read',
+      arguments: {},
+    });
+    await repository.recordStepCompleted(user, queueLatencyRunId, queueLatencyClaim.leaseToken,
+      startedStep.step.stepNumber, { output: { ok: true }, durationMs: 42 });
+
     const overBudget = await createClaimedFixture('private over-budget fixture');
     const quotaPolicy = {
       ...DEFAULT_AGENT_QUOTA_POLICY,
@@ -230,6 +257,11 @@ test('real PostgreSQL ops snapshot reports stuck queues, expired leases and quot
     assert.equal(body.agentStuckQueue, before.agentStuckQueue + 1);
     assert.equal(body.agentExpiredLeases, before.agentExpiredLeases + 1);
     assert.equal(body.agentQuotaLimits, before.agentQuotaLimits + 1);
+    assert.equal(body.agentQueueLatencySamples24h, before.agentQueueLatencySamples24h + 4);
+    assert.ok(body.agentQueueLatencyP95Ms > 0);
+    assert.equal(body.agentToolLatencySamples24h, before.agentToolLatencySamples24h + 1);
+    assert.ok(body.agentToolLatencyP95Ms >= 42);
+    assert.equal(body.agentRetryAttempts24h, before.agentRetryAttempts24h + 1);
     assert.ok(body.databaseBytes > 0);
     assert.ok(body.schemaVersion >= 17);
     assert.equal(body.agentCloud, 'disabled');
@@ -238,9 +270,17 @@ test('real PostgreSQL ops snapshot reports stuck queues, expired leases and quot
     for (const privateFixture of [
       'private synthetic prompt',
       'private expired lease fixture',
+      'private retry fixture',
+      'private queue latency fixture',
       'private over-budget fixture',
       expiredLease.leaseToken,
       expiredLease.workerId,
+      retryFixture.leaseToken,
+      retryFixture.workerId,
+      queueLatencyClaim.leaseToken,
+      queueLatencyWorkerId,
+      queueLatencyRunId,
+      toolCallId,
       overBudget.leaseToken,
       overBudget.workerId,
       user,
