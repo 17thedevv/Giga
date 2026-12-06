@@ -51,6 +51,23 @@ export function createAgentRoutes(service: AgentService, auth: AuthService, obse
     );
     return c.json({ message: result.message }, result.duplicate ? 200 : 201);
   });
+  router.get('/approvals/:id', async (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    const approval = await service.getApproval(c.get('user').id, c.req.param('id'));
+    if (Object.keys(c.req.queries()).length) throw new ValidationError('Unknown query parameters');
+    return c.json({ approval });
+  });
+  router.post('/approvals/:id/decision', async (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    const ownerId = c.get('user').id;
+    const id = c.req.param('id');
+    await service.getApproval(ownerId, id);
+    if (Object.keys(c.req.queries()).length) throw new ValidationError('Unknown query parameters');
+    const approval = await service.decideApproval(
+      ownerId, id, await json(c.req), c.req.header('Idempotency-Key')
+    );
+    return c.json({ approval });
+  });
   router.get('/runs/:id/messages', async (c) => {
     const ownerId = c.get('user').id;
     const runId = agentUuid(c.req.param('id'));

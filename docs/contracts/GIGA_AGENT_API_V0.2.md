@@ -336,11 +336,9 @@ Public cancellation is the separate DRAFT candidate above. Results/events persis
 chain-of-thought, provider credentials or worker/lease metadata in public DTOs.
 `approval.required`, `approval.decided`, `artifact.ready`, `run.phase` are future proposals.
 
-## 7. Proposed endpoints — NOT IMPLEMENTED
+## 7. Reserved endpoints and implementation candidates
 
-These have no handlers: generic route 404, subject to existing auth/CSRF middleware.
-Requests/responses/errors below are candidates only. Implementations must add session,
-owner, validation, idempotency and lifecycle checks before claiming support.
+Routes marked Proposed have no handlers. All schemas in this document remain DRAFT.
 
 | Method / route | Proposed request/result | Status |
 |---|---|---|
@@ -352,8 +350,8 @@ owner, validation, idempotency and lifecycle checks before claiming support.
 | POST `/runs/:id/cancel` | Durable bounded stop acknowledgement; provider cleanup remains separate | DRAFT implementation candidate, human review pending |
 | GET `/runs/:id/artifacts` | Owner-scoped durable artifact list/cursor | Proposed |
 | GET `/artifacts/:id/download` | Short-lived authorized URL or streamed download | Proposed |
-| GET `/approvals/:id` | Bounded external-effect approval DTO | Proposed |
-| POST `/approvals/:id/decision` | decision + effectHash + idempotency → approval/run | Proposed |
+| GET `/approvals/:id` | Owner-scoped `{ approval }` | DRAFT 17T-78 candidate |
+| POST `/approvals/:id/decision` | decision + effectHash + idempotency → `{ approval }` | DRAFT 17T-78 candidate |
 
 External approvals must bind actor, run, exact action hash, target, expiry and current policy.
 Normal isolated sandbox writes do not require a GitHub PR. Real runner activation remains
@@ -374,3 +372,28 @@ results, HEAD SHA, CI links and review risks.
 - [ ] Deployed browser Auth/CSRF/SSE compatibility passes before explicit API freeze.
 
 **No joint approval or API freeze is claimed.**
+
+## Bounded external effect approval candidate (17T-78)
+
+Both routes use session authentication and return `200 { approval: AgentApproval }`
+with `Cache-Control: private, no-store`. Missing and other-owner approvals return
+the same 404. The decision route uses the existing trusted Origin/Referer CSRF middleware,
+the bounded `Idempotency-Key` header, and exactly `{ decision: "approve" | "reject", effectHash }`.
+Malformed requests return 400. Decisions on expired, revoked, mismatched or previously
+decided effects return 409. Same-key/same-decision retries return the current projection
+without a second audit record. Reusing the key for a different decision, effect hash,
+or approval ID returns 409. Policy revision changes invalidate approvals, including retries.
+
+The candidate descriptor represents one private preview proposal with a repository
+reference, branch, fixed preview scope and expiry of at most 15 minutes. Its hash binds
+effect type, target, exact parameters, scope, policy revision and expiry. Database records
+bind the owner and run. Free-form tool arguments and other effect types are rejected.
+There is one approval record per Execute run. Request creation requires a current lease
+and settled sandbox work. Cancellation revokes pending and approved records in the same
+transaction as the run transition. Status uses `pending`, `approved`, `rejected`,
+`revoked`, or `expired`. Existing run state and SSE schemas are preserved.
+
+The decision records human intent. The executor and `externalApproval` discovery are
+disabled. Real controls require agreement on the DTO, independent review, approved
+provider and scope validation, and an approved execution path that rechecks and consumes
+the exact approval. No public discovery method for a run's approval ID is proposed here.

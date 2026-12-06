@@ -17,9 +17,9 @@ export function migrationsSupportedByTestDatabase(
   // pg-mem cannot model PostgreSQL roles, column privileges, SECURITY DEFINER
   // procedures or the DO blocks in migration 015. Migration 016's fencing
   // constraints are exercised in memory with its role grants stripped below.
-  // Migration 017 also requires real PostgreSQL for ACL changes.
+  // Migrations 017 and 026 require real PostgreSQL for ACLs and approval constraints.
   if (!isMemory) return migrations;
-  return migrations.filter((migration) => ![15, 17].includes(migration.version)).map((migration) => migration.version === 23
+  return migrations.filter((migration) => ![15, 17, 26].includes(migration.version)).map((migration) => migration.version === 23
     ? { ...migration, sql: `ALTER TABLE agent_run_steps ADD COLUMN attempt_number INTEGER;
 ALTER TABLE agent_run_steps ADD COLUMN workspace_revision INTEGER;
 ALTER TABLE agent_runs ADD COLUMN verification_attempt INTEGER;
