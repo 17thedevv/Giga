@@ -11,9 +11,24 @@ interface RouterContextType {
 const RouterContext = createContext<RouterContextType | undefined>(undefined);
 const safeReturnPath = /^\/(?:chat(?:\/[\w-]+)?|skills|personalization|settings|agent(?:\/(?:runs|workspaces)\/[\w-]+)?)$/;
 
+function normalizeInternalPath(value: string, origin: string): string | null {
+  try {
+    const target = new URL(value, `${origin}/`);
+    if (target.origin !== origin) return null;
+    return `${target.pathname}${target.search}`;
+  } catch {
+    return null;
+  }
+}
+
+function currentBrowserPath(fallback = '/login'): string {
+  if (typeof window === 'undefined') return fallback;
+  return window.location.pathname + window.location.search || fallback;
+}
+
 // Pattern matcher for routes with parameters (e.g. /chat/:conversationId, /agent/runs/:runId)
 function matchRoute(currentPath: string, pattern: string): Record<string, string> | null {
-  const cleanPath = currentPath.split('?')[0];
+  const cleanPath = currentPath.split(/[?#]/, 1)[0];
   const currentParts = cleanPath.split('/').filter(Boolean);
   const patternParts = pattern.split('/').filter(Boolean);
 
@@ -47,40 +62,47 @@ export const RouterProvider: React.FC<{ children: React.ReactNode; initialPath?:
   initialPath,
 }) => {
   const [path, setPath] = useState<string>(() => {
-    if (initialPath) {
-      if (typeof window !== 'undefined') {
-        window.history.replaceState({}, '', initialPath);
+    if (initialPath && typeof window !== 'undefined') {
+      const normalized = normalizeInternalPath(initialPath, window.location.origin);
+      if (normalized) {
+        window.history.replaceState(window.history.state ?? {}, '', normalized);
+        return normalized;
       }
-      return initialPath;
     }
-    return typeof window !== 'undefined' ? (window.location.pathname + window.location.search || '/login') : '/login';
+    return currentBrowserPath();
   });
 
   useEffect(() => {
     const handlePopState = () => {
-      setPath(window.location.pathname + window.location.search || '/');
+      setPath(currentBrowserPath('/'));
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   const navigate = useCallback((to: string, replace = false) => {
-    if (typeof window !== 'undefined' && to === (window.location.pathname + window.location.search)) return;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://giga.local';
+    const targetPath = normalizeInternalPath(to, origin);
+    if (!targetPath || targetPath === currentBrowserPath()) return;
     if (typeof window !== 'undefined') {
-      if (replace) window.history.replaceState({}, '', to);
-      else window.history.pushState({}, '', to);
+      if (replace) window.history.replaceState({}, '', targetPath);
+      else window.history.pushState({}, '', targetPath);
     }
-    setPath(to);
+    setPath(targetPath);
   }, []);
   const requireLogin = useCallback((from: string) => {
-    const pathname = from.split('?')[0].replace(/\/+$/, '');
+    const safePath = normalizeInternalPath(from, window.location.origin) ?? '';
+    const pathname = safePath.split('?')[0].replace(/\/+$/, '');
     const returnTo = safeReturnPath.test(pathname) ? pathname : '/chat';
     window.history.replaceState({ returnTo }, '', '/login');
     setPath('/login');
   }, []);
   const returnAfterLogin = useCallback(() => {
     const returnTo: unknown = window.history.state?.returnTo;
-    navigate(typeof returnTo === 'string' && safeReturnPath.test(returnTo) ? returnTo : '/chat', true);
+    const normalized = typeof returnTo === 'string'
+      ? normalizeInternalPath(returnTo, window.location.origin)
+      : null;
+    navigate(normalized && safeReturnPath.test(normalized) ? normalized : '/chat', true);
   }, [navigate]);
 
   // Compute params for recognized route patterns
@@ -125,6 +147,7 @@ export const Link: React.FC<{
   const handleClick = (e: React.MouseEvent) => {
     if (onClick) onClick(e);
     if (e.defaultPrevented || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (typeof window !== 'undefined' && !normalizeInternalPath(to, window.location.origin)) return;
     e.preventDefault();
     navigate(to);
   };

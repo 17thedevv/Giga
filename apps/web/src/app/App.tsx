@@ -12,6 +12,7 @@ import { AgentRunView } from '../features/agent/AgentRunView.js';
 import { SkillsView } from '../features/skills/SkillsView.js';
 import { SettingsView } from '../features/settings/SettingsView.js';
 import { Button } from '../components/Button.js';
+import { AppErrorBoundary } from '../components/AppErrorBoundary.js';
 import { cloudDemo } from './release-config.js';
 
 export const AppRoutes: React.FC = () => {
@@ -58,10 +59,19 @@ export const App: React.FC = () => {
       <ApiModeProvider>
         <AuthProvider>
           <RouterProvider>
-            <AppRoutes />
+            <RouteErrorBoundary />
           </RouterProvider>
         </AuthProvider>
       </ApiModeProvider>
     </ThemeProvider>
+  );
+};
+
+const RouteErrorBoundary: React.FC = () => {
+  const { path } = useRouter();
+  return (
+    <AppErrorBoundary key={path}>
+      <AppRoutes />
+    </AppErrorBoundary>
   );
 };
