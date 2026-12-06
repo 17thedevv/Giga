@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "status": "PREPARATION_ONLY_NOT_SUBMISSION_READY",
+  "title_vi": "XÂY DỰNG VÀ TRIỂN KHAI NỀN TẢNG TRỢ LÝ TRÍ TUỆ NHÂN TẠO GIGA TRÊN HẠ TẦNG ĐIỆN TOÁN ĐÁM MÂY",
+  "title_en": "Design and Deployment of Giga AI Assistant Platform on Cloud Infrastructure",
+  "course": "Điện toán đám mây",
+  "release": {"version": null, "commit": null, "deployed_revision": null, "deployment_date": null, "acceptance": "UNVERIFIED"},
+  "observed_host": {"provider": "DigitalOcean", "service": "Droplet", "region": "sgp1", "url": "https://gigachat.44b7bb0c.sslip.io/", "evidence": "2026-12-07: inventory active; /login and /health HTTP 200, TLS verified; SSH timeout; deployed SHA unknown", "final_release_evidence": false},
+  "candidate": {"commit": "58986717bf70236cee7e7e12ea8adf043831b44b", "pr": 78, "web_tests": 529, "deployed": false, "real_only_complete": false},
+  "cover": {"university": "[TÊN ĐẠI HỌC]", "school": "[TÊN TRƯỜNG]", "faculty": "[KHOA]", "lecturer": "[GIẢNG VIÊN]", "members": "[HỌ TÊN, MÃ SINH VIÊN, LỚP]", "location": "[ĐỊA ĐIỂM]", "year": 2026},
+  "report_format": {"paper": "A4", "body_font": "Times New Roman", "body_pt": 13, "line_spacing_multiple": 1.3, "paragraph_before_pt": 6, "paragraph_after_pt": 6, "margin_top_cm": 2.5, "margin_bottom_cm": 2.5, "margin_left_cm": 3, "margin_right_cm": 2, "target_pages": 20},
+  "template": {"url": "https://docs.google.com/document/d/1EEr5p1hp46VBLuG1wmw51AvIj29QLIkd/edit?tab=t.0", "type": "Word 97–2003 .doc", "retrieved": "2026-12-07", "text_extracted": true, "page_rule": "Mini-project ~20 pages overrides generic 35–60 page template; formatting retained"},
+  "main_sections": ["MÔ TẢ BÀI TOÁN", "DỊCH VỤ CLOUD ĐƯỢC LỰA CHỌN", "PHÂN CÔNG CÔNG VIỆC", "KẾ HOẠCH THỰC HIỆN", "CÁC BƯỚC TRIỂN KHAI LÊN CLOUD", "KẾT QUẢ SAU TRIỂN KHAI", "KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN"],
+  "final_outputs": ["Giga_BaoCao_MiniProject.docx", "Giga_BaoCao_MiniProject.pdf", "Giga_Slide_BaoCao.pptx", "Giga_Slide_BaoCao.pdf", "Giga_HuongDanSuDung.docx", "Giga_HuongDanSuDung.pdf", "Giga_KichBanDemo.md", "Giga_CauHoiPhanBien.md", "Giga_Evidence_Index.md", "Giga_MiniProject_Submission.zip"],
+  "diagrams": ["System context", "Cloud deployment", "Application components", "Chat sequence", "Database ERD", "CI/CD pipeline", "Deployment workflow"],
+  "finalization_gates": ["final deployed SHA/version", "Real-only acceptance", "backend/PostgreSQL/browser/security evidence", "actual sanitized screenshots", "backup/restore and rollback", "verified contribution/timeline records", "Word/PDF full-page rendering", "slide render and speaker notes", "cross-document consistency", "secret-free ZIP allowlist"],
+  "missing_details": ["university/school/faculty", "lecturer", "full member names/student IDs/class", "location", "final deployed release", "approved screenshot set", "current billing if used"]
+}
