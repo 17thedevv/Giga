@@ -1,5 +1,7 @@
 # GIGA MASTER PROMPT — reconstructed execution instructions
 
+> **Scope superseded on 2026-12-07:** [Giga V1 release directive](GIGA_V1_RELEASE_DIRECTIVE.md) activates feature freeze and replaces the open-ended backlog mission below. Security invariants, Git safety and human approval gates continue to apply. Historical instructions below remain for recovery only.
+
 This is a reconstruction, not a verbatim archive of the entire December 5 ChatGPT master prompt. Source: the user's “GIGA MASTER EXECUTION — BOOTSTRAP AND RECOVERY” clarification in the current Codex chat on 2026-12-05, plus the available beginning of the earlier ChatGPT master proposal. No missing text is treated as an authorization.
 
 ## Mission and sources

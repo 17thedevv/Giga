@@ -1,5 +1,15 @@
 # GIGA MASTER EXECUTION
 
+> **FEATURE FREEZE ACTIVE — 2026-12-07.** The [owner's V1 directive](GIGA_V1_RELEASE_DIRECTIVE.md) supersedes all earlier next-task/backlog instructions. See the [release readiness matrix](../evidence/GIGA_V1_RELEASE_READINESS.md). Release is NOT READY; final combined verification, human review and deployment approval remain open.
+
+## Current V1 recovery anchor
+
+- Main verified after fetch: `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`; master checkpoint before freeze: `2e1b6ca641311325ebc26cd68e1e3a2fd9ec1cbb`, Draft PR #73.
+- Preserve the six primary checkout edits at `cbfc2330b904ab427271268f08048c9355926458`.
+- T58 expansion STOPPED per owner directive. Preserve six dirty paths in `C:/Users/84387/.codex/worktrees/17t-58-agent-import-ux/Giga`, branch `feat/17t-58-agent-workspace-import-ui`, base `7c636de`. No T58 commit/PR created. Two full-suite attempts reported a Chat finalization failure (506/507); the isolated test passed. This is not release acceptance.
+- Minimum proposed V1 integration set: PR #61, #62, #72, #74, #75, #73. All 11 open PRs were rechecked: no submitted reviews; GitHub reports each mergeable individually. No merge authorized by review evidence. #71 deferred; #68/#69/#70/#76 optional pending necessity/security review.
+- Next actual stabilization: investigate repeatable Chat streaming finalization regression through existing 17T-43 / PR #74. Audit existing sidebar/Markdown/Skills functionality before implementing 17T-51/52/59 gaps. No expansion work.
+
 Last verified: 2026-12-07 05:42 Asia/Bangkok (2026-12-06 22:42 UTC). Checkpoint reconstructed on 2026-12-05. This is an execution ledger, not approval, API freeze, or evidence of production deployment.
 
 ## Recovery and scope
