@@ -169,7 +169,8 @@ describe('17T-76 durable cancellation on real PostgreSQL', { timeout: 30000 }, (
     assert.equal((await db.pool.query('SELECT * FROM agent_run_cancellations')).rowCount, 0);
   });
   it('keeps SQL file/registry identical and runtime ACL append-only', async () => {
-    assert.equal(MIGRATIONS.find(m => m.version === 24)!.sql, await readFile(new URL('../../src/db/migrations/024_agent_run_cancellation.sql', import.meta.url), 'utf8'));
+    const sql = await readFile(new URL('../../src/db/migrations/024_agent_run_cancellation.sql', import.meta.url), 'utf8');
+    assert.equal(MIGRATIONS.find(m => m.version === 24)!.sql, sql.replaceAll('\r\n', '\n'));
     const role = (await db.pool.query(`SELECT has_table_privilege('giga_api_runtime', 'agent_run_cancellations','SELECT') AS read,
       has_table_privilege('giga_api_runtime','agent_run_cancellations','INSERT') AS append,
       has_table_privilege('giga_api_runtime','agent_run_cancellations','UPDATE') AS rewrite,
