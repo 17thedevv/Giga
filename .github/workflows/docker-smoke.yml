@@ -3,6 +3,8 @@ name: Local Docker Compose smoke
 on:
   pull_request:
     paths:
+      - 'docs/evidence/17T-87-observability.md'
+      - 'docs/cloud/runbooks/OBSERVABILITY_V1.md'
       - 'Dockerfile'
       - '.dockerignore'
       - 'compose.yaml'

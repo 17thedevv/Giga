@@ -1,5 +1,92 @@
 # GigaAgent — Workspace-first REST/SSE API v0.2
 
+## 17T-76 cancellation implementation candidate (DRAFT)
+
+Additive `POST /api/v1/agent/runs/:id/cancel` requires the authenticated owner,
+the existing trusted Origin/Referer CSRF policy, `Idempotency-Key` (existing bounded
+key syntax), and an empty JSON object. Query parameters are rejected. Response
+200 `{ run: AgentRun }` uses the existing shared Run schema, with private/no-store.
+It acknowledges a persisted stop and terminal `cancelled` status; it does **not**
+prove provider teardown, reverse an external effect, or claim verification success.
+No public provider/session/lease IDs or request keys are added. No new event name:
+one existing `run.status` event contains `{ runId, status: 'cancelled' }`.
+
+Authorization hides other owners and missing runs with the same 404. Session
+failure is 401, CSRF failure 403, malformed body/key/query 400. Completed/failed
+runs and `applying` external-action states return 409 unchanged. Concurrent cancel
+and completion have one durable terminal winner. Repeated valid requests for an
+already cancelled run return 200 without another event. Keys are SHA-256 hashed
+and durably scoped to owner; reuse for a different run returns 409. In-flight DB
+lock waits are limited to 2 seconds and statements to 5 seconds; contention returns
+a safe 409 requiring refresh/reconciliation before explicit retry.
+
+The transaction locks run → exact attempt fence → session/operations, revokes the
+lease, and queues durable cleanup while preserving live cleanup leases. Allocations
+or writes with unknown provider outcomes remain unresolved; a separate finalizer
+and restart-safe reconciler retain existing authority. Provider resolution/destruction
+responses are bounded (default 5 seconds); timeout retains cleanup/retry state and
+is never proof of no resource. An already submitted external call may finish after
+cancellation. Public execution and cancellation discovery remain disabled pending
+actual runtime integration and review; this candidate does not activate Cloud Execute.
+
+Compatibility: previously absent endpoint → additive DRAFT candidate; existing Run
+DTO/status/event format unchanged; new migration 024 stores private request identity.
+Existing clients keep their capability gate. Review questions: approve stop-versus-
+teardown wording and terminal/applying conflict UX before enabling Stop discovery.
+
+
+## 17T-77 step-history implementation candidate (DRAFT)
+
+Additive `GET /api/v1/agent/runs/:id/steps` returns shared `AgentStepHistory`, validated by
+`agentStepHistorySchema`. Session ownership of both run and workspace is checked before
+cursor interpretation. Missing/cross-owner run returns 404; unauthenticated returns 401.
+Success is `Cache-Control: private, no-store`. No execution, replay, cancellation or
+permission grant is triggered by reading history. No new SSE event names or ordering.
+
+Query: default 50, limit 1–100; one canonical value per supported parameter. Unknown,
+repeated, malformed or wrong-run cursor returns 400. Canonical base64url cursors are
+opaque values, not authorization tokens. They bind the run, current attempt, workspace
+metadata revision, exclusive last step and a captured high-water step. New appends are
+visible after refreshing the first page, without gaps/duplicates in the captured window.
+Attempt/workspace revision changes return 409 and require a fresh first page. Step
+status may advance while observing active work; keyset pagination is not a frozen snapshot.
+
+Response fields: `runId`, `workspaceId`, `attempt`, `workspaceRevision`,
+`snapshotRevision: null`, `throughStep`, `items`, `nextCursor`, `verification`.
+Each item has `stepNumber`, allowlisted `toolName` (otherwise `unknown_tool`),
+`status: running | completed | failed | timed_out | interrupted`, nullable duration,
+server-generated summary, allowlisted nullable error code, nullable attempt/workspace
+revision, and timestamps. Summaries are fixed metadata labels; raw arguments, stdout,
+result JSON, raw error text, provider/sandbox IDs, lease/worker credentials and model
+reasoning are never selected into the public projection. Unknown error codes map to
+`TOOL_ERROR`. A running old-attempt or terminal-run step is shown as interrupted;
+failed TIMEOUT is shown as timed_out. No exit code is inferred from text.
+
+Migration 023 adds immutable attempt/workspace revision stamps for new steps and
+optional verification stamps on runs. Historical rows remain unknown (null), with no
+invented provenance backfill. Existing persisted snapshots do not yet exist: the null
+snapshot field is explicit, and a workspace metadata revision must not be described as
+a source snapshot checksum/revision. Snapshot-aware integration remains dependent on
+the snapshot workstream. Migration is forward-only and is NOT authorization to run it
+on production or initialize any provider budget.
+
+Verification states: `current`, `stale`, `missing`, `not_run`. Checks appear only for
+current completed-run evidence with matching attempt, workspace revision and step high
+water, no outstanding current-attempt step, and matching durable latest build/test steps
+after the most recent mutating step (including a failed/timed-out mutation). Check labels
+are generated (`Verification check N`); no raw summary/name is exposed. Any missing,
+legacy or stale proof returns an empty checks array. Empty completed-run checks are not_run.
+The orchestrator captures a durable version before reading runtime verification and
+finalization compares it under run/workspace locks, preventing intervening writes from
+committing the stamp. A current stamp by itself cannot relabel an old pre-mutation PASS.
+
+Compatibility: existing Run/Workspace/Message schemas and routes, seven run statuses,
+SSE stream and unavailable public execution admission are unchanged. The existing Run
+result is retained for compatibility; consumers requiring attempt/revision freshness
+must use this page's verification state, not infer it from historical events or legacy
+Run result fields. No Real-mode step-pagination capability is enabled by this candidate.
+Frontend/backend and independent security review remain required; API stays DRAFT.
+
 > **DRAFT / NOT FROZEN.** Reconciled for [17T-68](https://linear.app/17thedev/issue/17T-68)
 > against merged control plane, orchestrator, messages and sandbox adapter code.
 > Owner: Trà (Backend/Agent); reviewer: Thư (Frontend/UX); independent security review pending.
@@ -35,7 +122,7 @@ See [ADR-008](../decisions/ADR-008-agent-control-plane-foundation.md) and
   in discovery. Internal orchestration can persist bounded/redacted assistant/tool summaries.
 - 17T-47: isolated sandbox adapter and simulated provider tests. No production provider
   dispatch, approved Cloud activation, public files or artifacts. Internal stop/cleanup
-  methods do not implement the public cancel endpoint.
+  methods alone do not implement public cancellation; the separate candidate above does.
 
 ## 2. Implemented endpoint matrix
 
@@ -57,6 +144,7 @@ Body bound: 100,000 bytes. Malformed JSON, oversized body and validation errors 
 | GET `/runs/:id` | UUID | 200 `{ run }` | Owned run; PostgreSQL authoritative | Implemented |
 | GET `/runs/:id/events` | `Last-Event-ID?`; no query | 200 `text/event-stream` | Owned run before cursor validation; per-run sequence | Implemented |
 | GET `/runs/:id/messages` | `limit?`, `cursor?` | 200 `Page<AgentMessage>` | Owned run; ascending sequence cursor | Implemented |
+| GET `/runs/:id/steps` | `limit?`, `cursor?` | 200 `AgentStepHistory` | Owned run/workspace; bounded ascending step cursor | 17T-77 implementation candidate, review pending |
 | POST `/runs/:id/messages` | `CreateAgentMessage`, `Idempotency-Key` | 201 `{ message }`; 200 duplicate | Owned nonterminal run; owner/run/key; mismatch or terminal 409 | Implemented endpoint; usable follow-up Disabled |
 
 All implemented routes can return 401; resource routes can return 404; validated inputs,
@@ -244,7 +332,7 @@ Persisted admission/internal-orchestrator events:
 | `run.failed` | `{ runId, code, message }` |
 
 Internal cancellation uses `run.status` with `cancelled`, not a new `run.cancelled` event.
-No public cancel route. Results/events persist before observation. No raw tool bodies,
+Public cancellation is the separate DRAFT candidate above. Results/events persist before observation. No raw tool bodies,
 chain-of-thought, provider credentials or worker/lease metadata in public DTOs.
 `approval.required`, `approval.decided`, `artifact.ready`, `run.phase` are future proposals.
 
@@ -261,8 +349,7 @@ owner, validation, idempotency and lifecycle checks before claiming support.
 | GET `/workspaces/:id/files` | Safe path → saved snapshot file tree | Proposed |
 | GET `/workspaces/:id/files/content` | Bounded text → content/encoding/revision | Proposed |
 | POST `/workspaces/:id/uploads` | Checked upload/import → upload metadata; protocol TBD | Proposed |
-| POST `/runs/:id/cancel` | Idempotent bounded stop → truthful run/partial state | Proposed |
-| GET `/runs/:id/steps` | Owner-scoped paginated safe step/verification DTO | Proposed |
+| POST `/runs/:id/cancel` | Durable bounded stop acknowledgement; provider cleanup remains separate | DRAFT implementation candidate, human review pending |
 | GET `/runs/:id/artifacts` | Owner-scoped durable artifact list/cursor | Proposed |
 | GET `/artifacts/:id/download` | Short-lived authorized URL or streamed download | Proposed |
 | GET `/approvals/:id` | Bounded external-effect approval DTO | Proposed |

@@ -3,6 +3,8 @@ name: Backend CI
 on:
   pull_request:
     paths:
+      - 'docs/evidence/17T-87-observability.md'
+      - 'docs/cloud/runbooks/OBSERVABILITY_V1.md'
       - 'apps/api/**'
       - 'packages/contracts/**'
       - '.github/workflows/api-ci.yml'

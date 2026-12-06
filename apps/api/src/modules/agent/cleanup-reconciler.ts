@@ -10,6 +10,7 @@ export interface ReconcilerOptions {
   readonly maxCleanupAttempts?: number;
   readonly workerId?: string;
   readonly leaseDurationMs?: number;
+  readonly providerTimeoutMs?: number;
 }
 
 export interface ReconciliationBatchResult {
@@ -48,6 +49,7 @@ export class SandboxCleanupReconciler {
   private readonly maxCleanupAttempts: number;
   private readonly workerId: string;
   private readonly leaseDurationMs: number;
+  private readonly providerTimeoutMs: number;
   private timer?: NodeJS.Timeout;
   private running = false;
 
@@ -62,6 +64,19 @@ export class SandboxCleanupReconciler {
     this.maxCleanupAttempts = options.maxCleanupAttempts ?? DEFAULT_MAX_ATTEMPTS;
     this.workerId = options.workerId ?? `reconciler-${crypto.randomUUID()}`;
     this.leaseDurationMs = options.leaseDurationMs ?? 30_000;
+    this.providerTimeoutMs = options.providerTimeoutMs ?? 5_000;
+    if (!Number.isSafeInteger(this.providerTimeoutMs) || this.providerTimeoutMs < 1 || this.providerTimeoutMs > 30_000) {
+      throw new Error('Invalid cleanup provider timeout');
+    }
+  }
+
+  private async providerCall<T>(call: () => Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([Promise.resolve().then(call), new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Provider cleanup response timed out; outcome unknown')), this.providerTimeoutMs);
+      })]);
+    } finally { if (timer) clearTimeout(timer); }
   }
 
   /**
@@ -146,7 +161,12 @@ export class SandboxCleanupReconciler {
         ).catch(() => {});
         return 'skipped';
       }
-      const resolution = await this.providerClient.resolveAllocation(allocation.id);
+      let resolution;
+      try { resolution = await this.providerCall(() => this.providerClient.resolveAllocation!(allocation.id)); }
+      catch {
+        await this.repository.markSandboxCleanupPending(claimed.id, 'Allocation resolution unavailable; outcome unknown', this.baseBackoffMs, leaseToken);
+        return 'retried';
+      }
       if (resolution.status === 'pending') return 'skipped';
       if (resolution.status === 'ambiguous') {
         await this.repository.markSandboxAllocationAmbiguous(claimed.id, resolution.reason).catch(() => {});
@@ -169,7 +189,7 @@ export class SandboxCleanupReconciler {
     const providerSessionId = claimed.providerSessionId;
     if (!providerSessionId) return 'skipped';
     try {
-      await this.providerClient.destroySandbox(providerSessionId);
+      await this.providerCall(() => this.providerClient.destroySandbox(providerSessionId));
 
       // Successfully destroyed at provider: record durable tombstone, fenced by leaseToken
       await this.repository.markSandboxDestroyed(claimed.id, providerSessionId, leaseToken);

@@ -19,7 +19,14 @@ export function migrationsSupportedByTestDatabase(
   // constraints are exercised in memory with its role grants stripped below.
   // Migration 017 also requires real PostgreSQL for ACL changes.
   if (!isMemory) return migrations;
-  return migrations.filter((migration) => ![15, 17].includes(migration.version)).map((migration) => migration.version !== 22
+  return migrations.filter((migration) => ![15, 17].includes(migration.version)).map((migration) => migration.version === 23
+    ? { ...migration, sql: `ALTER TABLE agent_run_steps ADD COLUMN attempt_number INTEGER;
+ALTER TABLE agent_run_steps ADD COLUMN workspace_revision INTEGER;
+ALTER TABLE agent_runs ADD COLUMN verification_attempt INTEGER;
+ALTER TABLE agent_runs ADD COLUMN verification_workspace_revision INTEGER;
+ALTER TABLE agent_runs ADD COLUMN verification_step_number INTEGER;` }
+    : migration.version === 24 ? { ...migration, sql: migration.sql.split('DO $$')[0]! }
+    : migration.version !== 22
     ? migration
     : {
       ...migration,
