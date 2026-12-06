@@ -65,3 +65,11 @@ Project remains PARTIAL. The bounded approval candidate for 17T-78 is committed 
 Final [Compose smoke](https://github.com/17thedevv/Giga/actions/runs/47685709137) on PR #68 also passed. All four workflows passed at `02c63d8734ba99ec8bb6acd8a01f3c4ca6c68b35`. The Draft remains subject to peer and security review.
 
 Draft [PR #69](https://github.com/17thedevv/Giga/pull/69) publishes the 17T-78 implementation and [evidence](https://github.com/17thedevv/Giga/blob/feat/17t-78-agent-approvals/docs/evidence/17T-78-bounded-agent-approvals.md) at `8cf7f0a66949e7a1402ff57b200d8191df9c4c3e`. The final fresh PostgreSQL 18 run passed 726/726, zero skips. API typecheck/build, web typecheck and local Git workflow checks passed. Linear contains the PR and evidence links and remains In Progress. GitHub CI and independent peer/security review are pending.
+
+## Agent UX milestone — 2026-12-07
+
+PR #69 at `8cf7f0a66949e7a1402ff57b200d8191df9c4c3e` passed [backend](https://github.com/17thedevv/Giga/actions/runs/47686189459), [frontend](https://github.com/17thedevv/Giga/actions/runs/47686189490), [Compose](https://github.com/17thedevv/Giga/actions/runs/47686189600) and [Git workflow](https://github.com/17thedevv/Giga/actions/runs/47686189483). Neither PR #68 nor #69 had a review submission when checked.
+
+Draft [PR #70](https://github.com/17thedevv/Giga/pull/70) on `feat/17t-56-agent-approvals-cancel-ui` at `3b57b90499b7e8df213d3df3d2ac6aa6d7ae7f5c` delivers demo decisions and explicit Real availability messages. Web 503/503, typecheck, build, bundle security and local Git validation passed. Chrome 1280×850 approval and 390×844 rejection passed, including keyboard focus restoration and no horizontal overflow. [Evidence and screenshots](https://github.com/17thedevv/Giga/blob/feat/17t-56-agent-approvals-cancel-ui/docs/evidence/17t-56-agent-actions/README.md). Linear 17T-56 is In Progress and linked. Real mutation acceptance depends on DTO review and capability approval. CI and peer review remain pending for this draft.
+
+Next independent backend work is 17T-81 Memory consent and CRUD, with 17T-22 Done and no implementation branch found. Initial work will use local PostgreSQL and the DRAFT consent contract. Snapshots, artifacts, Real Agent actions and production approval gates remain open.
