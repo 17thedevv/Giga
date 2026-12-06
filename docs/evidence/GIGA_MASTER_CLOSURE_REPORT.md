@@ -1,5 +1,7 @@
 # GIGA MASTER CLOSURE REPORT
 
+Current recovery: Draft #77 / `docs/17t-7-v1-release-checkpoint` supersedes closed, unmerged #73. Real-only auth milestone is Draft #78 at `58986717bf70236cee7e7e12ea8adf043831b44b`, stacked on Settings #62; local full suite 529/529 passed. Remaining application runtime cleanup and real browser UI acceptance remain open. This is partial implementation, not a complete Real-only release.
+
 > **Latest V1 scope: Real API-only**, per [owner amendment](../engineering/GIGA_V1_REAL_ONLY_DIRECTIVE.md). User-facing Demo/Mock is excluded. Cleanup/UI release blocker 17T-95 is in progress on a branch based on Settings PR #62; no production-only cleanup or visual acceptance is yet complete. PR #70/#76 Demo functionality is preserved for future scope. Release remains NOT READY.
 
 > **V1 feature freeze active, 2026-12-07. Release NOT READY.** Owner scope supersedes the historical backlog/next-task entries below. [Release readiness matrix](GIGA_V1_RELEASE_READINESS.md) records included/deferred work and remaining gates. T58 work is preserved without further implementation. No stable tag, deployment or release is claimed.

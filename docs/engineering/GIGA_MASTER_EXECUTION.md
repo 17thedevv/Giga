@@ -1,5 +1,11 @@
 # GIGA MASTER EXECUTION
 
+## Canonical checkpoint after Real-only auth milestone
+
+Restore `docs/17t-7-v1-release-checkpoint` / Draft [PR #77](https://github.com/17thedevv/Giga/pull/77), replacing closed, unmerged #73 without rewriting its branch. Initial replacement commit `76ad53e32d258c0cef94cdbc8c39bf8f97d995ba`; the commit containing this paragraph is the latest docs recovery anchor.
+
+Implementation: Draft [PR #78](https://github.com/17thedevv/Giga/pull/78), `refactor/17t-95-real-api-only` at `58986717bf70236cee7e7e12ea8adf043831b44b`, stacked on #62. Full local suite 529/529 passes; auth-specific checks and evidence are recorded below. New-head CI remains to verify. Linear 17T-95 is In Progress with PR/evidence links. No independent review or release acceptance is implied. Next action is to remove remaining production mode branches from the modules listed below, migrate tests to API fixtures, remove the provider/context once consumers are gone, and verify the bundle. Do not resume T58 or other expansion.
+
 > **LATEST OWNER AMENDMENT:** V1 is Real API-only. [Directive](GIGA_V1_REAL_ONLY_DIRECTIVE.md). PR #70/#76 Demo changes are deferred; no Demo production release. Release blocker [17T-95](https://linear.app/17thedev/issue/17T-95) tracks runtime cleanup and genuine browser UI acceptance. Worktree `C:/Users/84387/.codex/worktrees/17t-95-real-only/Giga`, branch `refactor/17t-95-real-api-only`, starts at existing Settings candidate `4c1dce934bab58188ad3e8de31104a4d797f6dd3` to preserve recovery/settings fixes. This is a documented stacked integration preparation; #62 still requires independent review before integration/release. #72 routing remains separate pending review. Do not treat parent CI as cleanup evidence.
 
 17T-51 stabilization is preserved at `279a7f31ceac1c0a2c6d2f30681224f09c457ae2` on `fix/17t-51-chat-pagination`: focused 3/3, full 505/505, typecheck/build/bundle-security pass. No PR created yet to avoid extra integration overhead while Real-only cleanup is developed. Local JSON runner/audit scratch remains untracked and excluded. One high development `ws` finding is tracked for existing #72 remediation. No issue is Done.
