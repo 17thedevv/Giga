@@ -1,5 +1,27 @@
 # 17T-87 local observability evidence
 
+
+## December 5 — authorized three-way conflict remediation
+
+User explicitly authorized isolated conflict resolution and scoped branch pushes, without main merge. Base `35321bcd8291b7d234e7a406add7d6fe08135de2`, old feature head `d3711fb58775bd726650907c0573e69be465b111`, target main `efd9cfd7bfa82bbd7539f8a0ae986a90075ac4f7`. PR now targets main; the old stacked review instructions above are historical.
+
+The original core was already incorporated through intervening release integration. Per-file comparison showed the eight conflicted target files contain the core plus later protections. They were reconciled individually as follows, rather than accepting a blanket ours/theirs policy:
+
+| Conflict | Retained behavior and rationale |
+|---|---|
+| Docker smoke workflow | Keep backup unit tests in the infrastructure prerequisite set, plus the existing full Compose/browser/operations suite. |
+| API operations | Keep all required migration checks (ACL, Chat context, usage, quota policy and durable budget), effective live privileges and bounded single-flight probes. Preserve main's existing deadlines; no test timeout was increased. |
+| API server | Keep the required migration set and runtime startup privilege checks, private loopback readiness listener and safe lifecycle logging. |
+| Runtime privileges | Keep granular usage/budget/attempt SELECT/INSERT/counter checks and prohibition on broad budget UPDATE. |
+| Chat routes | Keep selected Skills and credential-mode attribution, quota/budget error categorization, request correlation and redacted SSE outcomes. |
+| Observability tests | Keep all newer required-schema and effective runtime-role assertions, alongside existing correlation/redaction/outage scenarios. |
+| Operations runbook | Keep hard-link atomic backup publication, interrupted partial/status behavior, unique retry paths and restore constraints. |
+| Backup script | Keep private partial archive, race-safe publication, symlink/overwrite rejection and status/cleanup semantics. |
+
+After those resolutions the merged code tree was byte-identical to current main, demonstrating the superseded delta rather than inventing another implementation. Only this evidence and scoped CI path triggers differ from main. Backend and Compose workflows now also run for this operations evidence/runbook so a documentation-only reconciliation receives actual verification. No applied migration was modified; no main merge, force push, cloud resource, provider call or production operation occurred.
+
+Local validation on the reconciled tree: Windows Node 24.20.0/PostgreSQL 18 backend full suite PASS 688/688, zero failures/skips; API typecheck/build PASS. Config/monitor/backup tests PASS 19/19 using explicit Git Bash (`GIGA_TEST_SH`); the initial shell-less invocation failed because `sh` was absent from PATH and is not represented as a code failure or PASS. Exact-head Node 22/PostgreSQL and Compose CI remain required after push. Durable audit/operator actions, worker-loss exercises and live cost reconciliation remain separate incomplete acceptance items. Resolving these conflicts must not mark the full issue Done.
+
 [Linear 17T-87](https://linear.app/17thedev/issue/17T-87/add-backend-observability-audit-trails-and-sandbox-cost-operations) · [Operations runbook](../cloud/runbooks/OBSERVABILITY_V1.md)
 
 ## Review scope
