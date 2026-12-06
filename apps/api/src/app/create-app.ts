@@ -31,6 +31,8 @@ import type { ProviderTransport } from '../modules/llm/providers/gemini/gemini-p
 import { AgentRepository } from '../modules/agent/repository.js';
 import { AgentService } from '../modules/agent/service.js';
 import { createAgentRoutes } from '../modules/agent/routes.js';
+import { MemoryConsentRepository } from '../modules/memory/consent.js';
+import { createMemorySettingsRoutes } from '../modules/memory/routes.js';
 import { requestLogging, type LogSink } from './observability.js';
 
 export interface HealthResponse {
@@ -112,6 +114,7 @@ export function createApp(dependencies: AppDependencies = {}): Hono {
 
   if (dependencies.pool && authService) {
     app.route('/api/v1/agent', createAgentRoutes(new AgentService(new AgentRepository(dependencies.pool)), authService));
+    app.route('/api/v1/memory', createMemorySettingsRoutes(new MemoryConsentRepository(dependencies.pool), authService));
   }
 
   // Mount Conversations module if conversationsService or pool is available alongside authService

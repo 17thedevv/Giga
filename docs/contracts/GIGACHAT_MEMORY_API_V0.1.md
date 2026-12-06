@@ -1,6 +1,6 @@
 # GigaChat Memory REST API and DTO Proposal v0.1
 
-> **STATUS: DRAFT / NOT IMPLEMENTED / NOT FROZEN.** This is a **candidate extension** to the canonical [API Contract v0.1](API_CONTRACT_V0.1.md), not a replacement for it. Requires Trà backend + Thư frontend review, contract fixtures and browser auth/CSRF testing under [ADR-001](../decisions/ADR-001-api-compatibility.md). Product choice: Hybrid Memory. Tracking [17T-22](https://linear.app/17thedev/issue/17T-22).
+> **STATUS: DRAFT / SETTINGS IMPLEMENTATION CANDIDATE.** This is a **candidate extension** to the canonical [API Contract v0.1](API_CONTRACT_V0.1.md). Requires Trà backend and Thư frontend review, contract fixtures and browser auth/CSRF testing under [ADR-001](../decisions/ADR-001-api-compatibility.md). Product choice: Hybrid Memory. Tracking [17T-22](https://linear.app/17thedev/issue/17T-22).
 
 ## 1. Global protocol invariants
 
@@ -29,6 +29,15 @@
 A separate **batch forget / clear suppression-history endpoint is an open design question**, not an agreed v0.1 API. Avoid adding a raw vector search endpoint for public browsers.
 
 ## 3. Settings DTO
+
+The settings candidate uses UTC account creation time for the initial read-only
+defaults. An authenticated PATCH must supply at least one setting and
+the current revision. A successful PATCH increments the consent revision.
+First opt-in and selection of automatic capture are separate settings changes.
+Disabling resets automatic mode to suggest, which requires a new explicit
+automatic selection after re-enabling. Session ownership and the existing
+trusted Origin/Referer CSRF policy apply. Settings responses are private and
+are not cached. Item CRUD, retrieval, indexing and workers remain proposed.
 
 ~~~ts
 type MemoryCaptureMode = 'off' | 'suggest' | 'auto';

@@ -14,6 +14,19 @@ export async function findMissingRuntimeTablePrivilege(db: Pick<pg.PoolClient, '
      WHERE has_table_privilege(current_user, to_regclass('public.agent_run_cancellations'), p.privilege)
            IS DISTINCT FROM TRUE
      UNION ALL
+     SELECT 'memory_settings', p.privilege
+     FROM (VALUES ('SELECT'), ('INSERT')) AS p(privilege)
+     WHERE has_table_privilege(current_user, to_regclass('public.memory_settings'), p.privilege)
+           IS DISTINCT FROM TRUE
+     UNION ALL
+     SELECT 'memory_settings', 'UPDATE consent'
+     WHERE EXISTS (
+       SELECT 1 FROM unnest(ARRAY['enabled', 'capture_mode', 'use_in_chat', 'revision', 'updated_at']) AS c(column_name)
+       WHERE has_column_privilege(current_user, to_regclass('public.memory_settings'), c.column_name, 'UPDATE') IS DISTINCT FROM TRUE
+     )
+        OR has_table_privilege(current_user, to_regclass('public.memory_settings'), 'UPDATE') IS TRUE
+        OR has_table_privilege(current_user, to_regclass('public.memory_settings'), 'DELETE') IS TRUE
+     UNION ALL
      SELECT 'chat_generation_usage', p.privilege
      FROM (VALUES ('SELECT'), ('INSERT'), ('UPDATE')) AS p(privilege)
      WHERE has_table_privilege(current_user, to_regclass('public.chat_generation_usage'), p.privilege)

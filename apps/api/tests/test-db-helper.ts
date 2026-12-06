@@ -26,6 +26,7 @@ ALTER TABLE agent_runs ADD COLUMN verification_attempt INTEGER;
 ALTER TABLE agent_runs ADD COLUMN verification_workspace_revision INTEGER;
 ALTER TABLE agent_runs ADD COLUMN verification_step_number INTEGER;` }
     : migration.version === 24 ? { ...migration, sql: migration.sql.split('DO $$')[0]! }
+    : migration.version === 27 ? { ...migration, sql: migration.sql.split('CREATE FUNCTION guard_memory_settings_update()')[0]! }
     : migration.version !== 22
     ? migration
     : {
