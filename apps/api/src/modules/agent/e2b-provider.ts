@@ -42,7 +42,7 @@ export interface E2bSandboxHandle {
     }>;
   };
   files: {
-    read(path: string): Promise<string>;
+    read(path: string, format?: 'text' | 'bytes'): Promise<string | Uint8Array>;
     write(path: string, content: string): Promise<void>;
     list(path?: string): Promise<readonly E2bEntryInfo[]>;
   };
@@ -501,10 +501,9 @@ export function createRealE2bTransport(sdkSeam?: E2bSdkSeam): E2bTransport {
           },
         },
         files: {
-          async read(path: string): Promise<string> {
+          async read(path: string, format: 'text' | 'bytes' = 'text'): Promise<string | Uint8Array> {
             if (killed) throw new Error(`Sandbox '${instance.sandboxId}' has been terminated`);
-            const data = await instance.files.read(path, { format: 'text' });
-            return typeof data === 'string' ? data : Buffer.from(data).toString('utf8');
+            return instance.files.read(path, { format });
           },
           async write(path: string, content: string): Promise<void> {
             if (killed) throw new Error(`Sandbox '${instance.sandboxId}' has been terminated`);
@@ -1155,7 +1154,8 @@ export class E2bCloudSandboxProviderClient implements CloudSandboxProviderClient
     }
 
     try {
-      const content = await sbx.handle.files.read(path);
+      const raw = await sbx.handle.files.read(path, 'text');
+      const content = typeof raw === 'string' ? raw : new TextDecoder('utf-8', { fatal: true }).decode(raw);
       const sanitized = sanitizeSandboxOutput(content ?? '', this.maxOutputBytes);
       return {
         content: sanitized,
@@ -1211,7 +1211,10 @@ export class E2bCloudSandboxProviderClient implements CloudSandboxProviderClient
 
       for (const entry of entries) {
         if (entry.type === 'directory') continue;
+        if (entry.type === 'symlink') throw new E2bProviderError('SECURITY_VIOLATION', 'Workspace snapshots cannot include symbolic links');
+        if (entry.type !== undefined && entry.type !== 'file') throw new E2bProviderError('SECURITY_VIOLATION', 'Workspace snapshots cannot include special files');
         const entryPath = entry.path || entry.name;
+        if (!isSafeRelativePath(entryPath)) throw new E2bProviderError('SECURITY_VIOLATION', 'Workspace snapshot contains an unsafe path');
         if (!pathPrefix || entryPath.startsWith(pathPrefix)) {
           results.push({
             path: entryPath,
@@ -1233,6 +1236,15 @@ export class E2bCloudSandboxProviderClient implements CloudSandboxProviderClient
   async createSnapshot(
     sandboxId: string
   ): Promise<{ readonly files: readonly { readonly path: string; readonly size: number; readonly sha256?: string }[] }> {
+    const captured = await this.captureSnapshotFiles(sandboxId);
+    return { files: captured.map((file) => ({
+      path: file.path,
+      size: file.content.byteLength,
+      sha256: crypto.createHash('sha256').update(file.content).digest('hex'),
+    })) };
+  }
+
+  async captureSnapshotFiles(sandboxId: string, signal?: AbortSignal): Promise<readonly { readonly path: string; readonly content: Uint8Array }[]> {
     const sbx = this.activeSandboxes.get(sandboxId);
     if (!sbx || sbx.destroyed) {
       throw new E2bProviderError('SANDBOX_NOT_FOUND', `E2B sandbox '${sandboxId}' not found or destroyed`);
@@ -1240,27 +1252,25 @@ export class E2bCloudSandboxProviderClient implements CloudSandboxProviderClient
 
     try {
       const fileList = await this.listFiles(sandboxId);
-      const files: { path: string; size: number; sha256?: string }[] = [];
+      if (fileList.length > 500) throw new E2bProviderError('PROVIDER_ERROR', 'Workspace snapshot exceeds the 500 file limit');
+      const captured: { path: string; content: Uint8Array }[] = [];
+      let totalBytes = 0;
 
       for (const item of fileList) {
-        try {
-          const { content } = await this.readFile(sandboxId, item.path);
-          const sha256 = crypto.createHash('sha256').update(content, 'utf8').digest('hex');
-          files.push({
-            path: item.path,
-            size: Buffer.byteLength(content, 'utf8'),
-            sha256,
-          });
-        } catch {
-          files.push({
-            path: item.path,
-            size: item.size,
-          });
+        if (signal?.aborted) throw new E2bProviderError('PROVIDER_ERROR', 'Workspace snapshot capture was cancelled');
+        if (!Number.isSafeInteger(item.size) || item.size < 0 || item.size > 2 * 1024 * 1024) {
+          throw new E2bProviderError('PROVIDER_ERROR', 'Workspace snapshot contains a file outside the 2 MiB limit');
         }
+        totalBytes += item.size;
+        if (totalBytes > 32 * 1024 * 1024) throw new E2bProviderError('PROVIDER_ERROR', 'Workspace snapshot exceeds the 32 MiB limit');
+        const raw = await sbx.handle.files.read(item.path, 'bytes');
+        const content = typeof raw === 'string' ? Buffer.from(raw, 'utf8') : Buffer.from(raw);
+        if (content.length !== item.size) throw new E2bProviderError('PROVIDER_ERROR', 'Workspace file changed while its snapshot was being captured');
+        captured.push({ path: item.path, content });
       }
 
-      files.sort((a, b) => a.path.localeCompare(b.path));
-      return { files };
+      captured.sort((a, b) => a.path.localeCompare(b.path));
+      return captured;
     } catch (err) {
       if (err instanceof E2bProviderError) throw err;
       const raw = err instanceof Error ? err.message : String(err);

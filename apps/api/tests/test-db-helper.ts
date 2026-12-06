@@ -26,6 +26,12 @@ ALTER TABLE agent_runs ADD COLUMN verification_attempt INTEGER;
 ALTER TABLE agent_runs ADD COLUMN verification_workspace_revision INTEGER;
 ALTER TABLE agent_runs ADD COLUMN verification_step_number INTEGER;` }
     : migration.version === 24 ? { ...migration, sql: migration.sql.split('DO $$')[0]! }
+    : migration.version === 25 ? { ...migration, sql: migration.sql.split('CREATE OR REPLACE FUNCTION guard_agent_workspace_snapshot_pointer()')[0]!
+      .replace(' CHECK (revision > 0 AND revision = based_on_revision + 1)', ' CHECK (revision > 0)')
+      .replaceAll(" CHECK (manifest_sha256 ~ '^[0-9a-f]{64}$')", '')
+      .replaceAll(" CHECK (sha256 ~ '^[0-9a-f]{64}$')", '')
+      .replace(/,\r?\n\s*FOREIGN KEY \(owner_id, workspace_id, parent_snapshot_id\)\r?\n\s*REFERENCES agent_workspace_snapshots\(owner_id, workspace_id, id\)/, '')
+      .replace(/,\r?\n\s*CHECK \(path !~ .*?\r?\n\);/s, '\n);') }
     : migration.version !== 22
     ? migration
     : {
@@ -350,6 +356,12 @@ export async function createTestDatabase(migrations?: readonly Migration[]): Pro
   }
 
   const cleanup = async (): Promise<void> => {
+    try {
+      await pool.query('DELETE FROM agent_workspace_snapshot_files;');
+      await pool.query('DELETE FROM agent_snapshot_blobs;');
+      const snapshots = await pool.query<{ id: string }>('SELECT id FROM agent_workspace_snapshots ORDER BY revision DESC;');
+      for (const snapshot of snapshots.rows) await pool.query('DELETE FROM agent_workspace_snapshots WHERE id=$1;', [snapshot.id]);
+    } catch { /* Snapshot migration not applied in older fixtures. */ }
     try {
       await pool.query('DELETE FROM agent_sandbox_lifecycle_operations;');
       await pool.query('DELETE FROM agent_sandbox_sessions;');

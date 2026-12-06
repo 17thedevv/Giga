@@ -14,6 +14,18 @@ export async function findMissingRuntimeTablePrivilege(db: Pick<pg.PoolClient, '
      WHERE has_table_privilege(current_user, to_regclass('public.agent_run_cancellations'), p.privilege)
            IS DISTINCT FROM TRUE
      UNION ALL
+     SELECT snapshot.table_name, p.privilege
+     FROM unnest(ARRAY['agent_workspace_snapshots','agent_snapshot_blobs','agent_workspace_snapshot_files']::text[]) AS snapshot(table_name)
+     CROSS JOIN (VALUES ('SELECT'), ('INSERT')) AS p(privilege)
+     WHERE has_table_privilege(current_user, to_regclass(format('public.%I', snapshot.table_name)), p.privilege)
+           IS DISTINCT FROM TRUE
+     UNION ALL
+     SELECT snapshot.table_name, p.privilege
+     FROM unnest(ARRAY['agent_workspace_snapshots','agent_snapshot_blobs','agent_workspace_snapshot_files']::text[]) AS snapshot(table_name)
+     CROSS JOIN (VALUES ('UPDATE'), ('DELETE'), ('TRUNCATE')) AS p(privilege)
+     WHERE has_table_privilege(current_user, to_regclass(format('public.%I', snapshot.table_name)), p.privilege)
+           IS TRUE
+     UNION ALL
      SELECT 'chat_generation_usage', p.privilege
      FROM (VALUES ('SELECT'), ('INSERT'), ('UPDATE')) AS p(privilege)
      WHERE has_table_privilege(current_user, to_regclass('public.chat_generation_usage'), p.privilege)

@@ -104,6 +104,17 @@ describe('GigaAgent Durable Orchestrator & Deterministic Fake Runtime', () => {
     const fileContent = runtime.getFile(`fake-session-${run.id}`, 'src/App.tsx');
     assert.equal(fileContent, 'export const App = () => <div>Task Manager</div>;');
 
+    const savedFiles = await repository.listWorkspaceFiles(owner, workspaceId, {});
+    assert.equal(savedFiles.revision, 2);
+    assert.deepEqual(savedFiles.items.map((file) => file.path), ['src/App.tsx']);
+    const savedFile = await repository.getWorkspaceFileContent(owner, workspaceId, {
+      path: ['src/App.tsx'], revision: [String(savedFiles.revision)],
+    });
+    assert.equal(savedFile.content, fileContent);
+    const history = await repository.listPublicSteps(owner, run.id, {});
+    assert.equal(history.snapshotRevision, savedFiles.revision);
+    assert.equal(history.verification.state, 'current');
+
     // Verify steps
     const steps = await repository.listSteps(owner, run.id);
     assert.equal(steps.length, 3);
@@ -320,6 +331,30 @@ describe('GigaAgent Durable Orchestrator & Deterministic Fake Runtime', () => {
       assert.equal(outcome.run.status, 'failed');
       assert.equal(outcome.run.error?.code, 'VERIFICATION_FAILED');
     }
+  });
+
+  it('fails Execute completion closed when snapshot capture is unavailable', async () => {
+    const run = await enqueue('execute', 'Run tests and save files');
+    class SnapshotUnavailableRuntime extends DeterministicFakeExecutionRuntime {
+      override async captureSnapshotFiles(): Promise<never> {
+        throw new Error('snapshot provider unavailable');
+      }
+    }
+    const orchestrator = new AgentOrchestrator(
+      repository, createDefaultToolRegistry(),
+      new DeterministicDecisionProvider({ scenario: 'one-step-success' }),
+      new SnapshotUnavailableRuntime()
+    );
+    const outcome = await orchestrator.executeRun(owner, run.id);
+    assert.equal(outcome.status, 'failed');
+    const failedRun = await db.pool.query<{ status: string; error_code: string }>(
+      'SELECT status,error_code FROM agent_runs WHERE owner_id=$1 AND id=$2', [owner, run.id]);
+    assert.equal(failedRun.rows[0]?.status, 'failed');
+    assert.equal(failedRun.rows[0]?.error_code, 'EXECUTION_FAILED');
+    assert.equal((await repository.getWorkspace(owner, workspaceId)).revision, 1);
+    const snapshots = await db.pool.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM agent_workspace_snapshots WHERE workspace_id=$1', [workspaceId]);
+    assert.equal(snapshots.rows[0]?.count, 0);
   });
 
   it('aborts execution runtime and marks run cancelled upon AbortSignal', async () => {

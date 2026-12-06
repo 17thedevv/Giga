@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { AgentMode, ToolRisk, VerifiedCheck, SandboxSnapshot, SandboxFileEntry, SandboxSessionInfo } from './types.js';
 import { isSafeRelativePath } from './tool-registry.js';
+import type { SnapshotFileInput } from './workspace-files.js';
 
 export interface ValidatedToolCall {
   readonly toolCallId: string;
@@ -41,6 +42,7 @@ export interface ExecutionRuntime {
   prepare(request: PrepareRuntimeRequest): Promise<PrepareRuntimeResult>;
   invoke(sessionId: string, toolCall: ValidatedToolCall, signal: AbortSignal): Promise<BoundedToolResult>;
   getVerificationEvidence(sessionId: string): Promise<readonly VerifiedCheck[]>;
+  captureSnapshotFiles(sessionId: string, signal?: AbortSignal): Promise<readonly SnapshotFileInput[]>;
   createSnapshot(sessionId: string): Promise<SandboxSnapshot>;
   stop(sessionId: string): Promise<void>;
   cleanup(sessionId: string): Promise<void>;
@@ -67,6 +69,10 @@ export class UnavailableExecutionRuntime implements ExecutionRuntime {
 
   async getVerificationEvidence(): Promise<readonly VerifiedCheck[]> {
     return [];
+  }
+
+  async captureSnapshotFiles(): Promise<readonly SnapshotFileInput[]> {
+    throw new Error('Execution runtime is unavailable');
   }
 
   async createSnapshot(sessionId: string): Promise<SandboxSnapshot> {
@@ -477,6 +483,13 @@ export class DeterministicFakeExecutionRuntime implements ExecutionRuntime {
   async getVerificationEvidence(sessionId: string): Promise<readonly VerifiedCheck[]> {
     const session = this.sessions.get(sessionId);
     return session ? Array.from(session.verifiedChecks.values()) : [];
+  }
+
+  async captureSnapshotFiles(sessionId: string, signal?: AbortSignal): Promise<readonly SnapshotFileInput[]> {
+    if (signal?.aborted) throw new Error('Snapshot capture was cancelled');
+    const session = this.sessions.get(sessionId);
+    if (!session) throw new Error(`Execution session '${sessionId}' not found`);
+    return Array.from(session.files, ([path, content]) => ({ path, content: Buffer.from(content, 'utf8') }));
   }
 
   async createSnapshot(sessionId: string): Promise<SandboxSnapshot> {

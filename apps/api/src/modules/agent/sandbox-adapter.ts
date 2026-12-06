@@ -4,6 +4,7 @@ import { isSafeRelativePath } from './tool-registry.js';
 import { redactSensitiveContent, boundUtf8 } from './redaction.js';
 import type { ExecutionRuntime, ValidatedToolCall, BoundedToolResult, PrepareRuntimeRequest, PrepareRuntimeResult } from './execution-runtime.js';
 import type { AgentRepository } from './repository.js';
+import type { SnapshotFileInput } from './workspace-files.js';
 
 export interface SandboxNetworkPolicy {
   readonly egressEnabled: boolean;
@@ -48,6 +49,7 @@ export interface CloudSandboxProviderClient {
   writeFile(sandboxId: string, path: string, content: string): Promise<{ readonly bytesWritten: number }>;
   listFiles(sandboxId: string, pathPrefix?: string): Promise<readonly { readonly path: string; readonly size: number }[]>;
   createSnapshot(sandboxId: string): Promise<{ readonly files: readonly { readonly path: string; readonly size: number; readonly sha256?: string }[] }>;
+  captureSnapshotFiles?(sandboxId: string, signal?: AbortSignal): Promise<readonly SnapshotFileInput[]>;
   destroySandbox(sandboxId: string): Promise<void>;
 }
 
@@ -1062,6 +1064,29 @@ export class IsolatedCloudSandboxAdapter implements ExecutionRuntime {
     };
   }
 
+  async captureSnapshotFiles(sessionId: string, signal?: AbortSignal): Promise<readonly SnapshotFileInput[]> {
+    const session = this.sessions.get(sessionId);
+    if (!session || !session.active) throw new Error(`Execution session '${sessionId}' not found or inactive`);
+    if (!this.providerClient?.captureSnapshotFiles) {
+      throw new Error('Cloud sandbox provider does not support byte-safe workspace snapshots');
+    }
+    if (signal?.aborted) throw new Error('Snapshot capture was cancelled');
+    const lifecycleOperationId = this.repository && session.attemptGeneration
+      ? await this.repository.beginSandboxRuntimeOperation(sessionId, session.attemptGeneration, 'snapshot', 'create_snapshot')
+      : undefined;
+    try {
+      const files = await this.providerClient.captureSnapshotFiles(session.sandboxId, signal);
+      if (signal?.aborted) throw new Error('Snapshot capture was cancelled');
+      if (lifecycleOperationId && this.repository) await this.repository.settleSandboxRuntimeOperation(lifecycleOperationId);
+      return files;
+    } catch (error) {
+      if (lifecycleOperationId && this.repository) {
+        await this.repository.markSandboxRuntimeOperationAmbiguous(lifecycleOperationId).catch(() => {});
+      }
+      throw error;
+    }
+  }
+
   async stop(sessionId: string): Promise<void> {
     const session = this.sessions.get(sessionId);
     if (session) {
@@ -1382,6 +1407,13 @@ export class SimulatedCloudSandboxProviderClient implements CloudSandboxProvider
       files.push({ path: p, size: Buffer.byteLength(content, 'utf8'), sha256 });
     }
     return { files };
+  }
+
+  async captureSnapshotFiles(sandboxId: string, signal?: AbortSignal): Promise<readonly SnapshotFileInput[]> {
+    const sbx = this.sandboxes.get(sandboxId);
+    if (!sbx || sbx.destroyed) throw new Error(`Sandbox '${sandboxId}' not found or destroyed`);
+    if (signal?.aborted) throw new Error('Snapshot capture was cancelled');
+    return Array.from(sbx.files, ([path, content]) => ({ path, content: Buffer.from(content, 'utf8') }));
   }
 
   async destroySandbox(sandboxId: string): Promise<void> {

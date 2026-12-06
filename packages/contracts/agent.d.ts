@@ -64,13 +64,33 @@ export interface AgentStepHistory extends Page<AgentStepSummary> {
   readonly workspaceId: string;
   readonly attempt: number;
   readonly workspaceRevision: number;
-  /** No persisted snapshot exists yet; a workspace metadata revision is not a snapshot. */
-  readonly snapshotRevision: null;
+  /** Revision of the snapshot tied to this run's verification, or null when the evidence is not snapshot-backed. */
+  readonly snapshotRevision: number | null;
   readonly throughStep: number;
   readonly verification: {
     readonly state: 'current' | 'missing' | 'stale' | 'not_run';
     readonly checks: readonly VerifiedCheck[];
   };
+}
+export interface AgentWorkspaceFile {
+  readonly path: string;
+  readonly sizeBytes: number;
+  readonly sha256: string;
+}
+export interface AgentWorkspaceFilePage extends Page<AgentWorkspaceFile> {
+  readonly workspaceId: string;
+  readonly snapshotId: string;
+  readonly revision: number;
+  readonly manifestSha256: string;
+}
+export interface AgentWorkspaceFileContent {
+  readonly workspaceId: string;
+  readonly snapshotId: string;
+  readonly revision: number;
+  readonly file: AgentWorkspaceFile;
+  readonly contentType: 'text/plain; charset=utf-8';
+  readonly content: string;
+  readonly truncated: boolean;
 }
 export interface CreateAgentWorkspace { readonly name?: string; readonly source: { readonly kind: 'blank' } }
 export interface CreateAgentRun {
@@ -101,6 +121,8 @@ export interface AgentCapabilities {
 }
 export interface RuntimeSchema<T> { parse(value: unknown): T }
 export const agentStepHistorySchema: RuntimeSchema<AgentStepHistory>;
+export const agentWorkspaceFilePageSchema: RuntimeSchema<AgentWorkspaceFilePage>;
+export const agentWorkspaceFileContentSchema: RuntimeSchema<AgentWorkspaceFileContent>;
 export const agentWorkspaceSchema: RuntimeSchema<AgentWorkspace>;
 export const agentRunSchema: RuntimeSchema<AgentRun>;
 export const agentMessageSchema: RuntimeSchema<AgentMessage>;

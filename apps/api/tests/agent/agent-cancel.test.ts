@@ -198,7 +198,7 @@ describe('17T-76 durable cancellation on real PostgreSQL', { timeout: 30000 }, (
       const u = await new UserRepository(isolated).createUser({ email: 'upgrade@example.invalid', displayName: 'Synthetic', passwordHash: 'unused' });
       const oldRepo = new AgentRepository(isolated), ws = await oldRepo.createWorkspace(u.id, 'Existing');
       const queued = await oldRepo.enqueueRun(u.id, { workspaceId: ws.id, task: 'Existing task', mode: 'execute', runtime: 'cloud', modelId: 'giga-agent-default' }, randomUUID(), 'a'.repeat(64));
-      assert.deepEqual(await runMigrations(isolated), ['024_agent_run_cancellation']);
+      assert.deepEqual(await runMigrations(isolated), ['024_agent_run_cancellation', '025_agent_workspace_snapshots']);
       assert.deepEqual(await runMigrations(isolated), []);
       assert.equal((await oldRepo.cancelRun(u.id, queued.run.id, randomUUID())).status, 'cancelled');
       assert.equal((await new AgentRepository(isolated).getRun(u.id, queued.run.id)).status, 'cancelled');

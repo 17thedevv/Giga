@@ -22,6 +22,16 @@ export function createAgentRoutes(service: AgentService, auth: AuthService, obse
   }
   router.post('/workspaces', async (c) => c.json({ workspace: await service.createWorkspace(c.get('user').id, await json(c.req)) }, 201));
   router.get('/workspaces', async (c) => c.json(await service.repository.listWorkspaces(c.get('user').id, listOptions(c.req.queries(), 'workspaces'))));
+  router.get('/workspaces/:id/files', async (c) => {
+    const page = await service.repository.listWorkspaceFiles(c.get('user').id, agentUuid(c.req.param('id')), c.req.queries());
+    c.header('Cache-Control', 'private, no-store');
+    return c.json(page);
+  });
+  router.get('/workspaces/:id/files/content', async (c) => {
+    const file = await service.repository.getWorkspaceFileContent(c.get('user').id, agentUuid(c.req.param('id')), c.req.queries());
+    c.header('Cache-Control', 'private, no-store');
+    return c.json(file);
+  });
   router.get('/workspaces/:id', async (c) => c.json({ workspace: await service.repository.getWorkspace(c.get('user').id, agentUuid(c.req.param('id'))) }));
   router.post('/runs', async (c) => {
     const result = await service.createRun(c.get('user').id, await json(c.req), c.req.header('Idempotency-Key'));
