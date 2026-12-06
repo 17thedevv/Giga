@@ -1177,7 +1177,7 @@ describe('E2B Cloud Sandbox Provider Client (17T-69)', () => {
         transport,
       });
 
-      for (const forbiddenKey of ['DATABASE_URL', 'JWT_SECRET', 'GEMINI_API_KEY', 'GITHUB_TOKEN']) {
+      for (const forbiddenKey of ['DATABASE_URL', 'JWT_SECRET', 'GEMINI_API_KEY', 'GITHUB_TOKEN', 'MEMORY_SUPPRESSION_HMAC_KEY']) {
         await assert.rejects(
           async () => {
             await client.createSandbox({

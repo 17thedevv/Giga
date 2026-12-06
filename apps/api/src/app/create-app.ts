@@ -33,6 +33,8 @@ import { AgentService } from '../modules/agent/service.js';
 import { createAgentRoutes } from '../modules/agent/routes.js';
 import { MemoryConsentRepository } from '../modules/memory/consent.js';
 import { createMemorySettingsRoutes } from '../modules/memory/routes.js';
+import { MemoryItemsRepository } from '../modules/memory/items.js';
+import { createMemoryItemRoutes } from '../modules/memory/items-routes.js';
 import { requestLogging, type LogSink } from './observability.js';
 
 export interface HealthResponse {
@@ -115,6 +117,9 @@ export function createApp(dependencies: AppDependencies = {}): Hono {
   if (dependencies.pool && authService) {
     app.route('/api/v1/agent', createAgentRoutes(new AgentService(new AgentRepository(dependencies.pool)), authService));
     app.route('/api/v1/memory', createMemorySettingsRoutes(new MemoryConsentRepository(dependencies.pool), authService));
+    app.route('/api/v1/memories', createMemoryItemRoutes(
+      new MemoryItemsRepository(dependencies.pool, dependencies.config?.memorySuppressionHmacKey), authService,
+    ));
   }
 
   // Mount Conversations module if conversationsService or pool is available alongside authService
@@ -222,7 +227,7 @@ export function createApp(dependencies: AppDependencies = {}): Hono {
       if (err instanceof AppError && 'retryAfterSeconds' in err && typeof err.retryAfterSeconds === 'number') {
         c.header('Retry-After', String(err.retryAfterSeconds));
       }
-      return c.json(errorBody, err.statusCode as 400 | 401 | 403 | 404 | 409 | 422 | 429 | 500);
+      return c.json(errorBody, err.statusCode as 400 | 401 | 403 | 404 | 409 | 422 | 429 | 500 | 503);
     }
 
     if (err instanceof SkillError) {

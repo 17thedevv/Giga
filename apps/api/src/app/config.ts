@@ -5,6 +5,7 @@ import { DEFAULT_CHAT_USAGE_LIMITS, type ChatUsageLimits } from '../modules/chat
 export interface AppConfig {
   readonly serveWeb?: boolean;
   readonly credentialEncryption?: CredentialEncryption;
+  readonly memorySuppressionHmacKey?: Buffer;
   readonly chatEnabled?: boolean;
   readonly chat?: ChatProviderConfig;
   readonly chatUsageLimits?: ChatUsageLimits;
@@ -217,6 +218,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   // supplied malformed key fails startup; platform Chat remains independently usable.
   const credentialEncryption = env.CREDENTIAL_ENCRYPTION_KEY === undefined ? undefined
     : new CredentialEncryption(env.CREDENTIAL_ENCRYPTION_KEY);
+  const memorySuppressionHmacKey = env.MEMORY_SUPPRESSION_HMAC_KEY === undefined ? undefined
+    : parseMemorySuppressionHmacKey(env.MEMORY_SUPPRESSION_HMAC_KEY);
 
   return {
     serveWeb: env.SERVE_WEB === 'true',
@@ -236,5 +239,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       platform: quotaLimit(env, 'CHAT_PLATFORM_DAILY_TOTAL', DEFAULT_CHAT_USAGE_LIMITS.platform),
     },
     ...(credentialEncryption ? { credentialEncryption } : {}),
+    ...(memorySuppressionHmacKey ? { memorySuppressionHmacKey } : {}),
   };
+}
+
+export function parseMemorySuppressionHmacKey(value: string): Buffer {
+  const key = Buffer.from(value, 'base64');
+  if (key.length !== 32 || key.toString('base64') !== value) {
+    throw new Error('MEMORY_SUPPRESSION_HMAC_KEY must be canonical base64 for exactly 32 random bytes.');
+  }
+  return key;
 }

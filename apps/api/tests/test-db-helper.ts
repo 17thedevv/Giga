@@ -27,6 +27,17 @@ ALTER TABLE agent_runs ADD COLUMN verification_workspace_revision INTEGER;
 ALTER TABLE agent_runs ADD COLUMN verification_step_number INTEGER;` }
     : migration.version === 24 ? { ...migration, sql: migration.sql.split('DO $$')[0]! }
     : migration.version === 27 ? { ...migration, sql: migration.sql.split('CREATE FUNCTION guard_memory_settings_update()')[0]! }
+    : migration.version === 28 ? {
+      ...migration,
+      // pg-mem lacks PostgreSQL's regex CHECK operator. Real PostgreSQL tests keep and verify the exact digest format.
+      sql: migration.sql.split('CREATE FUNCTION guard_memory_item_update()')[0]!
+        .replace(/CHECK \((\w+) ~ '\^\[0-9a-f\]\{64\}\$'\)/g, 'CHECK (length($1) = 64)'),
+    }
+    : migration.version === 29 ? {
+      // pg-mem cannot model PL/pgSQL row triggers; real PostgreSQL CRUD tests verify delete suppression.
+      ...migration,
+      sql: 'SELECT 1;',
+    }
     : migration.version !== 22
     ? migration
     : {

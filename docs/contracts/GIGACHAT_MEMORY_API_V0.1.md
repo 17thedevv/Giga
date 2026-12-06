@@ -1,6 +1,6 @@
 # GigaChat Memory REST API and DTO Proposal v0.1
 
-> **STATUS: DRAFT / SETTINGS IMPLEMENTATION CANDIDATE.** This is a **candidate extension** to the canonical [API Contract v0.1](API_CONTRACT_V0.1.md). Requires Trà backend and Thư frontend review, contract fixtures and browser auth/CSRF testing under [ADR-001](../decisions/ADR-001-api-compatibility.md). Product choice: Hybrid Memory. Tracking [17T-22](https://linear.app/17thedev/issue/17T-22).
+> **STATUS: DRAFT / SETTINGS AND ITEM CRUD IMPLEMENTATION CANDIDATE; NOT FROZEN.** This is a **candidate extension** to the canonical [API Contract v0.1](API_CONTRACT_V0.1.md). Requires Trà backend and Thư frontend review, contract fixtures and browser auth/CSRF testing under [ADR-001](../decisions/ADR-001-api-compatibility.md). Product choice: Hybrid Memory. Tracking [17T-22](https://linear.app/17thedev/issue/17T-22).
 
 ## 1. Global protocol invariants
 
@@ -19,7 +19,7 @@
 | GET | /api/v1/memory/settings | none | 200 { settings } | Session required; defaults returned when row absent |
 | PATCH | /api/v1/memory/settings | partial settings + expectedRevision | 200 { settings } | CSRF; atomically increment policy revision; invalidate stale jobs |
 | GET | /api/v1/memories?cursor=&limit=20 | optional category/status filters | 200 { items, nextCursor } | Own memory items only; active by default |
-| POST | /api/v1/memories | content, category, optional source reference | 201 { memory } | Explicit manual save; idempotency/review |
+| POST | /api/v1/memories | content, category, optional scope=global; `Idempotency-Key` header | 201 { memory }; same-key replay 200 | Session owner; Memory must be enabled; sources deferred |
 | GET | /api/v1/memories/:id | none | 200 { memory } | 404 for wrong owner or missing |
 | PATCH | /api/v1/memories/:id | content/category + expectedRevision | 200 { memory } | CSRF; 409 on stale revision; re-index |
 | DELETE | /api/v1/memories/:id | none | 204 | CSRF; purge vectors, invalidate jobs, suppression policy |
@@ -102,7 +102,7 @@ interface MemoryItem {
 }
 ~~~
 
-POST /api/v1/memories (manual save):
+POST /api/v1/memories (manual save; current implementation candidate):
 
 ~~~json
 {
@@ -130,9 +130,13 @@ POST /api/v1/memories (manual save):
 }
 ~~~
 
-No client-controlled origin field; server decides origin. Source messages may only be attached through validated, same-owner identifiers or server-side chat-save orchestration. A manual "remember this" chat command must trigger the same authenticated, auditable save path and may acknowledge success **only after commit**. Pending/failed indexStatus is visible, not silently treated as ready. A future fallback lexical lookup is separate from vector-ready behavior.
+No client-controlled origin field; server decides origin. Item creation requires `enabled=true`; `captureMode=off` still allows this explicit manual save. This implementation does not accept source references; source messages are deferred until owner mapping, retention and removal behavior are jointly reviewed. Recognized credential patterns are redacted before persistence and the safe content is returned; redaction is pattern-based and cannot detect every secret. Request bodies are not logged. Every item reports `indexStatus: pending`; no embedding call or worker is wired. A manual chat command is not implemented.
 
-PATCH body: { content, category?, expectedRevision } (at least one mutable change). On success: increment revision, invalidate old vector, enqueue idempotent embedding job. Return 409 CONFLICT for stale expectedRevision; validate lengths, categories and abuse limits. DELETE responds 204 on successful removal, and another request may return 204 or 404 according to a reviewed idempotence rule; NEVER expose cross-owner resource existence.
+PATCH body: { content, category?, expectedRevision } (at least one mutable change). The current candidate increments the item revision and updates its keyed content fingerprint; it does not queue indexing. Return 409 CONFLICT for stale expectedRevision; validate lengths and categories. DELETE returns 204 on successful removal and 404 for missing, wrong-owner or repeated deletion. Delete content and insert a per-owner keyed suppression fingerprint in the same transaction; never persist deleted plaintext or return the fingerprint. The runtime role cannot alter item ownership/origin or update/delete suppression records.
+
+Create requires an `Idempotency-Key` header (1–128 ASCII letters, digits, `.`, `_`, `:`, or `-`). Repeating the same key and persisted request returns the same item with 200. Reusing the key for different content returns 409. A retained content-free tombstone causes a retry after deletion to return 409 rather than recreating the item. Key and request digests are HMAC-SHA-256 values; the raw header and request content are not stored in the idempotency table.
+
+Item create/edit/delete require backend-only `MEMORY_SUPPRESSION_HMAC_KEY`, canonical base64 for 32 random bytes. With no valid key, those writes fail closed with 503; GETs and consent settings remain available. Fingerprints use a versioned purpose string. Key rotation is not implemented: before production use, a reviewed rotation/key-retention plan must preserve old suppression matches. Suppression records currently have no public clear endpoint or retention policy. The batch forget/clear-suppression route remains an open API design question and is not implemented.
 
 List pagination: limit default 20, maximum reviewed (candidate 100); opaque stable cursor sorted by updatedAt DESC and id DESC; server derives owner. Only active memory items appear unless an explicit safe status filter is documented.
 
@@ -198,7 +202,9 @@ Possible future transparency API (not in MVP): GET /api/v1/conversations/:id/mes
 | Limits exceeded | 429 RATE_LIMITED | Retry guidance |
 | Embedding unavailable | Memory indexStatus=failed/pending; Chat still available | Explicit indexing state |
 | No memories | 200 { items: [], nextCursor: null } | Empty state |
-| Memory disabled | 200 settings with enabled=false; retrieval disabled | Settings explanation |
+| Memory disabled | 200 settings with enabled=false; retrieval disabled; manual item create is 403 | Settings explanation |
+| Memory suppression key unavailable | 503 for item create/edit/delete | Keep item writes disabled until configured |
+| Item stale revision or idempotency conflict | 409 CONFLICT | Refresh item or use a new idempotency key |
 
 API handlers never return another user's content in either successful payloads or validation diagnostics. Build shared typed DTOs in packages/contracts only **after** review; frontend must not import backend implementation.
 
@@ -212,4 +218,4 @@ API handlers never return another user's content in either successful payloads o
 - [ ] Both: test cookie/browser CSRF topology after 17T-23 and cloud integration.
 - [ ] Both: preserve existing API draft conversation/auth routes and SSE event framing.
 
-**Status remains DRAFT; there are no implemented Memory public endpoints in this document.**
+**Status remains DRAFT. Settings and item routes are implementation candidates only; this document does not freeze their DTOs, persistence policy or production activation. Suggestions, source metadata, embeddings, workers, suppression clearing and browser acceptance remain open.**

@@ -27,6 +27,34 @@ export async function findMissingRuntimeTablePrivilege(db: Pick<pg.PoolClient, '
         OR has_table_privilege(current_user, to_regclass('public.memory_settings'), 'UPDATE') IS TRUE
         OR has_table_privilege(current_user, to_regclass('public.memory_settings'), 'DELETE') IS TRUE
      UNION ALL
+     SELECT 'memory_items', 'read, insert or delete'
+     WHERE has_table_privilege(current_user, to_regclass('public.memory_items'), 'SELECT') IS DISTINCT FROM TRUE
+        OR has_table_privilege(current_user, to_regclass('public.memory_items'), 'INSERT') IS DISTINCT FROM TRUE
+        OR has_table_privilege(current_user, to_regclass('public.memory_items'), 'DELETE') IS DISTINCT FROM TRUE
+     UNION ALL
+     SELECT 'memory_items', 'update content columns only'
+     WHERE EXISTS (
+       SELECT 1 FROM unnest(ARRAY['content', 'content_fingerprint', 'category', 'revision', 'updated_at']) AS c(column_name)
+       WHERE has_column_privilege(current_user, to_regclass('public.memory_items'), c.column_name, 'UPDATE') IS DISTINCT FROM TRUE
+     )
+        OR EXISTS (
+       SELECT 1 FROM unnest(ARRAY['id', 'user_id', 'origin', 'scope', 'status', 'index_status', 'created_at']) AS c(column_name)
+       WHERE has_column_privilege(current_user, to_regclass('public.memory_items'), c.column_name, 'UPDATE') IS TRUE
+     )
+        OR has_table_privilege(current_user, to_regclass('public.memory_items'), 'UPDATE') IS TRUE
+     UNION ALL
+     SELECT 'memory_suppressions', 'select and insert only'
+     WHERE has_table_privilege(current_user, to_regclass('public.memory_suppressions'), 'SELECT') IS DISTINCT FROM TRUE
+        OR has_table_privilege(current_user, to_regclass('public.memory_suppressions'), 'INSERT') IS DISTINCT FROM TRUE
+        OR has_table_privilege(current_user, to_regclass('public.memory_suppressions'), 'UPDATE') IS TRUE
+        OR has_table_privilege(current_user, to_regclass('public.memory_suppressions'), 'DELETE') IS TRUE
+     UNION ALL
+     SELECT 'memory_create_idempotency', 'select and insert only'
+     WHERE has_table_privilege(current_user, to_regclass('public.memory_create_idempotency'), 'SELECT') IS DISTINCT FROM TRUE
+        OR has_table_privilege(current_user, to_regclass('public.memory_create_idempotency'), 'INSERT') IS DISTINCT FROM TRUE
+        OR has_table_privilege(current_user, to_regclass('public.memory_create_idempotency'), 'UPDATE') IS TRUE
+        OR has_table_privilege(current_user, to_regclass('public.memory_create_idempotency'), 'DELETE') IS TRUE
+     UNION ALL
      SELECT 'chat_generation_usage', p.privilege
      FROM (VALUES ('SELECT'), ('INSERT'), ('UPDATE')) AS p(privilege)
      WHERE has_table_privilege(current_user, to_regclass('public.chat_generation_usage'), p.privilege)

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePort, parseSameSite, loadConfig, DEFAULT_PORT } from '../src/app/config.js';
+import { parsePort, parseSameSite, loadConfig, DEFAULT_PORT, parseMemorySuppressionHmacKey } from '../src/app/config.js';
 
 describe('PORT configuration and fail-fast validation', () => {
   it('keeps web hosting opt-in and rejects malformed configuration', () => {
@@ -71,6 +71,15 @@ describe('PORT configuration and fail-fast validation', () => {
     assert.strictEqual(defaultConfig.nodeEnv, 'development');
     assert.strictEqual(defaultConfig.cookieSecure, false);
     assert.strictEqual(defaultConfig.cookieSameSite, 'lax');
+  });
+
+  it('parses only canonical base64 suppression keys containing 32 random bytes', () => {
+    const value = Buffer.alloc(32, 7).toString('base64');
+    assert.deepEqual(parseMemorySuppressionHmacKey(value), Buffer.alloc(32, 7));
+    assert.deepEqual(loadConfig({ MEMORY_SUPPRESSION_HMAC_KEY: value }).memorySuppressionHmacKey, Buffer.alloc(32, 7));
+    assert.equal(loadConfig({}).memorySuppressionHmacKey, undefined);
+    assert.throws(() => parseMemorySuppressionHmacKey('not-base64'), /canonical base64/);
+    assert.throws(() => parseMemorySuppressionHmacKey(Buffer.alloc(31, 1).toString('base64')), /exactly 32 random bytes/);
   });
 
   it('loadConfig propagates fail-fast validation error from environment', () => {
