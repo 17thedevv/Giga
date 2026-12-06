@@ -1,12 +1,12 @@
 # GIGA MASTER CLOSURE REPORT
 
-Status: **PARTIAL — PROJECT NOT CLOSED**. Last verified 2026-12-06 22:34 Asia/Bangkok.
+Status: **PARTIAL — PROJECT NOT CLOSED**. Last verified 2026-12-07 00:42 Asia/Bangkok.
 
 ## Recovery
 
 [Execution ledger](../engineering/GIGA_MASTER_EXECUTION.md) and [reconstructed instructions](../engineering/GIGA_MASTER_PROMPT.md) are canonical for this continuation. The user confirmed the ledger had never been created. Recovery used live GitHub/Linear, actual Git refs/worktrees and existing evidence; old chat summaries are historical context.
 
-Verified main: `efd9cfd7bfa82bbd7539f8a0ae986a90075ac4f7`. Main contains the merged change-review and Giga Key PRs; their implementation was retained. Project query returned 88 issues without pagination remaining, including 38 outstanding. No official statuses were changed.
+Verified main: `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`. Project query returned 88 issues without pagination remaining: 55 Done, 7 In Progress, 1 In Review, 7 Todo and 18 Backlog. Linear 17T-74 was advanced from Todo to In Progress and linked to PR #68. Other issue states were not changed in this continuation.
 
 ## Delivered milestones
 
@@ -54,3 +54,11 @@ Draft [PR #67](https://github.com/17thedevv/Giga/pull/67) at `5802bb3ac401701431
 ## Final-head CI result
 
 PR #67 at `5802bb3ac4017014317645c2abc815a62be25447` has backend Node 22/PostgreSQL 16, Compose and Git SUCCESS. PR #66 at `6b4d883ea6ca8f09f9ee2087beeeeeea0fbe76d9` has frontend/Compose/Git SUCCESS; backend foundation PR #65 independently passed all its workflows. PR #53 conflict remediation has final-head backend/Compose/Git SUCCESS. Historical pending statements above are superseded. All remain subject to actual human review and applicable acceptance/activation gates. No production writes, main merge or official issue closure occurred. Checkpoint is published in master PR #63; next independent task is snapshot persistence, not reimplementation of validated step history/cancellation/panel work.
+
+## Latest continuation — 2026-12-07 00:42 Asia/Bangkok
+
+GitHub reports PR #65 merged at `fc81a367d7c673227151863cba88be1e6ce8de63`; Codex did not perform that merge. The review-list query returned no submissions, so no reviewer approval is claimed.
+
+17T-74 is implemented in [Draft PR #68](https://github.com/17thedevv/Giga/pull/68), code/test head `39c29d2f33ed08795493d3010e52cf695ed4d762`, base main `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`. Local API PostgreSQL tests pass 725/725 with zero skips; after correcting a stale client fixture, the full web suite passes 502/502 with typecheck, build and production-bundle security. The initial frontend failure is preserved in [17T-74 evidence](17T-74-agent-workspace-snapshots.md). Frontend, Git workflow, backend and Compose CI all pass on that code/test head. PR remains Draft with independent peer/security review pending. No production migration, deployment, provider call, paid resource, live sandbox, or contract freeze occurred.
+
+Latest Linear count is 55 Done and 33 outstanding. The next High-priority Agent task is 17T-78, whose dependencies 17T-76 and 17T-68 are Done. 17T-75, 17T-79 and 17T-88 remain dependent on 17T-74. Proceed with 17T-78 after recording this ledger checkpoint, keeping external-effect execution disabled and API contracts DRAFT. Full project remains PARTIAL.

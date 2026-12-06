@@ -3,7 +3,8 @@
 Issue: [17T-74](https://linear.app/17thedev/issue/17T-74/persist-agent-workspace-snapshots-and-expose-safe-files-rest-api)
 Branch: `feat/17t-74-agent-snapshot-files-api`
 Implementation commit: `e7ef61a1796e8e734db98b8526bd67a40798eb24`
-Base at implementation: `5802bb3ac4017014317645c2abc815a62be25447`, an ancestor of `origin/main` (`7c636de7d70d48b1b589a5b2356b3b62f48b98ba`).
+PR base: `main` at `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`. The original implementation base `5802bb3ac4017014317645c2abc815a62be25447` is an ancestor of main. Merge commit `5c61f5d31a9a430ace0db73bed5bba92403e5705` synchronized the branch with main so the existing frontend contract test could be updated without duplicating it.
+Validated code/test commit and PR head at final CI: `39c29d2f33ed08795493d3010e52cf695ed4d762`.
 Recorded owner: Trà. Intended peer reviewer: Thư (frontend DTO/UX); independent security review remains required. Implementation by Codex is not human review.
 
 ## Delivery
@@ -35,10 +36,19 @@ Additional checks:
 | Web `tsc.cmd --noEmit -p tsconfig.json` | PASS |
 | Focused PostgreSQL workspace files suite | PASS, 8/8, 0 skipped |
 | Final Agent orchestrator suite | PASS, 19/19, 0 skipped |
+| Web focused malformed-page client test | PASS, 8/8 |
+| Full web suite after contract fixture remediation | PASS, 502/502 |
+| Web `npm run typecheck` / `npm run build` / `npm run test:production-security` | PASS |
 | `git diff --check` | PASS |
 
 The workspace-files PostgreSQL coverage includes reload recovery, deterministic pagination, owner scope, stale compare-and-swap and cursors, single-winner concurrent publication, immutable rows/runtime grants, checksum mismatch, binary and invalid UTF-8 handling, and path/size validation. The full API suite also exercises E2B provider and sandbox failure paths with test doubles.
 
+## PR and CI history
+
+Draft [PR #68](https://github.com/17thedevv/Giga/pull/68) targets `main`. Initial PR head `b0d5664b1a1ead648e31722a212eb0d0deb544fe` had successful backend/Compose/Git checks but Frontend CI failed 1/502: an older client-boundary test marked `snapshotRevision: 12` malformed, although this implementation correctly permits positive snapshot revisions. The failure is preserved; the test now uses `snapshotRevision: 0` and commit `39c29d2f33ed08795493d3010e52cf695ed4d762` passes local focused 8/8 and full web 502/502, typecheck, build and bundle-security checks.
+
+On code/test head `39c29d2`, [Frontend CI](https://github.com/17thedevv/Giga/actions/runs/47680454799), [Git workflow CI](https://github.com/17thedevv/Giga/actions/runs/47680454864), [Backend CI](https://github.com/17thedevv/Giga/actions/runs/47680454777) and [Compose smoke](https://github.com/17thedevv/Giga/actions/runs/47680454746) all pass. The PR was Draft and mergeable at that head; no submitted/requested reviewers were observed. Independent peer/security review is still required.
+
 ## Gates and remaining evidence
 
-No production migration, deployment, live E2B sandbox, provider call, browser journey, public Execute enablement, paid resource, or contract freeze was performed. These require separate acceptance evidence and any applicable human GO. GitHub CI and independent human/security review for this branch are pending; do not mark 17T-74 Done or merge based only on local results.
+No production migration, deployment, live E2B sandbox, provider call, browser journey, public Execute enablement, paid resource, or contract freeze was performed. Live isolation and browser acceptance remain unverified. Do not mark 17T-74 Done or merge until exact-head CI and independent human/security review satisfy repository gates.
