@@ -51,4 +51,6 @@ On code/test head `39c29d2`, [Frontend CI](https://github.com/17thedevv/Giga/act
 
 ## Gates and remaining evidence
 
+Backend CI on docs head `9468b2a76789dc30861f53a8178296057f8f5ada` exposed a race in the existing Chat reasoning Stop test. That test polled the database for `streaming`, which can precede the first provider read, then required cancellation of that provider reader. The fixture now waits for the first SSE delta before sending Stop and bounds the HTTP stream wait. The production Chat code is unchanged. API typecheck and the focused `tests/llm/model-reasoning.test.ts` on a dedicated PostgreSQL 18 database passed 14/14 with zero skips. [Initial failing run](https://github.com/17thedevv/Giga/actions/runs/47681303840/attempts/1)
+
 No production migration, deployment, live E2B sandbox, provider call, browser journey, public Execute enablement, paid resource, or contract freeze was performed. Live isolation and browser acceptance remain unverified. Do not mark 17T-74 Done or merge until exact-head CI and independent human/security review satisfy repository gates.

@@ -543,24 +543,29 @@ describe('Provider-agnostic Model Reasoning Capability', () => {
         const port = (server.address() as AddressInfo).port;
         const base = `http://127.0.0.1:${port}/api/v1/conversations/${conversation}`;
 
-        const streamPromise = fetch(`${base}/messages:stream`, {
+        const streamRes = await fetch(`${base}/messages:stream`, {
           method: 'POST',
           headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
           body: JSON.stringify({ content: 'Calculate pi to 1000 digits', reasoningEffort: 'high' }),
+          signal: AbortSignal.timeout(10000),
         });
 
-        // Wait for streaming row in DB
-        let genId: string | undefined;
-        for (let i = 0; i < 50; i++) {
-          const active = await db.pool.query("SELECT id, reasoning_effort FROM chat_generations WHERE conversation_id = $1 AND status = 'streaming'", [conversation]);
-          if (active.rows[0]) {
-            genId = active.rows[0].id;
-            assert.equal(active.rows[0].reasoning_effort, 'high');
-            break;
-          }
-          await new Promise((r) => setTimeout(r, 20));
+        assert.equal(streamRes.status, 200);
+        const reader = streamRes.body!.getReader();
+        const decoder = new TextDecoder();
+        let streamText = '';
+        // A persisted streaming row can precede the provider reader. Observe its first
+        // delta before testing cancellation of an already active provider stream.
+        while (!streamText.includes('event: message.delta')) {
+          const next = await reader.read();
+          assert.equal(next.done, false, 'Expected a provider delta before stopping');
+          streamText += decoder.decode(next.value, { stream: true });
         }
-        assert.ok(genId, 'Generation should enter streaming state');
+        const active = await db.pool.query("SELECT id, reasoning_effort FROM chat_generations WHERE conversation_id = $1 AND status = 'streaming'", [conversation]);
+        const generation = active.rows[0];
+        assert.ok(generation, 'Generation should enter streaming state');
+        assert.equal(generation.reasoning_effort, 'high');
+        const genId = generation.id;
 
         // Cancel generation
         const cancelRes = await fetch(`${base}/generations/${genId}/cancel`, {
@@ -569,9 +574,12 @@ describe('Provider-agnostic Model Reasoning Capability', () => {
         });
         assert.equal(cancelRes.status, 202);
 
-        // Await stream completion
-        const streamRes = await streamPromise;
-        const streamText = await streamRes.text();
+        for (;;) {
+          const next = await reader.read();
+          if (next.done) break;
+          streamText += decoder.decode(next.value, { stream: true });
+        }
+        streamText += decoder.decode();
         assert.match(streamText, /message.stopped/);
         // Provider reader cancellation settles asynchronously after the durable terminal event.
         for (let i = 0; i < 50 && !stopped; i++) await new Promise((resolve) => setTimeout(resolve, 10));
