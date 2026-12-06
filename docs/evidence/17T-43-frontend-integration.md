@@ -40,4 +40,10 @@ The existing full suite emits React `act(...)` warnings in earlier Chat/Auth tes
 
 ## Limits and gates
 
+### V1 freeze stabilization — 2026-12-07
+
+The earlier T58 worktree full suite intermittently failed the Chat finalization assertion (506/507); its isolated Chat file passed. A fresh baseline on this T43 branch passed 504/504, so no production defect or universal reproduction is claimed. The finalization fixture now explicitly waits for stream admission before delivering all three deltas in one controlled React `act` batch. This removes creation/navigation scheduling from the final-answer assertion while retaining the same lossless accumulation and exactly-one-persisted-answer assertions. No runtime code, timeout increase, skipped assertion or API change was introduced.
+
+After this change: focused Chat suite 3/3, full frontend suite 504/504, typecheck, production build (88 modules), production bundle security and diff check passed locally. Existing `act` warnings remain. New commit CI and independent review are still required. Raw JSON runner output is local scratch and is not included in the commit.
+
 This is local deterministic test evidence. It does not claim deployed browser acceptance or replace the separate browser E2E/release gates. Exact-head CI passed at implementation commit `cf8df56a1195654ccaa8c50e2d3f24a087ff3320`: [frontend](https://github.com/17thedevv/Giga/actions/runs/47700219257), [Compose](https://github.com/17thedevv/Giga/actions/runs/47700219146), and [Git conventions](https://github.com/17thedevv/Giga/actions/runs/47700219182). Independent peer review remains pending; keep the PR Draft until review.
