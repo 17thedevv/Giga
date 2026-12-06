@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
 import type pg from 'pg';
 import { createApp } from '../src/app/create-app.js';
 import { createOperationsApp } from '../src/app/operations.js';
+import { AgentQuotaService } from '../src/modules/agent/quota-service.js';
+import { DEFAULT_AGENT_QUOTA_POLICY } from '../src/modules/agent/quota-policy.js';
+import { AgentRepository } from '../src/modules/agent/repository.js';
 import type { AuthService } from '../src/modules/auth/auth-service.js';
 import type { ChatRuntime } from '../src/modules/chat/chat-runtime.js';
 import type { EventSink } from '../src/modules/chat/types.js';
@@ -143,7 +146,7 @@ test('readiness requires both the ACL and Chat context migrations', async () => 
   assert.deepEqual(parameters, [[17, 18, 19, 20, 21, 22, 23, 24]]);
 });
 
-test('real PostgreSQL ops snapshot finds a simulated stuck Agent run while optional Cloud remains disabled', async (t) => {
+test('real PostgreSQL ops snapshot reports stuck queues, expired leases and quota limits without exposing fixture data', async (t) => {
   const db = await createTestDatabase();
   if (db.isMemory) {
     await db.pool.end();
@@ -165,6 +168,7 @@ test('real PostgreSQL ops snapshot finds a simulated stuck Agent run while optio
       },
     } as unknown as pg.Pool;
     const app = createOperationsApp(runtimeRolePool, false);
+    const repository = new AgentRepository(db.pool);
     const ready = await app.request('/ready');
     assert.equal(ready.status, 200);
     const beforeResponse = await app.request('/ops');
@@ -177,15 +181,70 @@ test('real PostgreSQL ops snapshot finds a simulated stuck Agent run while optio
     await db.pool.query('INSERT INTO agent_workspaces (id,owner_id,name) VALUES ($1,$2,$3)', [workspace, user, 'ops fixture']);
     await db.pool.query("INSERT INTO agent_runs (owner_id,workspace_id,task,mode,runtime,model_alias,status,idempotency_key,request_fingerprint,created_at,updated_at) VALUES ($1,$2,'private synthetic prompt','execute','cloud','giga-agent-default','queued',$3,$4,now()-interval '20 minutes',now()-interval '20 minutes')",
       [user, workspace, randomUUID(), 'a'.repeat(64)]);
+
+    const createClaimedFixture = async (task: string) => {
+      const idempotencyKey = randomUUID();
+      const admitted = await repository.enqueueRun(user, {
+        workspaceId: workspace,
+        task,
+        mode: 'execute',
+        runtime: 'cloud',
+        modelId: 'giga-agent-default',
+      }, idempotencyKey, createHash('sha256').update(idempotencyKey).digest('hex'));
+      const workerId = 'ops-fixture-worker-' + randomUUID();
+      const claim = await repository.claimRun(user, admitted.run.id, workerId, 60_000);
+      assert.ok(claim);
+      return {
+        runId: admitted.run.id,
+        leaseToken: claim.leaseToken,
+        workerId,
+        reference: {
+          ownerId: user,
+          workspaceId: workspace,
+          runId: admitted.run.id,
+          attemptNumber: claim.attemptCount,
+        },
+      };
+    };
+
+    const expiredLease = await createClaimedFixture('private expired lease fixture');
+    await db.pool.query(
+      "UPDATE agent_runs SET lease_expires_at = now() - interval '1 second' WHERE id = $1",
+      [expiredLease.runId],
+    );
+
+    const overBudget = await createClaimedFixture('private over-budget fixture');
+    const quotaPolicy = {
+      ...DEFAULT_AGENT_QUOTA_POLICY,
+      execute: { ...DEFAULT_AGENT_QUOTA_POLICY.execute, wallClockMs: 1 },
+    };
+    const quota = new AgentQuotaService(db.pool, quotaPolicy);
+    await quota.reserveExecutionAttempt(overBudget.reference, overBudget.leaseToken);
+    await quota.markAllocationStarted(overBudget.reference, overBudget.leaseToken);
+    await db.pool.query('SELECT pg_sleep(0.02)');
+    await quota.commitAttempt(overBudget.reference, overBudget.leaseToken, 'ops-fixture:over-budget');
+
     const response = await app.request('/ops');
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.agentStuckQueue, before.agentStuckQueue + 1);
+    assert.equal(body.agentExpiredLeases, before.agentExpiredLeases + 1);
+    assert.equal(body.agentQuotaLimits, before.agentQuotaLimits + 1);
     assert.ok(body.databaseBytes > 0);
     assert.ok(body.schemaVersion >= 17);
     assert.equal(body.agentCloud, 'disabled');
     assert.equal(body.chatConfigured, false);
-    assert.ok(!JSON.stringify(body).includes('private synthetic prompt'));
+    const safeSnapshot = JSON.stringify(body);
+    for (const privateFixture of [
+      'private synthetic prompt',
+      'private expired lease fixture',
+      'private over-budget fixture',
+      expiredLease.leaseToken,
+      expiredLease.workerId,
+      overBudget.leaseToken,
+      overBudget.workerId,
+      user,
+    ]) assert.ok(!safeSnapshot.includes(privateFixture));
   } finally {
     try { await db.pool.query('DELETE FROM users WHERE id = $1', [user]); }
     finally { await db.pool.end(); }
