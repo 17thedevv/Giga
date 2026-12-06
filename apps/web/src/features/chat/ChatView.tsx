@@ -125,6 +125,7 @@ export const ChatView: React.FC = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messageLoadRequestIdRef = useRef(0);
   const conversationsLoadRequestIdRef = useRef(0);
+  const conversationPageRequestRef = useRef<object | null>(null);
   const modelsLoadRequestIdRef = useRef(0);
   const skillsLoadRequestIdRef = useRef(0);
 
@@ -144,6 +145,8 @@ export const ChatView: React.FC = () => {
         clearTimeout(stopTimeoutRef.current);
       }
       operationRef.current++;
+      conversationsLoadRequestIdRef.current++;
+      conversationPageRequestRef.current = null;
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
@@ -175,6 +178,8 @@ export const ChatView: React.FC = () => {
   // Load conversations list
   const loadConversations = useCallback(async () => {
     const reqId = ++conversationsLoadRequestIdRef.current;
+    conversationPageRequestRef.current = null;
+    setIsLoadingMoreConversations(false);
     setIsLoading(true);
     setErrorBanner(null);
     try {
@@ -218,8 +223,10 @@ export const ChatView: React.FC = () => {
   }, [mode, conversationId, navigate]);
 
   const loadMoreConversations = useCallback(async () => {
-    if (!nextConversationCursor || isLoadingMoreConversations) return;
+    if (!nextConversationCursor || isLoading || conversationPageRequestRef.current) return;
     const requestId = conversationsLoadRequestIdRef.current;
+    const pageRequest = {};
+    conversationPageRequestRef.current = pageRequest;
     setIsLoadingMoreConversations(true);
     try {
       const res = mode === 'real'
@@ -228,15 +235,24 @@ export const ChatView: React.FC = () => {
       if (conversationsLoadRequestIdRef.current !== requestId) return;
       setConversations((previous) => {
         const known = new Set(previous.map((item) => item.id));
-        return [...previous, ...res.items.filter((item) => !known.has(item.id))];
+        const additions = res.items.filter((item) => {
+          if (known.has(item.id)) return false;
+          known.add(item.id);
+          return true;
+        });
+        return [...previous, ...additions];
       });
       setNextConversationCursor(res.nextCursor);
     } catch (err) {
+      if (conversationsLoadRequestIdRef.current !== requestId) return;
       setErrorBanner(describeChatError(err));
     } finally {
-      setIsLoadingMoreConversations(false);
+      if (conversationPageRequestRef.current === pageRequest) {
+        conversationPageRequestRef.current = null;
+        setIsLoadingMoreConversations(false);
+      }
     }
-  }, [mode, nextConversationCursor, isLoadingMoreConversations]);
+  }, [mode, nextConversationCursor, isLoading]);
 
   useEffect(() => {
     loadConversations();

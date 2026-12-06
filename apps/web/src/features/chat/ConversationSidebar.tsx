@@ -96,7 +96,8 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
         </Button>
       </div>
 
-      <div className="g-history-search"><input aria-label="Search conversations" placeholder="Search conversations" value={search} onChange={event => setSearch(event.target.value)} /></div>
+      <div className="g-history-search"><input aria-label="Search conversations" aria-describedby="conversation-search-scope" placeholder="Search loaded conversations" value={search} onChange={event => setSearch(event.target.value)} /></div>
+      <p id="conversation-search-scope" className="g-history-no-results">Searches loaded conversations only.</p>
       <p className="g-history-label">YOUR CONVERSATIONS</p>
       {/* List Area */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '8px' }}>
