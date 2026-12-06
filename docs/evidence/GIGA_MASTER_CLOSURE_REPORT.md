@@ -54,3 +54,14 @@ Draft [PR #67](https://github.com/17thedevv/Giga/pull/67) at `5802bb3ac401701431
 ## Final-head CI result
 
 PR #67 at `5802bb3ac4017014317645c2abc815a62be25447` has backend Node 22/PostgreSQL 16, Compose and Git SUCCESS. PR #66 at `6b4d883ea6ca8f09f9ee2087beeeeeea0fbe76d9` has frontend/Compose/Git SUCCESS; backend foundation PR #65 independently passed all its workflows. PR #53 conflict remediation has final-head backend/Compose/Git SUCCESS. Historical pending statements above are superseded. All remain subject to actual human review and applicable acceptance/activation gates. No production writes, main merge or official issue closure occurred. Checkpoint is published in master PR #63; next independent task is snapshot persistence, not reimplementation of validated step history/cancellation/panel work.
+
+## Snapshot and approval candidates — 2026-12-07
+
+Draft [PR #68](https://github.com/17thedevv/Giga/pull/68) now points to `02c63d8734ba99ec8bb6acd8a01f3c4ca6c68b35`. The docs head `9468b2a76789dc30861f53a8178296057f8f5ada` exposed a race in the existing Chat Stop test. The fixture now waits for the first provider delta before sending Stop. API typecheck and the focused PostgreSQL suite passed 14/14 with zero skips. GitHub [backend](https://github.com/17thedevv/Giga/actions/runs/47685709041), [frontend](https://github.com/17thedevv/Giga/actions/runs/47685709025) and [Git workflow](https://github.com/17thedevv/Giga/actions/runs/47685709060) passed. [Compose](https://github.com/17thedevv/Giga/actions/runs/47685709137) is pending at this checkpoint. No review submission was observed. Linear 17T-74 remains In Progress.
+
+Project remains PARTIAL. The bounded approval candidate for 17T-78 is committed at `43bf3e3e06e35c1f77ccdb9993c58a45016f8ee2`. Local PostgreSQL verifies decision and cancellation behavior. Full API regression, PR review and contract approval remain open at this checkpoint. Public Cloud Execute and external approval discovery remain disabled.
+### Delivery update
+
+Final [Compose smoke](https://github.com/17thedevv/Giga/actions/runs/47685709137) on PR #68 also passed. All four workflows passed at `02c63d8734ba99ec8bb6acd8a01f3c4ca6c68b35`. The Draft remains subject to peer and security review.
+
+Draft [PR #69](https://github.com/17thedevv/Giga/pull/69) publishes the 17T-78 implementation and [evidence](https://github.com/17thedevv/Giga/blob/feat/17t-78-agent-approvals/docs/evidence/17T-78-bounded-agent-approvals.md) at `8cf7f0a66949e7a1402ff57b200d8191df9c4c3e`. The final fresh PostgreSQL 18 run passed 726/726, zero skips. API typecheck/build, web typecheck and local Git workflow checks passed. Linear contains the PR and evidence links and remains In Progress. GitHub CI and independent peer/security review are pending.
