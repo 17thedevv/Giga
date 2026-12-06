@@ -250,3 +250,35 @@ The T87 worktree was clean and 22 commits behind verified `origin/main` `7c636de
 Draft [PR #75](https://github.com/17thedevv/Giga/pull/75) targets `main`, current exact head `77a0e3b727c77a5afc5a24fba550e36afee96a3b`, base `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`; changed paths are the observability integration test and T87 evidence. On tested source head `e81b3eec7b22d5ad34f28270e996d334173d1110`, [Backend CI](https://github.com/17thedevv/Giga/actions/runs/47702571984) passed 715 tests with 0 failures and 0 skips using PostgreSQL 16; [Compose smoke](https://github.com/17thedevv/Giga/actions/runs/47702572118) and [Git workflow](https://github.com/17thedevv/Giga/actions/runs/47702572038) passed. The subsequent evidence-only head `77a0e3b727c77a5afc5a24fba550e36afee96a3b` also passed [Backend CI](https://github.com/17thedevv/Giga/actions/runs/47703343180), [Compose smoke](https://github.com/17thedevv/Giga/actions/runs/47703343219), and [Git workflow](https://github.com/17thedevv/Giga/actions/runs/47703343185). No submitted review is present. Local API typecheck/build and six non-PostgreSQL observability tests passed. The new database-backed test skipped locally because `TEST_DATABASE_URL` is absent; the full local API suite reported 576 pass, 27 fail and 34 skipped, including suites that require dedicated PostgreSQL and one pg-mem duplicate-index migration case. CI confirms the fixture passed against real PostgreSQL.
 
 17T-87 stays In Progress and the project remains PARTIAL. The local lease/quota observability milestone now has passing PostgreSQL CI; independent review is still pending. Continue with the unblocked latency/retry metric gap on this issue. Keep audit/reporting design, operator retry/kill, live billing, Cloud, production and merge gates open.
+
+## Verified continuation checkpoint — 2026-12-07 05:06 Asia/Bangkok
+
+### Source and worktrees
+
+- Latest fetched `origin/main`: `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`.
+- Primary checkout: branch `feat/17t-80-agent-llm-decider`, HEAD `cbfc2330b904ab427271268f08048c9355926458`; six pre-existing user edits in `ApiModeContext.tsx`, `router.tsx`, `AuthGuard.tsx`, `LoginView.tsx`, `mock-adapter.ts`, and `auth-guard.test.tsx` remain untouched.
+- 17T-60 worktree `.cache/17t-60-account-settings`: branch `feat/17t-60-account-settings-shell`, final HEAD `4c1dce934bab58188ad3e8de31104a4d797f6dd3`; PR #62 is mergeable after merging current main and resolving the single CSS conflict. Worktree is clean and pushed.
+- 17T-87 worktree `.cache/17t-87-operations-remediation`: branch `feat/17t-87-backend-operations`, HEAD `1074b69940e683a85d4ac8e055892064929f472c`, clean and pushed.
+- Master-doc worktree `.cache/giga-master-execution`: branch `docs/17t-7-master-execution-bootstrap`, pre-checkpoint HEAD `52fbee2aee74d230436ab1159cead7af1198582a`, clean before this update.
+
+### Linear inventory and current acceptance
+
+The project query returned 88 issues: 54 Done, 13 In Progress, 1 In Review, 4 Todo and 16 Backlog. No issue transition is inferred from a merged PR or green CI.
+
+17T-87 is In Progress. Its latest PR #75 head `1074b69940e683a85d4ac8e055892064929f472c` passes Node 22/PostgreSQL 16 Backend CI (715/715, zero skips), Compose smoke and Git workflow. The PR adds aggregate queue/tool p95, samples and retry count plus PostgreSQL coverage and privacy assertions. Durable audit/retention and operator retry/kill design are still outstanding; live billing evidence remains human/cost gated. Local full API tests are not PostgreSQL proof.
+
+17T-60 is In Progress. Its existing Settings work was retained; `origin/main` `7c636de` was merged into the branch without rewriting history. The one conflict in `apps/web/src/styles/workspace.css` was resolved by retaining both the Settings styles and Agent verification styles. Local verification on that source tree passed: 30 frontend files / 525 tests, typecheck, production build (93 modules), production bundle security, and diff check. Final documentation head is `4c1dce9`; PR #62 Frontend CI run `47707577500`, Compose `47707577477`, and Git workflow `47707577655` all passed. PR remains Draft with no submitted review. Exact-size browser and deployed Real-mode acceptance remain open.
+
+17T-94 is In Review with no submitted review. PR #61 is open/non-Draft and GitHub reports mergeable; exact head `d1e920ab7160dfedb2c41b8b031757e8a7cb56f0` has prior Backend, Compose and Git CI success. Comparison to current main shows the branch diverged, 3 commits ahead and 46 behind; do not claim approval or merge. Reviewer gate remains.
+
+PRs #68–#72 are all open Drafts with zero submitted reviews. Their current heads remain #68 `02c63d8`, #69 `8cf7f0a`, #70 `3b57b90`, #71 `9b4e94d`, and #72 `c0c71f0`; exact-head Backend/Frontend/Compose/Git checks are green as applicable. #68/17T-74's direct Linear prerequisites 17T-68 and 17T-71 are Done, but 17T-74 still awaits PR review. #69/17T-78 still requires human/contract review. #71/17T-81 remains DRAFT API work with no review; the separate worker/index tasks remain downstream.
+
+### Migration compatibility gate
+
+Current proposed migrations are sequential: PR #68/17T-74 adds 025, PR #69/17T-78 adds 026, and PR #71/17T-81 adds 027–029. Pairwise read-only `git merge-tree` simulations found real conflicts when combining these independent branches: #68+#69 in `migrate.ts`, runtime privileges, Agent repository, cancellation/observability tests and DRAFT Agent contract; #68+#71 also conflicts in app composition, DB test helper and related shared files; #69+#71 conflict in migration registry, runtime privileges and observability tests. Do not merge these branches together or resolve them silently. Preserve migration order and integrate one reviewed PR at a time, reconciling and rerunning tests on each exact head.
+
+### Next executable action
+
+17T-75 is High priority but blocked by 17T-74. 17T-57 is High priority with its direct UI prerequisites 17T-55 and 17T-53 Done. Existing Agent run UI already contains artifact metadata fixtures and a basic Artifacts tab, so do not recreate it. Audit the current implementation against 17T-57 and continue only missing Demo-safe UI/tests; Real mode must stay explicitly unavailable until the 17T-75 API is shipped and reviewed. Keep the PR Draft. 17T-65 remains blocked by 17T-60, 17T-61, 17T-43 and the completed-Agent-flow dependencies.
+
+Human peer/security review, API DRAFT status, production/deployment, paid/live provider, sandbox GO and merge gates remain unchanged. No production action or Linear closure was performed.
