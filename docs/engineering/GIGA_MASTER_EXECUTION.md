@@ -351,3 +351,9 @@ This entry supersedes earlier SSH-timeout and generic deployment-approval blocke
 - Public target remains https://gigachat.44b7bb0c.sslip.io/ . Prior HTTP 200 is evidence of the OLD application, not a V1 deployment. No application replacement performed at this milestone.
 
 Next executable work: finish Real-only production paths under 17T-95 / PR #78, run final integration verification and obtain actual review. Prepare one consolidated migration approval package with exact 020–024 impact, backup and rollback before any production migration. Final release SHA remains unassigned. Browser acceptance and independent review remain open. Preserve all six original primary-checkout edits.
+
+## 17T-95 data-path milestone — 2026-12-07 06:44 Asia/Bangkok
+
+PR #78 now at `a63a6cb40f1ed6e8fb4c18dcd15d0b576c6e7e96` (`refactor/17t-95-real-api-only`, stacked on Settings #62). Auth/Login, Settings, Skills and Personalization use the real client; Layout toggles and fake session label removed. Full web suite 530/530, focused Settings/data 53/53, Skills 13/13, typecheck/build/bundle-security/diff passed. Three obsolete source-switching tests replaced by four real-data failure/staleness regressions. Exact-head CI has not yet been checked for this new commit. Previous auth head `5898671` had all three applicable CI workflows successful, with zero review submissions. No merge or deployment claimed.
+
+Next action: remove Chat/Agent production fixture paths and App API-mode plumbing, relocate test fixtures, clean only identified legacy storage keys, strengthen bundle checks and verify final integrated candidate. Browser matrix and independent review remain open. Production migrations 001–019 remain unchanged; 020–024 approval package still required before starting a newer API. Backup restore evidence above remains valid but must be refreshed if stale at actual deployment.
