@@ -791,6 +791,12 @@ export const AgentRealRunView: React.FC = () => {
             </div>
           </dl>
           {workspaceError && <p data-testid="run-workspace-warning" style={{ color: 'var(--giga-text-secondary, #94A3B8)' }}>{workspaceError}</p>}
+          {['queued', 'running', 'awaiting_approval', 'applying'].includes(run.status) && (
+            <p data-testid="real-stop-unavailable">Stop is unavailable for Real runs.</p>
+          )}
+          {run.status === 'awaiting_approval' && (
+            <p data-testid="real-approval-unavailable">Approval controls are unavailable for Real runs.</p>
+          )}
           {run.error && (
             <div data-testid="real-run-notice" style={{ marginTop: 16 }}>
               <Alert type="error" title={run.error.code} message={run.error.message} />
