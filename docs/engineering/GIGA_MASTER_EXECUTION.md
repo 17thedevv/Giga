@@ -433,3 +433,9 @@ This entry supersedes the historical deployment blockers above. Latest read-only
 Evidence: [limited deployment and academic package](../evidence/17T-67/v1-deployment/ACADEMIC_SUBMISSION_EVIDENCE.md); [rollout packet](../evidence/GIGA_V1_DIGITALOCEAN_ROLLOUT.md); [private package evidence index](https://github.com/17thedevv/Giga/pull/81).
 
 Next executable action: push the PII-free evidence/ledger update on the existing `docs/17t-67-v1-deployment-evidence` branch, update Draft PR #81, and verify CI on its exact new head. Keep the PR Draft; do not claim broader 17T-67 completion or merge without the applicable workflow/review decision.
+
+### PR #81 documentation exact-head CI — 2026-12-07 13:41 Asia/Bangkok
+
+Commit `79e6dd814709fefd80978d2837f56b2df3f27798` is pushed to Draft PR #81. Its Git Workflow validation run `47765625106` completed successfully. This documentation-only change did not modify application code, so backend/frontend test suites were not rerun. The PR remains Draft and mergeable; no review submission or 17T-67 closure is claimed. The refreshed private ZIP hash is recorded above.
+
+Next action: continue only the outstanding 17T-67 acceptance/review work when its inputs are available; keep the academic demo synthetic-only and observe the approved expiry and backup-retention dates.
