@@ -119,9 +119,10 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
     await viewport(1440, 900);
     await send('Page.navigate', { url: base + route });
     await waitFor(loginReady, 'protected deep link redirects to login');
-    assert.equal(await evaluate('localStorage.getItem("giga_api_mode")'), 'real', 'Built application defaults to real API');
+    assert.equal(await evaluate('localStorage.getItem("giga_api_mode")'), null, 'Built application removes the retired API selector');
+    assert.equal(await evaluate('!!' + query('.g-mode')), false, 'Built application has no API source switch');
     assert.equal(await evaluate(sessionStatus), 401, 'Protected route starts with no session');
-    checks.push('real-mode default', 'protected deep link');
+    checks.push('real-only startup', 'protected deep link');
 
     if (fixtureChat) {
       await click(buttonText('Create account'), 'registration form opens');
@@ -320,12 +321,17 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
     }
 
     if (cloudDemo) {
-      assert.equal(await evaluate('!!' + query('button[aria-label="Coding Agent Workspace"]')), false, 'Cloud Demo hides Agent navigation');
+      assert.equal(await evaluate('!!' + query('button[aria-label="Coding Agent Workspace"]')), true, 'Authenticated Agent control-plane navigation is available');
       await evaluate('localStorage.setItem("giga_api_mode", "mock")');
-      await goto('/agent/runs/' + randomUUID(), 'document.body.textContent.includes("GigaAgent is unavailable")', 'Cloud Demo blocks a direct Agent deep link');
-      assert.equal(await evaluate('!!' + query('.g-mode')), false, 'Cloud Demo cannot switch to synthetic fixtures');
-      assert.equal(await evaluate('localStorage.getItem("giga_api_mode")'), 'real', 'Cloud Demo replaces a previously stored fixture preference');
-      checks.push('Cloud Demo Agent and mock-mode gates');
+      await goto('/agent/runs/' + randomUUID(), '!!' + test('agent-run-not-found'), 'Unknown Agent deep link shows the authoritative API failure');
+      assert.equal(await evaluate('!!' + query('.g-mode')), false, 'Agent cannot switch to synthetic fixtures');
+      assert.equal(await evaluate('localStorage.getItem("giga_api_mode")'), null, 'A retired fixture preference is removed on reload');
+      const capabilities = await evaluate('(await (await fetch("/api/v1/agent/capabilities", { cache: "no-store" })).json()).capabilities');
+      assert.equal(capabilities.runExecution.available, false, 'Cloud run execution stays unavailable');
+      assert.equal(capabilities.execute.available, false, 'Execute stays unavailable');
+      assert.equal(capabilities.cloudRuntime.available, false, 'No live sandbox runtime is enabled');
+      assert.equal(await evaluate('document.body.textContent.includes("React Task Manager")'), false, 'Unknown run does not substitute a workspace fixture');
+      checks.push('real Agent deep link', 'retired selector cleanup', 'Cloud Execute capability gates');
     }
 
     const account = query('button[aria-label="Account menu"]');
