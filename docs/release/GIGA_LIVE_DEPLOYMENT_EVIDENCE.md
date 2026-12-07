@@ -1,5 +1,19 @@
 # Giga live deployment evidence
 
+## Current verified deployment — 2026-12-07
+
+**DEPLOYED, limited public academic demo.** Public opened2026-12-07T05:00:04Z at https://gigachat.44b7bb0c.sslip.io/ . Source `da900072fa84ecf977ecbaa6acaa9fe805551203` (squash PR#80), image `sha256:064e9e32d18af037ba4eb22d8a67266f64cd48dfab7e9e759329cc414da830d6`, matching OCI revision. Existing Droplet624799043, sgp1; API/Nginx/PostgreSQL healthy, migrations001–024. No025+, no new resources or live Agent execution. Self-managed storage is authorized only for synthetic-data academic use through2026-12-14T05:00Z.
+
+Exact final-main CI: Backend47750808135 **715/715**, zero skips/failures; Frontend47750807974 **526/526 across38files**; Compose47750807972 PASS; final PR Git47750275820/47750534175 PASS. API/web npm installs reported0 known vulnerabilities. Actual public-origin auth/cookie/CSRF/account-isolation/logout, persistence through API restart, Settings/Skills/Personalization and Agent capability gates verified.11 actual desktop/mobile screenshots are linked in the [single rollout/approval receipt](../evidence/GIGA_V1_DIGITALOCEAN_ROLLOUT.md). True browser zoom remains unverified.
+
+Pre-cutover encrypted off-host backup/disposable restore19 and target-restricted retained-copy old-image API rehearsal PASS. Post-deploy encrypted archive/restore24 PASS. Original database retained; no destructive DB restore or trigger bypass. The packet corrects an ineffective DB_NAME-only rollback instruction and records the tested compatibility-bootstrap hash.
+
+Platform budget is **uninitialized**, provider-attempt rows0. Actual negative request produces SSE `DEMO_PROVIDER_BUDGET_UNAVAILABLE` and no model deltas/completion. Safe BYOK configuration retained; live platform/BYOK calls were not performed. This is not full GigaChat/live-AI or Full-Agent acceptance. Release review used the explicit owner-authorized emergency exception, not independent human approval. Host service cutoff and verified-retirement tasks use the approved expiry; keep encrypted archives through2027-01-31T16:59Z.
+
+## Historical preflight record — 2026-11-30
+
+The following original preflight describes its own earlier checkpoint, not the current deployed state.
+
 **As of:** 2026-11-30 (Asia/Bangkok)
 **Classification:** **NOT READY — BLOCKERS REMAIN**
 **Branch:** `build/17t-12-release-closure`
