@@ -1,6 +1,6 @@
 import { realApiClient } from '../src/lib/api/client.js';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ApiModeProvider } from './fixtures/ApiModeContext.js';
 import { AuthProvider } from '../src/app/context/AuthContext.js';
 import { RouterProvider } from '../src/app/router.js';
@@ -33,13 +33,21 @@ describe('Chat Stream Finalization Regression Tests', () => {
   });
 
   it('accumulates multiple chunks and persists exactly one finalized assistant message in conversation history', async () => {
-    // Mock simulateChatStream to emit 3 distinct chunks rapidly and finish
+    // Admit the stream first, then deliver all deltas in one controlled batch.
+    // Conversation creation/navigation is asynchronous; it must not consume the
+    // final-answer assertion's timeout on a busy full-suite worker.
+    let deliverResponse: (() => void) | undefined;
     const simulateSpy = vi.spyOn(mockDataAdapter, 'simulateChatStream').mockImplementation(
       async (_prompt, onChunk, onComplete) => {
-        onChunk('Chunk 1: Hello. ');
-        onChunk('Chunk 2: This is Giga. ');
-        onChunk('Chunk 3: Response complete.');
-        onComplete();
+        await new Promise<void>((resolve) => {
+          deliverResponse = () => {
+            onChunk('Chunk 1: Hello. ');
+            onChunk('Chunk 2: This is Giga. ');
+            onChunk('Chunk 3: Response complete.');
+            onComplete();
+            resolve();
+          };
+        });
       }
     );
 
@@ -69,6 +77,9 @@ describe('Chat Stream Finalization Regression Tests', () => {
     await waitFor(() => {
       expect(screen.getByText('Test streaming accumulator')).toBeDefined();
     });
+
+    await waitFor(() => expect(deliverResponse).toBeDefined());
+    await act(async () => { deliverResponse!(); });
 
     // Assistant response must be finalized and persisted in history
     await waitFor(() => {
