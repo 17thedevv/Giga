@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import type { ApiMode } from '../../lib/api/types.js';
-import { cloudDemo } from '../release-config.js';
+export type ApiMode = 'real' | 'mock';
+import { cloudDemo } from '../../src/app/release-config.js';
 
 interface ApiModeContextType {
   mode: ApiMode;

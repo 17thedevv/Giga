@@ -206,7 +206,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (!isUsageOpActive(opId)) return;
       const usage = projectChatUsageResponse(raw);
       if (!usage) throw new ApiException(502, 'INVALID_USAGE_RESPONSE', 'The server returned malformed Giga Key usage metadata.');
-      setUsageState({ kind: 'ready', usage, isDemo: false });
+      setUsageState({ kind: 'ready', usage });
     } catch (err: unknown) {
       if (!isUsageOpActive(opId)) return;
       setUsageState({ kind: 'error', error: classifySettingsApiError(err, 'Unable to load Giga Key usage metadata.') });
@@ -770,8 +770,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     />
                     <GigaKeyUsageCard
                       state={usageState}
-                      activeMode={preference.mode}
-                      credentialStatus={credential?.status ?? null}
                       onRefresh={() => void loadUsage()}
                       onRequireLogin={() => requireLogin(path)}
                     />

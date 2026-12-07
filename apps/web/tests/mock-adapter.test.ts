@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { MockDataAdapter } from '../src/lib/api/mock-adapter.js';
+import { MockDataAdapter } from './fixtures/mock-adapter.js';
 
 describe('MockDataAdapter', () => {
   let adapter: MockDataAdapter;

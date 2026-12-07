@@ -1,14 +1,14 @@
-import { buildDemoChatUsageFixture } from '../src/features/settings/chat-usage-model.js';
+import { buildDemoChatUsageFixture } from './fixtures/chat-usage.js';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { SettingsView } from '../src/features/settings/SettingsView.js';
 import { Layout } from '../src/app/Layout.js';
-import { ApiModeProvider } from '../src/app/context/ApiModeContext.js';
+import { ApiModeProvider } from './fixtures/ApiModeContext.js';
 import { ThemeProvider } from '../src/app/context/ThemeContext.js';
 import { AuthProvider } from '../src/app/context/AuthContext.js';
 import { RouterProvider } from '../src/app/router.js';
-import { mockDataAdapter, MOCK_USER } from '../src/lib/api/mock-adapter.js';
+import { mockDataAdapter, MOCK_USER } from './fixtures/mock-adapter.js';
 import { realApiClient, ApiException } from '../src/lib/api/client.js';
 
 function renderWithProviders(ui: React.ReactElement, initialPath = '/settings', mode: 'mock' | 'real' = 'mock') {

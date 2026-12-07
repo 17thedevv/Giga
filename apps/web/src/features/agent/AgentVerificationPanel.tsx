@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentRun, AgentStepHistory } from '../../lib/api/agent-contract.js';
 import type { PublicAgentRunEvent } from '../../lib/api/agent-events.js';
-import type { AgentRunDetail } from './workspace-fixtures.js';
+import type { AgentRunDetail } from './agent-presentation-types.js';
 import {
   buildVerificationEvidenceModel,
   formatStepDuration,

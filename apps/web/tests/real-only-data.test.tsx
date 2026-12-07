@@ -5,8 +5,8 @@ import { PersonalizationView } from '../src/features/skills/PersonalizationView.
 import { SettingsView } from '../src/features/settings/SettingsView.js';
 import { RouterProvider } from '../src/app/router.js';
 import { realApiClient, ApiException } from '../src/lib/api/client.js';
-import { buildDemoChatUsageFixture } from '../src/features/settings/chat-usage-model.js';
-import { mockDataAdapter } from '../src/lib/api/mock-adapter.js';
+import { buildDemoChatUsageFixture } from './fixtures/chat-usage.js';
+import { mockDataAdapter } from './fixtures/mock-adapter.js';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

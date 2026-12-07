@@ -1,4 +1,4 @@
-import { buildDemoChatUsageFixture } from '../src/features/settings/chat-usage-model.js';
+import { buildDemoChatUsageFixture } from './fixtures/chat-usage.js';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
@@ -13,11 +13,11 @@ import {
 import { SessionExpiredModal } from '../src/features/auth/SessionExpiredModal.js';
 import { AppRoutes } from '../src/app/App.js';
 import { Layout } from '../src/app/Layout.js';
-import { ApiModeProvider } from '../src/app/context/ApiModeContext.js';
+import { ApiModeProvider } from './fixtures/ApiModeContext.js';
 import { AuthProvider } from '../src/app/context/AuthContext.js';
 import { RouterProvider, useRouter } from '../src/app/router.js';
 import { ThemeProvider } from '../src/app/context/ThemeContext.js';
-import { mockDataAdapter } from '../src/lib/api/mock-adapter.js';
+import { mockDataAdapter } from './fixtures/mock-adapter.js';
 import { realApiClient, ApiException, advanceSessionGeneration } from '../src/lib/api/client.js';
 import type { User, ProviderCredential } from '../src/lib/api/types.js';
 
@@ -260,7 +260,7 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
       const historyRequest = new Promise<HistoryResponse>(resolve => {
         resolveHistory = resolve;
       });
-      const listSpy = vi.spyOn(mockDataAdapter, 'listConversations').mockReturnValue(historyRequest);
+      const listSpy = vi.spyOn(realApiClient, 'listConversations').mockReturnValue(historyRequest);
       const LeaveChat = () => {
         const { navigate } = useRouter();
         return <button onClick={() => navigate('/settings?section=account')}>Open account settings</button>;

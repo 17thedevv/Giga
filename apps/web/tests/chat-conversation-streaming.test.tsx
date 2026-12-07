@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { ApiModeProvider } from '../src/app/context/ApiModeContext.js';
+import { ApiModeProvider } from './fixtures/ApiModeContext.js';
 import { AuthProvider } from '../src/app/context/AuthContext.js';
 import { RouterProvider } from '../src/app/router.js';
 import { ChatView } from '../src/features/chat/ChatView.js';
 import { realApiClient, ApiException } from '../src/lib/api/client.js';
-import { mockDataAdapter } from '../src/lib/api/mock-adapter.js';
+import { mockDataAdapter } from './fixtures/mock-adapter.js';
 import {
   SseStreamParser,
   validateChatStreamEvent,
@@ -1460,7 +1460,7 @@ describe('17T-33 — GigaChat Conversation & Streaming UI Tests', () => {
       expect(screen.queryByText(/Conversation A history unavailable/i)).toBeNull();
     });
 
-    it('fencing stale history: works identically in mock mode when navigating between conversations', async () => {
+    it('fencing stale history: rejects delayed API history when navigating between conversations', async () => {
       const convA: Conversation = {
         id: 'conv_a',
         title: 'Conversation A',
@@ -1474,7 +1474,7 @@ describe('17T-33 — GigaChat Conversation & Streaming UI Tests', () => {
         updatedAt: new Date().toISOString(),
       };
 
-      vi.spyOn(mockDataAdapter, 'listConversations').mockResolvedValue({
+      vi.spyOn(realApiClient, 'listConversations').mockResolvedValue({
         items: [convA, convB],
         nextCursor: null,
       });
@@ -1497,7 +1497,7 @@ describe('17T-33 — GigaChat Conversation & Streaming UI Tests', () => {
       const resolveMockRef = {
         current: null as ((val: { conversation: Conversation; messages: Message[] }) => void) | null,
       };
-      vi.spyOn(mockDataAdapter, 'getConversation').mockImplementation(async (id: string) => {
+      vi.spyOn(realApiClient, 'getConversation').mockImplementation(async (id: string) => {
         if (id === 'conv_a') {
           return new Promise<{ conversation: Conversation; messages: Message[] }>((resolve) => {
             resolveMockRef.current = resolve;
@@ -1510,7 +1510,7 @@ describe('17T-33 — GigaChat Conversation & Streaming UI Tests', () => {
       });
 
       render(
-        <ApiModeProvider initialMode="mock">
+        <ApiModeProvider initialMode="real">
           <AuthProvider>
             <RouterProvider initialPath="/chat/conv_a">
               <ChatView />
@@ -1866,7 +1866,7 @@ describe('17T-33 — GigaChat Conversation & Streaming UI Tests', () => {
       });
     });
 
-    it('resets stream and aborts signal when switching mode while stream is running', async () => {
+    it('aborts the active stream when the Chat view unmounts', async () => {
       let aborted = false;
       vi.spyOn(realApiClient, 'listConversations').mockResolvedValue({
         items: [

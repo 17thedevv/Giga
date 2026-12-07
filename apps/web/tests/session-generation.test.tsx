@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { ApiModeProvider, useApiMode } from '../src/app/context/ApiModeContext.js';
+import { ApiModeProvider, useApiMode } from './fixtures/ApiModeContext.js';
 import { AuthProvider, useAuth } from '../src/app/context/AuthContext.js';
 import {
   getSessionGeneration,

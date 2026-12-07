@@ -26,10 +26,10 @@ import type {
   ChatCredentialPreference,
   SaveCredentialDto,
   SetCredentialPreferenceDto,
-} from './types.js';
-import { ApiException } from './client.js';
-import { readAgentCapabilities, type AgentCapabilities } from './agent-contract.js';
-import agentContractFixture from '../../../../../packages/contracts/fixtures/agent.json';
+} from '../../src/lib/api/types.js';
+import { ApiException } from '../../src/lib/api/client.js';
+import { readAgentCapabilities, type AgentCapabilities } from '../../src/lib/api/agent-contract.js';
+import agentContractFixture from '../../../../packages/contracts/fixtures/agent.json';
 
 export const MOCK_AUTH_STORAGE_KEY = 'giga_mock_auth_active';
 
@@ -164,7 +164,7 @@ export const MOCK_PROPOSAL: ChangeProposal = {
 +++ b/apps/api/tests/db.test.ts
 @@ -0,0 +1,12 @@
 +import { describe, it, expect } from 'vitest';
-+import { createDbClient } from '../src/db/client';
++import { createDbClient } from '../../src/lib/src/db/client.js';
 +
 +describe('createDbClient', () => {
 +  it('should initialize pool with 30s idle timeout', () => {

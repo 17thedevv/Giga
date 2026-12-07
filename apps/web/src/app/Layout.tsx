@@ -6,7 +6,6 @@ import { GigaLogo } from '../components/GigaLogo.js';
 import { ChatIcon, AgentIcon, WorkflowIcon, SettingsIcon, MenuIcon, XIcon, SunIcon, MoonIcon } from '../components/Icons.js';
 import { Button } from '../components/Button.js';
 import { Modal } from '../components/Modal.js';
-import { cloudDemo } from './release-config.js';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { path, navigate } = useRouter();
@@ -21,7 +20,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [signingOutState, setSigningOutState] = useState(false);
   const items = [
     { path: '/chat', label: 'AI Chat', icon: ChatIcon },
-    ...(!cloudDemo ? [{ path: '/agent', label: 'Coding Agent Workspace', icon: AgentIcon }] : []),
+    { path: '/agent', label: 'Coding Agent Workspace', icon: AgentIcon },
     { path: '/skills', label: 'Skills & Personalization', icon: WorkflowIcon, test: 'nav-skills' },
     { path: '/settings', label: 'Settings & AI Providers', icon: SettingsIcon, test: 'nav-settings' },
   ];

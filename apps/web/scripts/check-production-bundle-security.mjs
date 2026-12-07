@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url';
 
 const forbiddenPatterns = [
   { name: 'mock adapter debug global', pattern: /__mockDataAdapter/ },
+  { name: 'retired API source selector', pattern: /useApiMode|ApiModeProvider|Switch Mode \(Current:/ },
+  { name: 'fixture authentication identity', pattern: /trangthu@demo\.giga\.dev|usr_9b1c7a82-4f32-4e58-9a67-8c3b7a5d1092/ },
+  { name: 'fixture workspace data', pattern: /ws-react-task-manager|run-golden-react|ws-csv-analytics/ },
+  { name: 'fixture mode UI', pattern: /DEMO \/ MOCK MODE|Demo Mock Session|Cloud Workspace \(Demo Simulation\)|usage-demo-badge|Mock \/ Demo/ },
   { name: 'Google API key pattern', pattern: /AIza[0-9A-Za-z_-]{30,}/ },
   { name: 'GitHub token pattern', pattern: /gh[pousr]_[A-Za-z0-9_]{20,}/ },
   { name: 'OpenAI key pattern', pattern: /sk-(?:proj-)?[A-Za-z0-9_-]{20,}/ },

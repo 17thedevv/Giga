@@ -5,7 +5,7 @@ import { SkillsView } from '../src/features/skills/SkillsView.js';
 import { PersonalizationView } from '../src/features/skills/PersonalizationView.js';
 import { realApiClient } from '../src/lib/api/client.js';
 import { ThemeProvider } from '../src/app/context/ThemeContext.js';
-import { mockDataAdapter } from '../src/lib/api/mock-adapter.js';
+import { mockDataAdapter } from './fixtures/mock-adapter.js';
 
 function renderWithProviders(ui: React.ReactElement) {
   return render(

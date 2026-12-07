@@ -8,7 +8,6 @@ export { GigaKeyUsageCard, type GigaKeyUsageState } from './GigaKeyUsageCard.js'
 export {
   projectChatUsageResponse,
   classifySettingsApiError,
-  buildDemoChatUsageFixture,
   formatUtcResetTimestamp,
   type ChatUsageResponse,
   type PlatformAvailability,
