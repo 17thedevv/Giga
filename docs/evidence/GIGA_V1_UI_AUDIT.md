@@ -1,20 +1,11 @@
 # Giga V1 UI audit
 
-Status: **NOT RUN / browser evidence pending**. This file does not claim visual QA from CSS inspection.
+Status: **PARTIAL — local responsive remediation verified; final deployed acceptance pending.**
 
-## Execution requirements
+PR #78 at `7c378189991dd20f0e32a353ee720f4a4cf8ad6c` has actual Login desktop/mobile and authenticated local UI evidence. Detailed report: [responsive audit](https://github.com/17thedevv/Giga/blob/refactor/17t-95-real-api-only/docs/evidence/17T-95-responsive-audit.md).
 
-Real API-only application with deterministic HTTP fixtures or an approved non-production backend; no production spend. Cover shell, Auth, Chat, Agent, Settings, Skills and Personalization. Viewports: 320×568, 375×812, 390×844, 430×932, 768×1024, 1024×768, 1280×800, 1440×900, 1920×1080; Light/Dark; important flows at 125%, 150%, 200% zoom. Assert document overflow, clipping, overlap and accessible dialog actions; intentional code/diff container scrolling is allowed.
+Two actual findings were fixed: Chat composer control/Skills overlap at 320x568 and populated Skills grid nested horizontal overflow. Before/after screenshots and measured geometry are included. Final checks: five routes (Chat, Agent, Settings, Skills, Personalization) x nine sizes x Light/Dark = 90 horizontal-layout measurements, no inspected final overflow/source selector. Composer rows separated and Send measured 44px. Some screenshots precede the final touch-target refinement, explicitly identified in the detailed report.
 
-## Evidence records
+Environment: loopback-only real Hono/auth HTTP routes, explicit pg-mem test database, existing deterministic provider. This does not verify PostgreSQL roles/triggers, live providers, production TLS/cookies, multi-account deployment acceptance or live sandbox isolation. Local usage counts had an invalid pg-mem shape; UI correctly rejected it and no success claim was made.
 
-No visual findings are confirmed yet. For each actual finding record ID, route, viewport, theme, description, P0–P3 severity, root cause, changed files, before/after screenshot paths, regression assertion and verification result. Never create synthetic before/after screenshots.
-
-## Current tooling blocker
-
-Earlier CUA attempt found no Chrome/IAB browser provider and failed to activate the existing Chrome native window. That attempt does not verify any layout. Retry browser availability before final acceptance; keep this gate open if unavailable. Runtime source inspection and unit tests do not satisfy it.
-
-## Local Login evidence — 2026-12-07 09:47 Asia/Bangkok
-
-Prior tooling blocker superseded: CUA IAB now works. Actual local Login at PR #78 head 4551f10 was inspected at 1440x900 and 390x844; no horizontal overflow and no source toggle, both fields empty. Screenshots in docs/evidence/17T-95 on PR #78. This is PARTIAL local Login coverage; full authenticated routes, Light/Dark, all nine viewports and zoom, final deployed acceptance remain NOT RUN. Do not interpret the initial status heading as a claim that these two checks were absent; this dated entry supersedes it.
-
+Remaining: browser zoom 125/150/200 (IAB Ctrl-plus had no measurable effect), full interactive/dialog/keyboard/vertical-clipping scenarios, final integrated candidate and deployed Real acceptance. CUA IAB is now available; prior absence is no longer the tooling state. No synthetic screenshot or CSS-scale zoom PASS is used.
