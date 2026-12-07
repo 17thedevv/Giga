@@ -439,3 +439,7 @@ Next executable action: push the PII-free evidence/ledger update on the existing
 Commit `79e6dd814709fefd80978d2837f56b2df3f27798` is pushed to Draft PR #81. Its Git Workflow validation run `47765625106` completed successfully. This documentation-only change did not modify application code, so backend/frontend test suites were not rerun. The PR remains Draft and mergeable; no review submission or 17T-67 closure is claimed. The refreshed private ZIP hash is recorded above.
 
 Next action: continue only the outstanding 17T-67 acceptance/review work when its inputs are available; keep the academic demo synthetic-only and observe the approved expiry and backup-retention dates.
+
+### Academic presentation script — 2026-12-07 13:53 Asia/Bangkok
+
+Added a private spoken script mapped to all 22 presentation slides: about 1,142 spoken words / 8 minutes 40 seconds, plus short Q&A responses and speaker cues. DOCX, PDF and Markdown are included in the private submission ZIP. The four-page DOCX/PDF render was visually inspected. Refreshed archive: 42 allowlisted entries, 41 checksum matches, zero credential or database-backup artifacts; SHA-256 `33e8e73c462f0f7c1052c83728e24846766ebcffe0849ca66d29270afad11676`. Public evidence updated on this issue branch. Runtime, expiry, data and security approvals remain unchanged.
