@@ -3,6 +3,7 @@ import React from 'react';
 interface AppErrorBoundaryProps {
   children: React.ReactNode;
   onRetry?: () => void;
+  resetKey?: string;
 }
 
 interface AppErrorBoundaryState {
@@ -16,6 +17,14 @@ export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, App
 
   static getDerivedStateFromError(): Partial<AppErrorBoundaryState> {
     return { hasError: true };
+  }
+
+  componentDidUpdate(previousProps: AppErrorBoundaryProps, previousState: AppErrorBoundaryState) {
+    // Healthy navigation preserves the view, including an active Chat stream.
+    // Only navigation away from an existing error fallback starts a fresh view.
+    if (this.state.hasError && previousState.hasError && previousProps.resetKey !== this.props.resetKey) {
+      this.setState(state => ({ hasError: false, retryKey: state.retryKey + 1 }));
+    }
   }
 
   private handleRetry = () => {

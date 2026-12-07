@@ -89,6 +89,41 @@ describe('Router deep links and history', () => {
 });
 
 describe('AppErrorBoundary', () => {
+  it('preserves healthy view state when the route reset key changes', () => {
+    const Counter = () => {
+      const [count, setCount] = useState(0);
+      return <button onClick={() => setCount(value => value + 1)}>Count {count}</button>;
+    };
+    const view = render(<AppErrorBoundary resetKey="/chat"><Counter /></AppErrorBoundary>);
+    fireEvent.click(screen.getByRole('button', { name: 'Count 0' }));
+    view.rerender(<AppErrorBoundary resetKey="/chat/new-conversation"><Counter /></AppErrorBoundary>);
+    expect(screen.getByRole('button', { name: 'Count 1' })).toBeDefined();
+  });
+
+  it('recovers on navigation from an existing fallback, without retrying a newly failing route', () => {
+    const RenderView = ({ fails }: { fails: boolean }) => {
+      if (fails) throw new Error('private render failure');
+      return <span>Healthy route</span>;
+    };
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const preventWindowError = (event: ErrorEvent) => event.preventDefault();
+    window.addEventListener('error', preventWindowError);
+    try {
+      const view = render(<AppErrorBoundary resetKey="/chat"><RenderView fails={false} /></AppErrorBoundary>);
+      view.rerender(<AppErrorBoundary resetKey="/settings"><RenderView fails /></AppErrorBoundary>);
+      expect(screen.getByRole('alert').textContent).toContain('This view could not be displayed');
+      // Correcting children alone must not silently retry the failed route.
+      view.rerender(<AppErrorBoundary resetKey="/settings"><RenderView fails={false} /></AppErrorBoundary>);
+      expect(screen.getByRole('alert')).toBeDefined();
+      view.rerender(<AppErrorBoundary resetKey="/chat/another"><RenderView fails={false} /></AppErrorBoundary>);
+      expect(screen.getByText('Healthy route')).toBeDefined();
+      expect(screen.queryByRole('alert')).toBeNull();
+    } finally {
+      window.removeEventListener('error', preventWindowError);
+      consoleError.mockRestore();
+    }
+  });
+
   it('shows a generic recovery message and retries by remounting the failed view', () => {
     const IntermittentView: React.FC<{ shouldThrow: boolean }> = ({ shouldThrow }) => {
       if (shouldThrow) {

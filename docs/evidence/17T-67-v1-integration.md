@@ -1,6 +1,6 @@
 # Giga V1 integrated verification candidate
 
-Tracking: 17T-67; owner/reviewer remain as recorded in Linear, with Codex performing implementation under the owner's takeover directive. This is a V1 acceptance subset; broader Full-Agent criteria are not claimed or closed. Human review is absent.
+Tracking: 17T-67; owner/reviewer remain as recorded in Linear, with Codex performing implementation under the owner's takeover directive. This is a V1 acceptance subset; broader Full-Agent criteria are not claimed or closed. Technical review exists; independent human approval is absent.
 
 Base: origin/main `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`.
 Integration source checkpoint: `a0f392b2f3dc2adae7766f23d0b3a40b8bb40c9c` before this evidence commit. Branch: `chore/17t-67-frontend-release-gate`. Worktree isolated from the six original primary-checkout edits.
@@ -40,3 +40,17 @@ Exact-source CI: Frontend 47741002940 SUCCESS; Backend 47741002822 SUCCESS, 715/
 See [rollout packet](GIGA_V1_DIGITALOCEAN_ROLLOUT.md) for exact migration 020–024 hashes, maintenance, separate budget approval and retained-copy rollback. Production metadata only establishes lower bounds: 8 retained/started Gemini generations, 7 completed/1 stopped, input357/output2036 and one missing output-usage value. No complete billing/attempt reconciliation is available. Old image cannot simply be rolled back against schema022's streaming trigger; no trigger bypass is proposed. Human review, migration/recovery GO, Gemini reconciliation/budget/live-call GO and final deployed acceptance remain open. Ordinary deployment is already authorized; do not ask again for that general permission.
 
 Any evidence-only commit following this source needs its new-head CI status recorded before final deployment. No production application replacement or migration was performed.
+
+## P1 CHAT-FIRST-SEND-ROUTE-REMOUNT remediation — 2026-12-07
+
+Review [6215538983](https://github.com/17thedevv/Giga/pull/80#pullrequestreview-6215538983), by the PR author, is explicitly AI-assisted technical feedback, not independent human approval. Its P1 is reproduced on head `434b43e3412d45d8b2cec203df0f5bef196ba91e`: all three new full-App scenarios failed at the aborted-signal assertion after conversation creation. The old `key={path}` remounted Chat during `/chat` (or `/`) → `/chat/:id`, invoking its legitimate unmount cancellation.
+
+App now passes the path as a boundary reset input, preserving healthy descendants. Navigation resets only an already-visible error fallback; a newly failing route stays in its generic fallback, and explicit Retry still remounts. ChatView, AuthProvider, API client, session epochs, operation/request fences, cancellation and stale-response guards are unchanged.
+
+`app-first-message.test.tsx` renders the full production App with real Auth/Router/client/Chat and only controlled HTTP/SSE responses. It starts with an authenticated empty account, defers conversation creation, verifies the route transition and live signal, renders successive deltas and the full completion, then discards all React state and reloads persisted history through HTTP. Both blank entry routes are covered. A separate case verifies leaving Chat still aborts the request. Boundary tests cover healthy state preservation, fallback recovery on navigation and explicit retry.
+
+Cross-boundary integration reason: `infra/docker/tests/browser.mjs` now exercises the same defect in the built full App against real PostgreSQL/HTTP/SSE in Compose, sending directly from blank `/chat` instead of pre-creating via New Chat. It verifies incremental/completed response and an immediate real browser reload of the first turn. This is regression coverage, with deterministic test-only provider fixtures; no production fixture or feature is introduced.
+
+Local Windows verification: focused five files **51/51**; full web suite **526/526**, zero failures/skips; `npm run typecheck`, `npm run build` (88 modules), `npm run test:production-security`, `node --check infra/docker/tests/browser.mjs` and `git diff --check` passed. The initial typecheck found an unsupported Testing Library `exact` option in the new test; it was removed before the successful typecheck/build. Local Docker is unavailable, so browser/real-PostgreSQL execution requires exact-head CI. New-head CI is pending until this remediation is pushed; the prior green head is not substituted for it. Exact SHA/run receipts will be attached to PR #80 and Linear 17T-67 after completion.
+
+Fetched main at 2026-12-07T04:23Z: `da10c42456a04677e7d42366a363748050b72b73`, advancing only through academic PR #79. Its five added academic/document paths do not change application source; read-only merge-tree is clean. Preserve the existing integration branch without rewriting history. Do not separately merge its constituent PRs. Memory, Plugins, Demo and live Cloud Execute remain excluded. Ordinary deployment is authorized; independent review and the existing single migration/recovery/budget approval packet remain required. No production writes, migrations, budget seeds or provider calls were performed.

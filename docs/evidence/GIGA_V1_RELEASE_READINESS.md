@@ -6,15 +6,15 @@
 
 On 2026-12-07 the owner authorized deployment after completion without a further routine human approval request. Do not repeatedly request deploy permission. Historical approval-pending entries below are superseded for ordinary deployment; platform branch protection and separate migration/data safety, credentials, provider spend and sandbox conditions remain.
 
-Connected DigitalOcean inventory confirms active Droplet `gigachat-academic-sgp1` (`624799043`, `sgp1`), public `68.183.187.12`; no App Platform apps. Public HTTPS responds with Nginx redirect to `https://gigachat.44b7bb0c.sslip.io/`. SSH port 22 timed out with the existing key and strict known-host checks. Existing live application revision and backup/rollback readiness have not been verified, and the new release has not been deployed. Preserve the host and existing data while completing Real-only and UI acceptance.
+Connected DigitalOcean inventory confirms active Droplet `gigachat-academic-sgp1` (`624799043`, `sgp1`), public `68.183.187.12`; no App Platform apps. SSH access was restored with a verified operator-only allowlist entry. Previous image, schema 001–019 and encrypted backup/disposable restore are recorded in the [single rollout approval packet](GIGA_V1_DIGITALOCEAN_ROLLOUT.md). The new release has not been deployed. Preserve the host and existing data through the remaining review, migration/recovery and budget gates.
 
 > Latest amendment: **Real API-only production**. The [Real-only directive](../engineering/GIGA_V1_REAL_ONLY_DIRECTIVE.md) supersedes Demo allowances in the historical matrix below. #70/#76 Demo changes are deferred, while any useful Real-state copy must be reviewed separately. 17T-95 runtime cleanup and full browser UI acceptance are required release blockers. No production fixture fallback is permitted. The final capability matrix must contain Real or Disabled only; test mocks remain isolated.
 
 Status: **NOT READY / NO RELEASE SIGN-OFF**. Owner feature freeze directive received 2026-12-07 Asia/Bangkok. Product feature freeze does not freeze the DRAFT API contract.
 
-## Verified checkpoint
+## Current candidate and historical PR disposition
 
-Main `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`; prior master head `2e1b6ca641311325ebc26cd68e1e3a2fd9ec1cbb`. GitHub has 11 open PRs. Every PR below has zero submitted reviews and is individually GitHub-mergeable when rechecked. Mergeability is not acceptance. No local Git tags were found; remote release/version history still requires verification before choosing a release tag.
+Latest fetched main: `da10c42456a04677e7d42366a363748050b72b73` (academic PR #79 only). PR #80 is the integrated V1 candidate; its first-send P1 remediation and tests are detailed in [integration evidence](17T-67-v1-integration.md). Review 6215538983 is technical feedback, not independent approval. Exact new-head CI and independent re-review are required. No stable release tag is assigned. The table below preserves earlier source disposition; required source is already integrated where listed in the integration receipt.
 
 ## PR disposition
 
@@ -22,29 +22,29 @@ Main `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`; prior master head `2e1b6ca64131
 |---|---|---|---|
 | #61 | REQUIRED: runtime dependencies | d1e920ab7160dfedb2c41b8b031757e8a7cb56f0 | Human review; reconcile 46-commit main divergence; rerun audits/regression |
 | #62 | REQUIRED: Settings | 4c1dce934bab58188ad3e8de31104a4d797f6dd3 | Human review and Real desktop/mobile acceptance |
-| #68 | OPTIONAL: durable snapshots/files | 02c63d8734ba99ec8bb6acd8a01f3c4ca6c68b35 | Include only if needed; migration 025/storage/security review |
-| #69 | OPTIONAL: external-effect approvals | 8cf7f0a66949e7a1402ff57b200d8191df9c4c3e | Prefer exclusion with effects disabled; migration 026/contract review if included |
-| #70 | OPTIONAL: Demo approval/Stop UX | 3b57b90499b7e8df213d3df3d2ac6aa6d7ae7f5c | Human review; no implicit activation of pending Real mutations |
+| #68 | DEFERRED: durable snapshots/files | 02c63d8734ba99ec8bb6acd8a01f3c4ca6c68b35 | Excluded from V1; no migration 025 |
+| #69 | DEFERRED: external-effect approvals | 8cf7f0a66949e7a1402ff57b200d8191df9c4c3e | Excluded; effects disabled, no migration 026 |
+| #70 | DEFERRED: Demo approval/Stop UX | 3b57b90499b7e8df213d3df3d2ac6aa6d7ae7f5c | Excluded from Real-only V1 |
 | #71 | DEFERRED v1.1+: Memory CRUD | 9b4e94d681a245ba1ab38e74102babe7574da7c4 | Preserve branch; exclude candidate migrations 027–029 from V1 |
 | #72 | REQUIRED: routing/recovery | c0c71f083722f0b29ac77e8984761eff37d5506b | Human review, deployed deep-link/session acceptance |
 | #73 | REQUIRED: execution documentation | 2e1b6ca641311325ebc26cd68e1e3a2fd9ec1cbb | Current freeze checkpoint and peer review |
 | #74 | REQUIRED: frontend regression | 3b5400d6ff4e8d926c23bdcd20357258471fb1db | Investigate intermittent finalization test; human review |
 | #75 | REQUIRED: observability candidate | 1074b69940e683a85d4ac8e055892064929f472c | Human review; basic release monitoring only; advanced operator actions deferred |
-| #76 | OPTIONAL: Demo artifact gallery | d36f78956ac6152753e58ea4fb1ab4ee41f6e988 | Human review and missing desktop/mobile evidence; no Real downloads |
+| #76 | DEFERRED: Demo artifact gallery | d36f78956ac6152753e58ea4fb1ab4ee41f6e988 | Excluded from Real-only V1 |
 
-All required/optional integration is **BLOCKED BY HUMAN REVIEW**. No independent reviewer is invented. Existing branch CI results are retained in the ledger but do not prove a combined candidate. Proposed minimum integration order: #61, #62, #72, #74, #75, #73, with compatibility checks after each reviewed integration. No production migrations are authorized by this ordering.
+Required source has been integrated in PR #80 for one exact revision and review. Do not separately merge constituent PRs. Independent review is still required; source-branch checks do not replace new-head integrated CI. Production migrations require their separate GO.
 
 ## Capability and acceptance matrix
 
 | Feature | Candidate behavior | Evidence / security state | Remaining limitation | Release decision |
 |---|---|---|---|---|
-| Auth/session/recovery | Real + explicit Demo | Existing tests; #62/#72 candidates | Combined A/B tenant, expiry, cookies/CSRF browser acceptance | Required, pending |
-| Chat/history/stream/Stop/Retry/Regenerate/reasoning | Real + explicit Demo | Existing routes/UI and tests | Chat finalization full-suite failure needs diagnosis; integrated browser/live-provider acceptance | Required, pending |
+| Auth/session/recovery | Real | Real-only candidate, session-fencing tests | Final deployed A/B tenant, expiry, cookies/CSRF browser acceptance | Required, pending |
+| Chat/history/stream/Stop/Retry/Regenerate/reasoning | Real | Full-App first-send/refresh regression; 526/526 local web tests | Exact remediated-head CI/re-review and deployed/live-provider acceptance | Required, pending |
 | Safe Markdown/copy/sidebar | Existing UI | SafeMarkdown, MessageBubble, ConversationSidebar already in main | Audit 17T-51/52 gaps; no duplicate implementation | Required, pending |
 | Provider/BYOK/quota/budget | Real server authority | Existing backend; Settings #62 | Migration 021/022 adoption, reconciliation and budget approval evidence | Required, pending |
 | Skills/personalization | Existing management | Existing UI/API and Chat skill controls | Audit 17T-59 discoverability; accessible flows | Required, pending |
-| Agent control plane | Real where reviewed, otherwise unavailable | Existing workspace/history/thread/timeline/files/diff/verification/cancel | Capability and integration acceptance; snapshots optional | Limited scope, pending |
-| Agent Demo | Clearly labeled fixtures | Existing UI; optional #70/#76 | No claim of real sandbox/artifact success | Included as Demo |
+| Agent control plane | Real reads, mutations disabled unless server capability permits | Existing workspace/history/thread/timeline/files/diff/verification/cancel | runExecution/ask/plan/execute/cloudRuntime remain disabled; final deployed checks pending | Limited scope, pending |
+| Agent Demo | Disabled / excluded | Fixtures isolated under tests | No production fixture fallback or simulated execution | Excluded from V1 |
 | Public Cloud Execute | Disabled | 17T-70 human GO absent | Live isolation evidence is mandatory for future enablement | Excluded from V1 |
 | Memory/Plugins/upload/import/preview proxy | Disabled/unavailable | Preserved candidates only | 17T-81/82/83/84/85/79/58/86/73/75 expansions deferred v1.1+ | Excluded |
 | Existing hosting/Postgres/Compose/Nginx/TLS | Existing infrastructure only | Prior runbooks/evidence; not freshly verified here | Exact deployed SHA, fresh off-host backup, restore, rollback and final approval | Required, pending |
@@ -57,21 +57,21 @@ All required/optional integration is **BLOCKED BY HUMAN REVIEW**. No independent
 - DEFERRED v1.1+: 17T-81/82/83/84/85/79/58/86/73, substantial 75 artifact packaging, advanced 87 operator actions and 66 optimization absent a demonstrated release blocker. Preserve work and official issue criteria; do not mark Done.
 - HUMAN APPROVAL REQUIRED: 17T-70 activation, all merges, contract freeze, production migration/credentials/budget/provider spend and release sign-off. 17T-70 is not a blocker to shipping Chat with Execute disabled.
 
-## Consolidated deployment approval package — incomplete
+## Deployment gates — single approval packet
 
 | Required item | Verified value / outstanding evidence |
 |---|---|
-| Exact release commit/version | UNASSIGNED: no integrated RC or stable tag yet |
-| Existing target topology/deployed SHA | NOT freshly verified; discover from existing runbooks and approved host |
-| Production migration plan | NOT approved; inspect actual applied registry incl. 021/022; preserve already applied migrations |
+| Exact release commit/version | PR #80 remediation; exact published SHA/CI receipt on PR and Linear 17T-67; stable tag unassigned |
+| Existing target topology/deployed SHA | Previous image identity and schema 001–019 verified in rollout packet; no replacement yet |
+| Production migration plan | Exact 020–024 hashes and retained-copy rollback prepared in rollout packet; separate GO absent |
 | Provider quota/budget | NOT approved for spend/seed; reconcile historical usage first |
-| Fresh off-host backup and restore rehearsal | NOT verified for release candidate |
-| Rollback artifact/runbook rehearsal | NOT verified for release candidate |
-| Final combined CI/PostgreSQL/Compose/audits | NOT RUN: integrated revision does not exist |
-| Desktop/mobile A/B tenant browser acceptance | NOT RUN on final candidate; CUA unavailable in prior attempt |
-| Human review and release approval | ABSENT; request only when concrete package is complete |
+| Fresh off-host backup and restore rehearsal | Verified encrypted backup/decryption/disposable restore; refresh under write pause at cutover |
+| Rollback artifact/runbook rehearsal | Old image retained; restore rehearsal passed; production retained-copy switch not executed |
+| Final combined CI/PostgreSQL/Compose/audits | Prior head 434b43e all green; P1 remediation requires new-head CI |
+| Desktop/mobile A/B tenant browser acceptance | Local responsive evidence exists; final deployed/zoom acceptance still open |
+| Independent review | Technical feedback exists; independent exact-head approval absent |
 
-No production deployment, migration, budget seed, credentials change, provider call, cloud purchase, sandbox allocation or GitHub Release is authorized by this incomplete package. Continue safe stabilization and evidence work.
+Use only [GIGA_V1_DIGITALOCEAN_ROLLOUT.md](GIGA_V1_DIGITALOCEAN_ROLLOUT.md) for consolidated migration/recovery/budget approval. Ordinary deployment is already authorized. When independent review and outstanding separate approvals are satisfied, execute that runbook immediately; this matrix grants no migration, budget seed, paid call, credential change or live Execute permission.
 
 ## Integrated candidate verification — 2026-12-07
 

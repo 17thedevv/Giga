@@ -1,5 +1,18 @@
 # GIGA MASTER EXECUTION
 
+## Latest checkpoint: PR #80 P1 remediation — 2026-12-07 11:23 Asia/Bangkok
+
+This entry supersedes older next-action and candidate-review states below. User scope is final review remediation only; no new features. Review [6215538983](https://github.com/17thedevv/Giga/pull/80#pullrequestreview-6215538983) is technical feedback by the PR author, not independent human approval.
+
+- Latest fetched main: `da10c42456a04677e7d42366a363748050b72b73` (PR #79 academic docs merged after `7c636de`). No application changes in that main advance; read-only merge-tree is clean.
+- Active worktree: `C:\Users\84387\.codex\worktrees\17t-67-v1-release\Giga`; branch `chore/17t-67-frontend-release-gate`; parent/head before remediation `434b43e3412d45d8b2cec203df0f5bef196ba91e`, matching remote. PR #80 is open/non-Draft; preserve its owner-set state. Canonical continuation now lives in these master files on #80; historical ledger PR #77 remains preserved, not separately merged.
+- P1 reproduced with full App: first-send creation/route navigation aborted the SSE request under the old keyed boundary. Fix preserves healthy descendants and resets only an existing fallback on navigation. All Chat/Auth/client session and stale-response/cancellation code stays unchanged.
+- New full-App HTTP/SSE regression covers empty authenticated account, delayed creation, `/chat` and `/` to `/chat/:id`, incremental/completed response, persisted history after refresh, and cancellation when leaving Chat. Added boundary recovery/state tests and real Compose browser first-send/reload coverage. Details: [integration evidence](../evidence/17T-67-v1-integration.md).
+- Executed locally: RED 3/3 reproduced before fix; focused 51/51, full web 526/526, typecheck/build/bundle security, browser script syntax and diff check PASS after fix. Exact-head CI and real Compose browser execution pending publication; do not reuse old-head CI as new-head proof. Final commit/run IDs are recorded on PR #80 and Linear 17T-67 after publication.
+- Security/findings: CHAT-FIRST-SEND-ROUTE-REMOUNT fixed locally, awaiting CI and independent re-review. No public API/DTO/DB/contract changes, no new dependencies. Memory/Plugins/Demo/live Execute remain excluded; no constituent PR merge. Original primary six uncommitted user edits remain preserved.
+- Approval inputs remain in ONE [rollout packet](../evidence/GIGA_V1_DIGITALOCEAN_ROLLOUT.md): independent exact-head review; migration 020–024 and retained-copy rollback GO; reconciled historical Gemini usage and budget/live-call GO. Ordinary deployment is already authorized and must not be requested again. No production migration, application replacement, seed or provider call occurred in this remediation.
+- Next action: publish this owned-branch remediation, follow exact-head Frontend/Backend/PostgreSQL/Compose/Git CI to completion, address any failures and send PR #80 for actual independent re-review. After the outstanding explicit gates are satisfied, deploy immediately through the existing runbook and capture deployed acceptance. Do not claim release readiness or mark 17T-67 Done while those gates remain open.
+
 ## Academic closing phase and cover reference — 2026-12-07
 
 Owner added the final academic submission phase, tracked by 17T-96. Prepare layout/theory/evidence register now; finalize Word/PDF/PPTX/user guide/demo/Q&A/diagrams/ZIP only after verified final deployment and acceptance. This does not replace unfinished Real-only 17T-95, UI audit or DigitalOcean rollout.

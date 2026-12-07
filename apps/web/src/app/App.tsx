@@ -64,7 +64,7 @@ export const App: React.FC = () => {
 const RouteErrorBoundary: React.FC = () => {
   const { path } = useRouter();
   return (
-    <AppErrorBoundary key={path}>
+    <AppErrorBoundary resetKey={path}>
       <AppRoutes />
     </AppErrorBoundary>
   );

@@ -144,7 +144,6 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
         await waitFor('location.pathname.startsWith("/chat/") && !(' + locationIs(beforeCreate) + ') && ' + signedIn, 'created conversation is selected');
         return evaluate('location.pathname');
       }
-      const created = await createChat();
       const model = '[aria-label="Select model"]';
       const reasoning = '[aria-label="Reasoning effort"]';
       const composer = 'textarea[aria-label="Message Giga"]';
@@ -155,6 +154,10 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
       const generationStatus = query('[aria-label="Latest turn controls"] [role="status"]');
       const reply = JSON.stringify('Deterministic Docker fixture.');
 
+      // Exercise the built full App's first-send route transition, without a
+      // pre-created conversation that would hide boundary remount regressions.
+      await goto('/chat', signedIn + ' && !!' + query(composer), 'fresh account opens blank Chat');
+      await waitFor('document.body.textContent.includes(\'No discussions yet. Click "New Chat" to begin.\')', 'fresh account has no conversations');
       await waitFor(query(model) + '?.value === "giga-chat-default"', 'default model is selected');
       await select(model, 'giga-chat-reasoning-fixture');
       await waitFor('!!' + query(reasoning + ' option[value="high"]') + ' && !' + query(reasoning + ' option[value="medium"]'), 'reasoning options match model capabilities');
@@ -163,9 +166,15 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
 
       await fill(composer, 'First browser fixture prompt');
       await click(query(sendButton), 'send first message');
+      await waitFor('location.pathname.startsWith("/chat/")', 'first send creates and selects a conversation');
+      const created = await evaluate('location.pathname');
       await waitFor(text(contents) + ' === "Deterministic" && !!' + query(stopButton), 'first delta renders while streaming');
       await waitFor(text(contents) + ' === ' + reply + ' && !' + query(stopButton), 'first response completes');
       await waitFor(text(generationStatus) + ' === "completed"', 'first turn reaches a durable terminal state');
+      await goto(created, locationIs(created) + ' && ' + text(contents) + ' === ' + reply, 'first-send response survives a real browser reload');
+      assert.equal(await evaluate('document.querySelectorAll(".g-message--user").length'), 1, 'Reload restores the first user turn');
+      assert.equal(await evaluate('document.querySelectorAll(".g-message--assistant").length'), 1, 'Reload restores one complete first response');
+      checks.push('fresh-account first-send route transition and persisted reload');
 
       await select(model, 'giga-chat-default');
       await waitFor('(!' + query(reasoning) + ' || ' + query(reasoning) + '.disabled) && !' + query(reasoning + ' option[value="high"]'), 'model without reasoning support cannot request it');

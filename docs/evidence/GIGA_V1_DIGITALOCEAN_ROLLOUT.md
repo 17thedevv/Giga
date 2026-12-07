@@ -1,6 +1,6 @@
 # Giga V1 DigitalOcean rollout and approval packet
 
-Status: PREPARED FOR REVIEW; production migration/budget/rollback GO is absent. Ordinary deployment is already authorized by [owner directive](../engineering/GIGA_V1_DEPLOYMENT_AUTHORIZATION.md). This document does not grant approval or prove deployment. Candidate: PR #80, source `0fe92c7be4e5abd26cb13c501450f34a26ee55cf`. Any later source change requires a fresh exact-head verification record.
+Status: REVIEW REMEDIATION; production migration/budget/rollback GO is absent. Ordinary deployment is already authorized by [owner directive](../engineering/GIGA_V1_DEPLOYMENT_AUTHORIZATION.md). This is the single consolidated approval packet; it does not grant approval or prove deployment. Candidate: PR #80, now receiving the P1 first-send lifecycle remediation. The earlier `0fe92c7be4e5abd26cb13c501450f34a26ee55cf`/`434b43e3412d45d8b2cec203df0f5bef196ba91e` CI receipts predate that fix. See [remediation evidence](17T-67-v1-integration.md); use the exact new SHA/CI receipts posted on PR #80 for re-review and cutover. No migration SQL, registry, budget policy or rollback scope changes in this remediation.
 
 ## Verified target and retained rollback artifacts
 
@@ -61,7 +61,7 @@ This retained-copy production cutover still requires explicit owner migration/re
 
 ## Open approval inputs
 
-- Independent review of the exact candidate; current required source PR review submissions are empty.
+- Independent review of the exact remediated candidate. Review [6215538983](https://github.com/17thedevv/Giga/pull/80#pullrequestreview-6215538983) is AI-assisted technical feedback by the PR author, explicitly not independent approval. Re-review is required after the P1 fix and exact-head CI.
 - GO for forward migrations 020–024 with the hashes/impact above, maintenance window and retained-copy rollback scope.
 - Reconciled Gemini prior-use totals/reference, budget initialization GO and bounded live-call GO, or an explicit decision to keep Gemini unavailable.
 - Final browser zoom and deployed acceptance evidence. Broader Full-Agent acceptance remains deferred; no live sandbox approval exists.
