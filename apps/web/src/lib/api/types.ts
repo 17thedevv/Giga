@@ -225,7 +225,6 @@ export interface ToolCallStep {
   outputPreview?: string;
 }
 
-export type ApiMode = 'real' | 'mock';
 
 // ==========================================
 // Skills & Personalization Types (Task 17T-30 / 17T-29 API Contract)

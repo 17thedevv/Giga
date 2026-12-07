@@ -85,6 +85,7 @@ export const Composer: React.FC<ComposerProps> = ({
         borderTop: '1px solid var(--giga-border, #1E293B)',
       }}
     >
+      <div className="g-composer-card">
       {/* Model & Reasoning Controls Toolbar */}
       <div
         className="g-composer-controls"
@@ -239,6 +240,7 @@ export const Composer: React.FC<ComposerProps> = ({
             Send
           </Button>
         )}
+      </div>
       </div>
       <p className="g-composer-hint">Giga can make mistakes. Give important details a second look.<span>Enter to send · Shift + Enter for a new line</span></p>
     </form>

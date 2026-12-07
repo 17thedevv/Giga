@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useApiMode } from '../../app/context/ApiModeContext.js';
 import { realApiClient, ApiException } from '../../lib/api/client.js';
-import { mockDataAdapter } from '../../lib/api/mock-adapter.js';
 import type {
   ProviderCredential,
   ChatCredentialPreference,
@@ -10,19 +8,79 @@ import type {
 import { GeminiProviderCard } from './GeminiProviderCard.js';
 import { SaveCredentialModal } from './SaveCredentialModal.js';
 import { DeleteCredentialModal } from './DeleteCredentialModal.js';
+import { AccountSettingsPanel } from './AccountSettingsPanel.js';
+import { AppearanceSettingsPanel } from './AppearanceSettingsPanel.js';
+import { GigaKeyUsageCard, type GigaKeyUsageState } from './GigaKeyUsageCard.js';
+import {
+  classifySettingsApiError,
+  projectChatUsageResponse,
+} from './chat-usage-model.js';
+import { sanitizeUntrustedText } from '../../lib/security/untrusted-content.js';
+import { PersonalizationView } from '../skills/PersonalizationView.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
-import { SpinnerIcon, SettingsIcon, KeyIcon, RefreshCwIcon } from '../../components/Icons.js';
-import { useAuth } from '../../app/context/AuthContext.js';
-import { useTheme } from '../../app/context/ThemeContext.js';
-import { Link } from '../../app/router.js';
+import {
+  SpinnerIcon,
+  SettingsIcon,
+  KeyIcon,
+  RefreshCwIcon,
+  ShieldIcon,
+  SlidersIcon,
+  SunIcon,
+  MenuIcon,
+  XIcon,
+  WorkflowIcon,
+} from '../../components/Icons.js';
+import { useRouter, Link } from '../../app/router.js';
 
-export const SettingsView: React.FC = () => {
-  const { mode } = useApiMode();
-  const { user } = useAuth();
-  const { theme, toggleTheme } = useTheme();
-  const activeModeRef = useRef(mode);
+export type SettingsSection = 'account' | 'providers' | 'personalization' | 'appearance';
+
+const SETTINGS_SECTIONS: ReadonlyArray<{
+  readonly id: SettingsSection;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly testId: string;
+  readonly icon: React.ComponentType<{ size?: number; style?: React.CSSProperties }>;
+}> = [
+  { id: 'account', label: 'Account', shortLabel: 'Account', testId: 'tab-account', icon: ShieldIcon },
+  { id: 'providers', label: 'AI Providers & Credentials', shortLabel: 'AI Providers', testId: 'tab-ai-providers', icon: KeyIcon },
+  { id: 'personalization', label: 'Personalization', shortLabel: 'Personalization', testId: 'tab-personalization', icon: SlidersIcon },
+  { id: 'appearance', label: 'Appearance', shortLabel: 'Appearance', testId: 'tab-appearance', icon: SunIcon },
+];
+
+function parseSettingsSectionFromPath(path: string): SettingsSection | null {
+  const query = path.split('?')[1] ?? '';
+  const match = query.match(/(?:^|&)section=(account|providers|personalization|appearance)(?:&|$)/);
+  return (match?.[1] as SettingsSection | undefined) ?? null;
+}
+
+export interface SettingsViewProps {
+  /** Optional initial section when rendered directly in tests or embedded routes. Defaults to 'providers'. */
+  readonly initialSection?: SettingsSection;
+  /**
+   * Optional usage loader override for deterministic fixture tests.
+   * When omitted, calls authenticated GET /api/v1/me/chat-usage via realApiClient.
+   */
+  readonly usageLoader?: () => Promise<unknown>;
+}
+
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  initialSection,
+  usageLoader,
+}) => {
+  const { path, navigate, requireLogin } = useRouter();
   const isMountedRef = useRef(true);
+
+  const [activeSection, setActiveSection] = useState<SettingsSection>(
+    () => parseSettingsSectionFromPath(path) ?? initialSection ?? 'providers'
+  );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const tabButtonRefs = useRef<Record<SettingsSection, HTMLButtonElement | null>>({
+    account: null,
+    providers: null,
+    personalization: null,
+    appearance: null,
+  });
 
   // Independently scoped operation IDs to prevent concurrent allowed actions from invalidating each other
   const loadOpIdRef = useRef(0);
@@ -30,12 +88,16 @@ export const SettingsView: React.FC = () => {
   const modeOpIdRef = useRef(0);
   const saveOpIdRef = useRef(0);
   const deleteOpIdRef = useRef(0);
+  const usageOpIdRef = useRef(0);
 
   const [loading, setLoading] = useState(true);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [errorBannerTitle, setErrorBannerTitle] = useState<string | undefined>(undefined);
+  const [errorBannerCategory, setErrorBannerCategory] = useState<'generic' | 'conflict' | 'session_expired'>('generic');
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const prevPathRef = useRef(path);
 
-  // Authoritative State
+  // Authoritative Provider/BYOK State
   const [credential, setCredential] = useState<ProviderCredential | null>(null);
   const [preference, setPreference] = useState<ChatCredentialPreference>({
     mode: 'platform',
@@ -43,6 +105,9 @@ export const SettingsView: React.FC = () => {
   });
   const [hasLoaded, setHasLoaded] = useState(false);
   const [initialLoadFailed, setInitialLoadFailed] = useState(false);
+
+  // Giga Key Usage State (17T-93 GET /api/v1/me/chat-usage)
+  const [usageState, setUsageState] = useState<GigaKeyUsageState>({ kind: 'loading' });
 
   // Action / Modal States
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
@@ -54,6 +119,20 @@ export const SettingsView: React.FC = () => {
     message: string;
   } | null>(null);
 
+  // Sync active section when URL query changes (e.g. clicking "Account settings" from Layout account menu or browser Back to /settings)
+  useEffect(() => {
+    const prevPath = prevPathRef.current;
+    prevPathRef.current = path;
+    const parsed = parseSettingsSectionFromPath(path);
+    if (parsed) {
+      setActiveSection(parsed);
+      setMobileMenuOpen(false);
+    } else if (prevPath !== path && path.split('?')[0].replace(/\/+$/, '') === '/settings') {
+      setActiveSection('providers');
+      setMobileMenuOpen(false);
+    }
+  }, [path]);
+
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
@@ -61,38 +140,90 @@ export const SettingsView: React.FC = () => {
     };
   }, []);
 
-  // Operation identity and mode fencing helpers
-  const isValidateOpActive = useCallback((opId: number, opMode: 'real' | 'mock'): boolean => {
-    return isMountedRef.current && opId === validateOpIdRef.current && opMode === activeModeRef.current;
+  const selectSection = useCallback(
+    (section: SettingsSection) => {
+      setActiveSection(section);
+      setMobileMenuOpen(false);
+      if (path.startsWith('/settings')) {
+        const nextUrl = section === 'providers' ? '/settings' : `/settings?section=${section}`;
+        if (path !== nextUrl) {
+          navigate(nextUrl);
+        }
+      }
+    },
+    [navigate, path]
+  );
+
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+    const count = SETTINGS_SECTIONS.length;
+    let targetIndex: number | null = null;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+      targetIndex = (currentIndex + 1) % count;
+    } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+      targetIndex = (currentIndex - 1 + count) % count;
+    } else if (event.key === 'Home') {
+      targetIndex = 0;
+    } else if (event.key === 'End') {
+      targetIndex = count - 1;
+    }
+    if (targetIndex === null) return;
+    event.preventDefault();
+    const nextSection = SETTINGS_SECTIONS[targetIndex]!.id;
+    selectSection(nextSection);
+    tabButtonRefs.current[nextSection]?.focus();
+  };
+
+  // Operation identity and mount fencing helpers
+  const isValidateOpActive = useCallback((opId: number): boolean => {
+    return isMountedRef.current && opId === validateOpIdRef.current;
   }, []);
 
-  const isModeOpActive = useCallback((opId: number, opMode: 'real' | 'mock'): boolean => {
-    return isMountedRef.current && opId === modeOpIdRef.current && opMode === activeModeRef.current;
+  const isModeOpActive = useCallback((opId: number): boolean => {
+    return isMountedRef.current && opId === modeOpIdRef.current;
   }, []);
 
-  const isLoadOpActive = useCallback((opId: number, opMode: 'real' | 'mock'): boolean => {
-    return isMountedRef.current && opId === loadOpIdRef.current && opMode === activeModeRef.current;
+  const isLoadOpActive = useCallback((opId: number): boolean => {
+    return isMountedRef.current && opId === loadOpIdRef.current;
   }, []);
 
-  const isSaveOpActive = useCallback((opId: number, opMode: 'real' | 'mock'): boolean => {
-    return isMountedRef.current && opId === saveOpIdRef.current && opMode === activeModeRef.current;
+  const isSaveOpActive = useCallback((opId: number): boolean => {
+    return isMountedRef.current && opId === saveOpIdRef.current;
   }, []);
 
-  const isDeleteOpActive = useCallback((opId: number, opMode: 'real' | 'mock'): boolean => {
-    return isMountedRef.current && opId === deleteOpIdRef.current && opMode === activeModeRef.current;
+  const isDeleteOpActive = useCallback((opId: number): boolean => {
+    return isMountedRef.current && opId === deleteOpIdRef.current;
   }, []);
+
+  const isUsageOpActive = useCallback((opId: number): boolean => {
+    return isMountedRef.current && opId === usageOpIdRef.current;
+  }, []);
+
+  const loadUsage = useCallback(async () => {
+    const opId = ++usageOpIdRef.current;
+    setUsageState({ kind: 'loading' });
+    try {
+      const raw = await (usageLoader ? usageLoader() : realApiClient.getChatUsage());
+      if (!isUsageOpActive(opId)) return;
+      const usage = projectChatUsageResponse(raw);
+      if (!usage) throw new ApiException(502, 'INVALID_USAGE_RESPONSE', 'The server returned malformed Giga Key usage metadata.');
+      setUsageState({ kind: 'ready', usage });
+    } catch (err: unknown) {
+      if (!isUsageOpActive(opId)) return;
+      setUsageState({ kind: 'error', error: classifySettingsApiError(err, 'Unable to load Giga Key usage metadata.') });
+    }
+  }, [usageLoader, isUsageOpActive]);
 
   // Helper to reconcile authoritative state from active API
   const reconcileState = useCallback(
-    async (targetMode: 'real' | 'mock', opId: number) => {
-      const currentApi = targetMode === 'real' ? realApiClient : mockDataAdapter;
+    async (opId: number) => {
+      const currentApi = realApiClient;
       const [credsRes, prefRes] = await Promise.all([
         currentApi.getProviderCredentials(),
         currentApi.getChatCredentialPreference(),
       ]);
 
-      // Check if stale, cancelled by newer load, or mode changed
-      if (!isLoadOpActive(opId, targetMode)) {
+      // Ignore a response superseded by a newer load
+      if (!isLoadOpActive(opId)) {
         return null;
       }
 
@@ -101,25 +232,28 @@ export const SettingsView: React.FC = () => {
       setPreference(prefRes);
       setHasLoaded(true);
       setInitialLoadFailed(false);
+      void loadUsage();
       return { credential: activeCred, preference: prefRes };
     },
-    [isLoadOpActive]
+    [isLoadOpActive, loadUsage]
   );
 
   // Load authoritative credentials and preference from active backend
   const loadSettings = useCallback(
-    async (targetMode?: 'real' | 'mock') => {
-      const opMode = targetMode ?? activeModeRef.current;
+    async () => {
+
       const opId = ++loadOpIdRef.current;
-      activeModeRef.current = opMode;
+
 
       setLoading(true);
       setErrorBanner(null);
+      setErrorBannerTitle(undefined);
+      setErrorBannerCategory('generic');
 
       try {
-        await reconcileState(opMode, opId);
+        await reconcileState(opId);
       } catch (err: unknown) {
-        if (!isLoadOpActive(opId, opMode)) {
+        if (!isLoadOpActive(opId)) {
           return;
         }
 
@@ -129,10 +263,22 @@ export const SettingsView: React.FC = () => {
         setHasLoaded(false);
         setInitialLoadFailed(true);
 
-        const message = err instanceof Error ? err.message : 'Failed to load provider credentials';
-        setErrorBanner(message);
+        const classified = classifySettingsApiError(err, 'Failed to load provider credentials');
+        const safeServerMessage =
+          err instanceof ApiException && err.message.trim().length > 0
+            ? sanitizeUntrustedText(err.message)
+            : classified.message;
+        setErrorBannerTitle(classified.category !== 'generic' ? classified.title : undefined);
+        setErrorBanner(safeServerMessage);
+        setErrorBannerCategory(
+          classified.category === 'session_expired'
+            ? 'session_expired'
+            : classified.category === 'conflict'
+              ? 'conflict'
+              : 'generic'
+        );
       } finally {
-        if (isLoadOpActive(opId, opMode)) {
+        if (isLoadOpActive(opId)) {
           setLoading(false);
         }
       }
@@ -140,43 +286,25 @@ export const SettingsView: React.FC = () => {
     [reconcileState, isLoadOpActive]
   );
 
-  // Mode change effect: invalidate pending operations and clear source-specific metadata immediately
   useEffect(() => {
-    activeModeRef.current = mode;
-    loadOpIdRef.current += 1;
-    validateOpIdRef.current += 1;
-    modeOpIdRef.current += 1;
-    saveOpIdRef.current += 1;
-    deleteOpIdRef.current += 1;
-
-    // Clear source-specific credential metadata immediately when changing API mode
-    setCredential(null);
-    setPreference({ mode: 'platform', credentialId: null });
-    setHasLoaded(false);
-    setInitialLoadFailed(false);
-    setValidationFeedback(null);
-    setErrorBanner(null);
-    setSuccessBanner(null);
-    setIsSavingMode(false);
-    setIsValidating(false);
-
-    loadSettings(mode);
-  }, [mode, loadSettings]);
+    void loadSettings();
+  }, [loadSettings]);
 
   // Handle Save / Replace API Key
   const handleSaveCredential = async (apiKey: string) => {
     const opId = ++saveOpIdRef.current;
-    const opMode = activeModeRef.current;
-    const currentApi = opMode === 'real' ? realApiClient : mockDataAdapter;
+
+    const currentApi = realApiClient;
 
     try {
       setErrorBanner(null);
+      setErrorBannerCategory('generic');
       const res = await currentApi.saveProviderCredential({
         provider: 'gemini',
         apiKey,
       });
 
-      if (!isSaveOpActive(opId, opMode)) return;
+      if (!isSaveOpActive(opId)) return;
 
       // Invalidate any pending validation on the replaced credential
       validateOpIdRef.current += 1;
@@ -191,7 +319,7 @@ export const SettingsView: React.FC = () => {
         refreshFailed = true;
       }
 
-      if (!isSaveOpActive(opId, opMode)) return;
+      if (!isSaveOpActive(opId)) return;
 
       if (refreshFailed) {
         // Retain mode with updated credential ID if BYOK
@@ -212,7 +340,12 @@ export const SettingsView: React.FC = () => {
           ? 'Gemini API key successfully replaced. Your active BYOK configuration has been updated.'
           : 'Gemini API key successfully saved.'
       );
+      void loadUsage();
     } catch (err: unknown) {
+      if (err instanceof ApiException && (err.status === 401 || err.status === 403 || err.status === 409)) {
+        const classified = classifySettingsApiError(err, 'Failed to save credential');
+        throw new ApiException(err.status, err.code, classified.message);
+      }
       throw err; // propagate to modal to display inside form
     }
   };
@@ -220,17 +353,18 @@ export const SettingsView: React.FC = () => {
   // Handle Validate Key
   const handleValidateCredential = async (id: string) => {
     const opId = ++validateOpIdRef.current;
-    const opMode = activeModeRef.current;
-    const currentApi = opMode === 'real' ? realApiClient : mockDataAdapter;
+
+    const currentApi = realApiClient;
 
     try {
       setIsValidating(true);
       setValidationFeedback(null);
       const res = await currentApi.validateProviderCredential(id);
 
-      if (!isValidateOpActive(opId, opMode)) return;
+      if (!isValidateOpActive(opId)) return;
 
       setCredential(res.credential);
+      void loadUsage();
 
       if (res.credential.status === 'valid') {
         setValidationFeedback({
@@ -244,7 +378,9 @@ export const SettingsView: React.FC = () => {
         });
       }
     } catch (err: unknown) {
-      if (!isValidateOpActive(opId, opMode)) return;
+      if (!isValidateOpActive(opId)) return;
+
+      const isAuthOrPermFailure = err instanceof ApiException && (err.status === 401 || err.status === 403);
 
       if (err instanceof ApiException) {
         if (err.status === 429 || err.code === 'PROVIDER_RATE_LIMIT') {
@@ -258,9 +394,10 @@ export const SettingsView: React.FC = () => {
             message: 'Validation service is temporarily unavailable (HTTP 503). Prior validity status is preserved.',
           });
         } else {
+          const classified = classifySettingsApiError(err, 'Validation request failed.');
           setValidationFeedback({
-            type: 'error',
-            message: err.message || 'Validation request failed.',
+            type: classified.severity === 'warning' ? 'warning' : 'error',
+            message: classified.message,
           });
         }
       } else {
@@ -270,17 +407,19 @@ export const SettingsView: React.FC = () => {
         });
       }
 
-      // Re-fetch credentials to synchronize lastValidatedAt timestamp if recorded
-      try {
-        const credsRes = await currentApi.getProviderCredentials();
-        if (isValidateOpActive(opId, opMode) && credsRes.items[0]) {
-          setCredential(credsRes.items[0]);
+      // Never trigger secondary protected reads after 401/403.
+      if (!isAuthOrPermFailure) {
+        try {
+          const credsRes = await currentApi.getProviderCredentials();
+          if (isValidateOpActive(opId) && credsRes.items[0]) {
+            setCredential(credsRes.items[0]);
+          }
+        } catch {
+          // Ignore secondary refresh failure
         }
-      } catch {
-        // Ignore secondary refresh failure
       }
     } finally {
-      if (isValidateOpActive(opId, opMode)) {
+      if (isValidateOpActive(opId)) {
         setIsValidating(false);
       }
     }
@@ -290,8 +429,8 @@ export const SettingsView: React.FC = () => {
   const handleDeleteCredential = async () => {
     if (!credential) return;
     const opId = ++deleteOpIdRef.current;
-    const opMode = activeModeRef.current;
-    const currentApi = opMode === 'real' ? realApiClient : mockDataAdapter;
+
+    const currentApi = realApiClient;
     const credentialId = credential.id;
 
     // Invalidate any pending validation for this credential so it cannot resurrect it
@@ -300,9 +439,10 @@ export const SettingsView: React.FC = () => {
 
     try {
       setErrorBanner(null);
+      setErrorBannerCategory('generic');
       await currentApi.deleteProviderCredential(credentialId);
 
-      if (!isDeleteOpActive(opId, opMode)) return;
+      if (!isDeleteOpActive(opId)) return;
 
       // Reconcile authoritative state after deletion
       let freshCred: ProviderCredential | null = null;
@@ -320,7 +460,7 @@ export const SettingsView: React.FC = () => {
         freshPref = { mode: preference.mode, credentialId: null };
       }
 
-      if (!isDeleteOpActive(opId, opMode)) return;
+      if (!isDeleteOpActive(opId)) return;
 
       setCredential(freshCred);
       if (freshPref) {
@@ -328,25 +468,33 @@ export const SettingsView: React.FC = () => {
       }
       setValidationFeedback(null);
       setSuccessBanner('Gemini API key has been deleted.');
+      void loadUsage();
     } catch (err: unknown) {
-      if (!isDeleteOpActive(opId, opMode)) return;
+      if (!isDeleteOpActive(opId)) return;
+
+      if (err instanceof ApiException && (err.status === 401 || err.status === 403 || err.status === 409)) {
+        const classified = classifySettingsApiError(err, 'Failed to delete credential');
+        throw new ApiException(err.status, err.code, classified.message);
+      }
 
       // Check if already deleted before failing
       try {
         const currentCreds = await currentApi.getProviderCredentials();
-        if (!isDeleteOpActive(opId, opMode)) return;
+        if (!isDeleteOpActive(opId)) return;
 
         if (!currentCreds.items.some((item) => item.id === credentialId)) {
           setCredential(null);
-          setPreference((prev) => ({ ...prev, credentialId: null }));
+          const nextPref = { ...preference, credentialId: null };
+          setPreference(nextPref);
           setSuccessBanner('Gemini API key has been deleted.');
+          void loadUsage();
           return;
         }
       } catch {
         // Ignore check failure
       }
 
-      if (!isDeleteOpActive(opId, opMode)) return;
+      if (!isDeleteOpActive(opId)) return;
       throw err;
     }
   };
@@ -357,22 +505,25 @@ export const SettingsView: React.FC = () => {
 
     if (newMode === 'byok' && !credential) {
       setErrorBanner('Cannot switch to My Gemini Key without a saved credential. Please add an API key first.');
+      setErrorBannerCategory('generic');
       return;
     }
 
     const opId = ++modeOpIdRef.current;
-    const opMode = activeModeRef.current;
-    const currentApi = opMode === 'real' ? realApiClient : mockDataAdapter;
+
+    const currentApi = realApiClient;
 
     try {
       setIsSavingMode(true);
       setErrorBanner(null);
+      setErrorBannerTitle(undefined);
+      setErrorBannerCategory('generic');
       const updatedPref = await currentApi.setChatCredentialPreference({
         mode: newMode,
         credentialId: newMode === 'byok' ? credential?.id : null,
       });
 
-      if (!isModeOpActive(opId, opMode)) return;
+      if (!isModeOpActive(opId)) return;
 
       setPreference(updatedPref);
       setSuccessBanner(
@@ -380,187 +531,272 @@ export const SettingsView: React.FC = () => {
           ? 'Switched to My Gemini Key (BYOK) for Chat.'
           : 'Switched to Giga Platform Key for Chat.'
       );
+      void loadUsage();
     } catch (err: unknown) {
-      if (!isModeOpActive(opId, opMode)) return;
+      if (!isModeOpActive(opId)) return;
 
-      // Check if update succeeded on server despite lost response
-      try {
-        const currentPref = await currentApi.getChatCredentialPreference();
-        if (!isModeOpActive(opId, opMode)) return;
+      const isNonReconcilableClientError =
+        err instanceof ApiException && (err.status === 401 || err.status === 403 || err.status === 409);
 
-        if (currentPref.mode === newMode) {
-          setPreference(currentPref);
-          setSuccessBanner(
-            newMode === 'byok'
-              ? 'Switched to My Gemini Key (BYOK) for Chat.'
-              : 'Switched to Giga Platform Key for Chat.'
-          );
-          return;
+      if (!isNonReconcilableClientError) {
+        // Check if update succeeded on server despite lost transport response
+        try {
+          const currentPref = await currentApi.getChatCredentialPreference();
+          if (!isModeOpActive(opId)) return;
+
+          if (currentPref.mode === newMode) {
+            setPreference(currentPref);
+            setSuccessBanner(
+              newMode === 'byok'
+                ? 'Switched to My Gemini Key (BYOK) for Chat.'
+                : 'Switched to Giga Platform Key for Chat.'
+            );
+            void loadUsage();
+            return;
+          }
+        } catch {
+          // Ignore check error
         }
-      } catch {
-        // Ignore check error
       }
 
-      if (!isModeOpActive(opId, opMode)) return;
+      if (!isModeOpActive(opId)) return;
 
-      const message = err instanceof Error ? err.message : 'Failed to update Chat credential preference';
-      setErrorBanner(message);
+      const classified = classifySettingsApiError(err, 'Failed to update Chat credential preference');
+      setErrorBannerTitle(classified.category !== 'generic' ? classified.title : undefined);
+      setErrorBanner(classified.message);
+      setErrorBannerCategory(
+        classified.category === 'session_expired'
+          ? 'session_expired'
+          : classified.category === 'conflict'
+            ? 'conflict'
+            : 'generic'
+      );
     } finally {
-      if (isModeOpActive(opId, opMode)) {
+      if (isModeOpActive(opId)) {
         setIsSavingMode(false);
       }
     }
   };
 
+  const activeSectionMeta = SETTINGS_SECTIONS.find((item) => item.id === activeSection) ?? SETTINGS_SECTIONS[1]!;
+
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        width: '100%',
-        overflowY: 'auto',
-        backgroundColor: 'var(--giga-bg, #0B1220)',
-        padding: '24px 20px',
-      }}
-      data-testid="settings-view"
-    >
-      <div style={{ maxWidth: '840px', width: '100%', margin: '0 auto' }}>
-        {/* View Header */}
-        <div style={{ marginBottom: '24px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-            <SettingsIcon size={24} style={{ color: 'var(--giga-primary, #3B82F6)' }} />
-            <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--giga-text, #F8FAFC)', margin: 0 }}>
-              Settings
-            </h1>
+    <div className="g-settings-page" data-testid="settings-view">
+      <div className="g-settings-container">
+        <header className="g-settings-header">
+          <div className="g-settings-header__title">
+            <SettingsIcon size={24} style={{ color: 'var(--giga-primary)' }} />
+            <h1>Settings</h1>
           </div>
-          <p style={{ fontSize: '14px', color: 'var(--giga-text-secondary, #94A3B8)', margin: 0 }}>
-            Configure model providers, API credentials, and Chat runtime preferences.
+          <p>
+            Manage account identity, AI provider credentials, Giga Key usage, response personalization, and workspace appearance.
           </p>
-        </div>
+        </header>
 
-        {user && (
-          <section className="g-account-settings" aria-labelledby="account-settings-heading">
-            <h2 id="account-settings-heading">Account</h2>
-            <dl>
-              <dt>Display name</dt><dd>{user.displayName}</dd>
-              <dt>Email</dt><dd>{user.email}</dd>
-            </dl>
-            <div className="g-account-settings-actions">
-              <Button size="sm" variant="outline" onClick={toggleTheme}>
-                Switch to {theme === 'dark' ? 'light' : 'dark'} theme
-              </Button>
-              <Link to="/personalization">Personalization</Link>
-            </div>
-          </section>
-        )}
-
-        {/* Settings Navigation Tabs */}
+        {/* Mobile Settings Menu */}
         <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            borderBottom: '1px solid var(--giga-border, #1E293B)',
-            marginBottom: '24px',
+          className="g-settings-mobile-nav"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && mobileMenuOpen) {
+              setMobileMenuOpen(false);
+            }
           }}
-          data-testid="settings-tabs"
         >
           <button
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '10px 16px',
-              border: 'none',
-              borderBottom: '2px solid var(--giga-primary, #3B82F6)',
-              backgroundColor: 'transparent',
-              color: 'var(--giga-text, #F8FAFC)',
-              fontSize: '14px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-            data-testid="tab-ai-providers"
+            type="button"
+            className="g-settings-mobile-toggle"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-settings-menu"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            data-testid="mobile-settings-menu-toggle"
           >
-            <KeyIcon size={16} style={{ color: 'var(--giga-primary, #3B82F6)' }} />
-            <span>AI Providers & BYOK</span>
+            <span className="g-settings-mobile-toggle__label">
+              {mobileMenuOpen ? <XIcon size={17} /> : <MenuIcon size={17} />}
+              <span>Settings section: <strong>{activeSectionMeta.label}</strong></span>
+            </span>
+            <span className="g-settings-mobile-toggle__hint">{mobileMenuOpen ? 'Close' : 'Menu'}</span>
           </button>
+
+          {mobileMenuOpen && (
+            <nav
+              id="mobile-settings-menu"
+              className="g-settings-mobile-drawer"
+              aria-label="Mobile settings navigation"
+              data-testid="mobile-settings-menu"
+            >
+              {SETTINGS_SECTIONS.map((section) => {
+                const Icon = section.icon;
+                const isSelected = activeSection === section.id;
+                return (
+                  <button
+                    key={section.id}
+                    type="button"
+                    className={`g-settings-nav-item${isSelected ? ' is-active' : ''}`}
+                    aria-current={isSelected ? 'page' : undefined}
+                    onClick={() => selectSection(section.id)}
+                    data-testid={`mobile-${section.testId}`}
+                  >
+                    <Icon size={17} />
+                    <span>{section.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
         </div>
 
-        {/* Global Notifications */}
-        {errorBanner && (
-          <div style={{ marginBottom: '20px' }} data-testid="settings-error-banner">
-            <Alert type="error" message={errorBanner} onDismiss={() => setErrorBanner(null)} />
-          </div>
-        )}
-
-        {successBanner && (
-          <div style={{ marginBottom: '20px' }} data-testid="settings-success-banner">
-            <Alert type="success" message={successBanner} onDismiss={() => setSuccessBanner(null)} />
-          </div>
-        )}
-
-        {/* Content Area */}
-        {loading ? (
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '60px 0',
-              color: 'var(--giga-text-secondary, #94A3B8)',
-              gap: '12px',
-            }}
-            data-testid="settings-loading-state"
+        <div className="g-settings-shell">
+          {/* Desktop Unified Settings Navigation */}
+          <nav
+            className="g-settings-sidebar"
+            role="tablist"
+            aria-label="Settings sections"
+            aria-orientation="vertical"
+            data-testid="settings-tabs"
           >
-            <SpinnerIcon size={24} />
-            <span style={{ fontSize: '14px' }}>Loading provider credentials...</span>
-          </div>
-        ) : initialLoadFailed || (!hasLoaded && errorBanner) ? (
+            {SETTINGS_SECTIONS.map((section, index) => {
+              const Icon = section.icon;
+              const isSelected = activeSection === section.id;
+              return (
+                <button
+                  key={section.id}
+                  ref={(node) => {
+                    tabButtonRefs.current[section.id] = node;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`settings-tab-${section.id}`}
+                  aria-selected={isSelected}
+                  aria-controls={`settings-tabpanel-${section.id}`}
+                  tabIndex={isSelected ? 0 : -1}
+                  className={`g-settings-nav-item${isSelected ? ' is-active' : ''}`}
+                  onClick={() => selectSection(section.id)}
+                  onKeyDown={(event) => handleTabKeyDown(event, index)}
+                  data-testid={section.testId}
+                >
+                  <Icon size={16} />
+                  <span>{section.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Active Section Content */}
           <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '48px 24px',
-              backgroundColor: 'var(--giga-surface, #111C2D)',
-              border: '1px solid var(--giga-border, #1E293B)',
-              borderRadius: 'var(--giga-radius-lg, 12px)',
-              textAlign: 'center',
-              gap: '16px',
-            }}
-            data-testid="settings-initial-error-state"
+            className="g-settings-content"
+            role="tabpanel"
+            id={`settings-tabpanel-${activeSection}`}
+            aria-labelledby={`settings-tab-${activeSection}`}
           >
-            <p style={{ fontSize: '14px', color: 'var(--giga-text-secondary, #94A3B8)', margin: 0 }}>
-              Unable to load provider credentials. Please check your connection and try again.
-            </p>
-            <Button
-              variant="primary"
-              onClick={() => loadSettings()}
-              icon={<RefreshCwIcon size={14} />}
-              data-testid="settings-load-retry-btn"
-            >
-              Retry Loading Settings
-            </Button>
+            {activeSection === 'account' && (
+              <AccountSettingsPanel onSelectSection={selectSection} />
+            )}
+
+            {activeSection === 'providers' && (
+              <div className="g-settings-stack" data-testid="settings-panel-providers">
+                {/* Global Notifications */}
+                {errorBanner && (
+                  <div data-testid="settings-error-banner">
+                    <Alert
+                      type={errorBannerCategory === 'conflict' ? 'warning' : errorBannerCategory === 'session_expired' ? 'info' : 'error'}
+                      title={errorBannerTitle}
+                      message={errorBanner}
+                      onDismiss={() => {
+                        setErrorBanner(null);
+                        setErrorBannerTitle(undefined);
+                      }}
+                      action={
+                        errorBannerCategory === 'conflict' ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => loadSettings()}
+                            data-testid="settings-conflict-refresh-btn"
+                          >
+                            Refresh Settings
+                          </Button>
+                        ) : errorBannerCategory === 'session_expired' ? (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => requireLogin(path)}
+                            data-testid="settings-reauth-btn"
+                          >
+                            Sign in again
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                  </div>
+                )}
+
+                {successBanner && (
+                  <div data-testid="settings-success-banner">
+                    <Alert type="success" message={successBanner} onDismiss={() => setSuccessBanner(null)} />
+                  </div>
+                )}
+
+                {/* Content Area */}
+                {loading ? (
+                  <div className="g-settings-loading" data-testid="settings-loading-state" role="status">
+                    <SpinnerIcon size={24} />
+                    <span>Loading provider credentials...</span>
+                  </div>
+                ) : initialLoadFailed || (!hasLoaded && errorBanner) ? (
+                  <div className="g-settings-error-box" data-testid="settings-initial-error-state">
+                    <p>Unable to load provider credentials. Please check your connection and try again.</p>
+                    <Button
+                      variant="primary"
+                      onClick={() => loadSettings()}
+                      icon={<RefreshCwIcon size={14} />}
+                      data-testid="settings-load-retry-btn"
+                    >
+                      Retry Loading Settings
+                    </Button>
+                  </div>
+                ) : hasLoaded ? (
+                  <div className="g-settings-stack">
+                    <GeminiProviderCard
+                      credential={credential}
+                      preference={preference}
+                      onModeChange={handleModeChange}
+                      onValidate={handleValidateCredential}
+                      onOpenSaveModal={() => setIsSaveModalOpen(true)}
+                      onOpenDeleteModal={() => setIsDeleteModalOpen(true)}
+                      isValidating={isValidating}
+                      isSavingMode={isSavingMode}
+                      validationFeedback={validationFeedback}
+                      onDismissValidationFeedback={() => setValidationFeedback(null)}
+                    />
+                    <GigaKeyUsageCard
+                      state={usageState}
+                      onRefresh={() => void loadUsage()}
+                      onRequireLogin={() => requireLogin(path)}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            )}
+
+            {activeSection === 'personalization' && (
+              <div className="g-settings-stack" data-testid="settings-panel-personalization">
+                <div className="g-settings-inline-link-card">
+                  <div>
+                    <strong>Looking for My Skills Library?</strong>
+                    <p>Install, publish, and toggle built-in or private skills in the dedicated Skills workspace.</p>
+                  </div>
+                  <Link to="/skills" className="g-btn g-btn--secondary g-btn--small">
+                    <WorkflowIcon size={15} />
+                    Open Skills Library
+                  </Link>
+                </div>
+                <PersonalizationView />
+              </div>
+            )}
+
+            {activeSection === 'appearance' && <AppearanceSettingsPanel />}
           </div>
-        ) : hasLoaded ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            <GeminiProviderCard
-              credential={credential}
-              preference={preference}
-              onModeChange={handleModeChange}
-              onValidate={handleValidateCredential}
-              onOpenSaveModal={() => setIsSaveModalOpen(true)}
-              onOpenDeleteModal={() => setIsDeleteModalOpen(true)}
-              isValidating={isValidating}
-              isSavingMode={isSavingMode}
-              validationFeedback={validationFeedback}
-              onDismissValidationFeedback={() => setValidationFeedback(null)}
-            />
-          </div>
-        ) : null}
+        </div>
       </div>
 
       {/* Add / Replace Key Modal */}

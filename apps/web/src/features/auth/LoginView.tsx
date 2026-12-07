@@ -1,22 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useAuth } from '../../app/context/AuthContext.js';
-import { useApiMode } from '../../app/context/ApiModeContext.js';
 import { useRouter } from '../../app/router.js';
 import { Input } from '../../components/Input.js';
 import { Button } from '../../components/Button.js';
 import { Alert } from '../../components/Alert.js';
-import { Badge } from '../../components/Badge.js';
 import { realApiClient } from '../../lib/api/client.js';
 import { GigaLogo } from '../../components/GigaLogo.js';
-import { cloudDemo } from '../../app/release-config.js';
 
 export const LoginView: React.FC = () => {
   const { login, error, clearError, sessionExpired } = useAuth();
-  const { mode, toggleMode } = useApiMode();
   const { returnAfterLogin } = useRouter();
 
-  const [email, setEmail] = useState(mode === 'mock' ? 'trangthu@demo.giga.dev' : '');
-  const [password, setPassword] = useState(mode === 'mock' ? 'CorrectPassword123!' : '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [registrationError, setRegistrationError] = useState<string | null>(null);
@@ -24,13 +20,6 @@ export const LoginView: React.FC = () => {
   const [clientErrors, setClientErrors] = useState<{ email?: string; password?: string; displayName?: string }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
-
-  useEffect(() => {
-    setEmail(mode === 'mock' ? 'trangthu@demo.giga.dev' : '');
-    setPassword(mode === 'mock' ? 'CorrectPassword123!' : '');
-    setRegistrationError(null);
-    setNotice(null);
-  }, [mode]);
 
   const switchForm = () => {
     setIsSignUp(!isSignUp); setClientErrors({}); setRegistrationError(null); setNotice(null); clearError(); setPassword('');
@@ -42,7 +31,6 @@ export const LoginView: React.FC = () => {
     clearError();
     setRegistrationError(null);
     setNotice(null);
-    if (isSignUp && mode !== 'real') return;
 
     const errors: { email?: string; password?: string; displayName?: string } = {};
     if (!email.trim()) {
@@ -113,17 +101,7 @@ export const LoginView: React.FC = () => {
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
           <GigaLogo variant="horizontal" tone="color" width={140} />
-          {!cloudDemo && <button
-            type="button"
-            onClick={toggleMode}
-            disabled={isSubmitting}
-            style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}
-            title="Toggle between Real API and Mock Fixtures"
-          >
-            <Badge status={mode === 'real' ? 'real' : 'demo'}>
-              Mode: {mode.toUpperCase()}
-            </Badge>
-          </button>}
+
         </div>
 
         <div style={{ marginBottom: '24px' }}>
@@ -135,26 +113,16 @@ export const LoginView: React.FC = () => {
           </p>
         </div>
 
-        {mode === 'mock' && (
-          <div
-            style={{
-              padding: '12px 14px',
-              backgroundColor: 'var(--giga-primary-subtle, rgba(59, 130, 246, 0.12))',
-              border: '1px solid rgba(59, 130, 246, 0.3)',
-              borderRadius: 'var(--giga-radius-md, 8px)',
-              fontSize: '12px',
-              color: 'var(--giga-text, #F8FAFC)',
-              marginBottom: '20px',
-            }}
-          >
-            <strong style={{ color: 'var(--giga-primary, #3B82F6)' }}>Demo Environment:</strong> Using test fixtures. You may click Sign In with prefilled credentials.
+        {notice && <div style={{ marginBottom: 16 }}><Alert type="success" message={notice} /></div>}
+        {sessionExpired && !error && (
+          <div style={{ marginBottom: 16 }} data-testid="login-session-expired-alert">
+            <Alert
+              type="info"
+              message="Your session expired. Sign in again to continue. Interrupted changes were not replayed automatically."
+            />
           </div>
         )}
-
-        {notice && <div style={{ marginBottom: 16 }}><Alert type="success" message={notice} /></div>}
-        {sessionExpired && !error && <div style={{ marginBottom: 16 }}><Alert type="info" message="Your session expired. Sign in again to continue." /></div>}
         {registrationError && <div style={{ marginBottom: 16 }}><Alert type="error" message={registrationError} onDismiss={() => setRegistrationError(null)} /></div>}
-        {isSignUp && mode === 'mock' && <div style={{ marginBottom: 16 }}><Alert type="info" message="Account creation uses the real API. Switch Mode to REAL above to continue." /></div>}
         {error && (
           <div style={{ marginBottom: '16px' }}>
             <Alert type="error" message={error} onDismiss={clearError} />
@@ -188,7 +156,7 @@ export const LoginView: React.FC = () => {
             disabled={isSubmitting}
           />
 
-          <Button type="submit" variant="primary" disabled={isSignUp && mode !== 'real'} loading={isSubmitting} style={{ marginTop: '8px' }}>
+          <Button type="submit" variant="primary" loading={isSubmitting} style={{ marginTop: '8px' }}>
             {isSignUp ? 'Create account' : 'Sign In to Workspace'}
           </Button>
         </form>

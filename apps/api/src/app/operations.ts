@@ -17,10 +17,30 @@ interface Compatibility {
 }
 
 const counts = `
+  WITH recent_agent_queue_samples AS (
+    SELECT EXTRACT(EPOCH FROM (MIN(e.created_at) - r.created_at)) * 1000 AS queue_latency_ms
+    FROM public.agent_runs r
+    JOIN public.agent_run_events e ON e.owner_id = r.owner_id AND e.run_id = r.id
+    WHERE r.created_at >= now() - interval '24 hours'
+      AND e.event_type = 'run.status' AND e.status = 'running'
+    GROUP BY r.owner_id, r.id, r.created_at
+  ), recent_agent_tool_samples AS (
+    SELECT duration_ms
+    FROM public.agent_run_steps
+    WHERE created_at >= now() - interval '24 hours' AND duration_ms IS NOT NULL
+  )
   SELECT pg_database_size(current_database())::text AS "databaseBytes",
     (SELECT count(*)::int FROM public.chat_generations WHERE status IN ('pending', 'streaming')
       AND COALESCE(started_at, created_at) < now() - interval '5 minutes') AS "stuckChat",
     (SELECT count(*)::int FROM public.agent_runs WHERE created_at >= now() - interval '24 hours') AS "agentAdmissions",
+    (SELECT count(*)::int FROM recent_agent_queue_samples) AS "agentQueueLatencySamples24h",
+    (SELECT COALESCE(ROUND(percentile_cont(0.95) WITHIN GROUP (ORDER BY queue_latency_ms)), 0)::int
+      FROM recent_agent_queue_samples) AS "agentQueueLatencyP95Ms",
+    (SELECT count(*)::int FROM recent_agent_tool_samples) AS "agentToolLatencySamples24h",
+    (SELECT COALESCE(ROUND(percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms)), 0)::int
+      FROM recent_agent_tool_samples) AS "agentToolLatencyP95Ms",
+    (SELECT COALESCE(SUM(attempt_count - 1), 0)::int FROM public.agent_runs
+      WHERE updated_at >= now() - interval '24 hours' AND attempt_count > 1) AS "agentRetryAttempts24h",
     (SELECT count(*)::int FROM public.agent_runs WHERE finished_at >= now() - interval '24 hours'
       AND status = 'completed') AS "agentCompleted",
     (SELECT count(*)::int FROM public.agent_runs WHERE finished_at >= now() - interval '24 hours'

@@ -10,7 +10,7 @@ import {
 } from '../src/features/agent/agent-verification-model.js';
 import { AgentVerificationPanel } from '../src/features/agent/AgentVerificationPanel.js';
 import { AgentRunView } from '../src/features/agent/AgentRunView.js';
-import { ApiModeProvider } from '../src/app/context/ApiModeContext.js';
+import { ApiModeProvider } from './fixtures/ApiModeContext.js';
 import { ThemeProvider } from '../src/app/context/ThemeContext.js';
 import { AuthProvider } from '../src/app/context/AuthContext.js';
 import { RouterProvider } from '../src/app/router.js';

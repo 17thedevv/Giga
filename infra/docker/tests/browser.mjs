@@ -119,9 +119,10 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
     await viewport(1440, 900);
     await send('Page.navigate', { url: base + route });
     await waitFor(loginReady, 'protected deep link redirects to login');
-    assert.equal(await evaluate('localStorage.getItem("giga_api_mode")'), 'real', 'Built application defaults to real API');
+    assert.equal(await evaluate('localStorage.getItem("giga_api_mode")'), null, 'Built application removes the retired API selector');
+    assert.equal(await evaluate('!!' + query('.g-mode')), false, 'Built application has no API source switch');
     assert.equal(await evaluate(sessionStatus), 401, 'Protected route starts with no session');
-    checks.push('real-mode default', 'protected deep link');
+    checks.push('real-only startup', 'protected deep link');
 
     if (fixtureChat) {
       await click(buttonText('Create account'), 'registration form opens');
@@ -143,7 +144,6 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
         await waitFor('location.pathname.startsWith("/chat/") && !(' + locationIs(beforeCreate) + ') && ' + signedIn, 'created conversation is selected');
         return evaluate('location.pathname');
       }
-      const created = await createChat();
       const model = '[aria-label="Select model"]';
       const reasoning = '[aria-label="Reasoning effort"]';
       const composer = 'textarea[aria-label="Message Giga"]';
@@ -154,6 +154,10 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
       const generationStatus = query('[aria-label="Latest turn controls"] [role="status"]');
       const reply = JSON.stringify('Deterministic Docker fixture.');
 
+      // Exercise the built full App's first-send route transition, without a
+      // pre-created conversation that would hide boundary remount regressions.
+      await goto('/chat', signedIn + ' && !!' + query(composer), 'fresh account opens blank Chat');
+      await waitFor('document.body.textContent.includes(\'No discussions yet. Click "New Chat" to begin.\')', 'fresh account has no conversations');
       await waitFor(query(model) + '?.value === "giga-chat-default"', 'default model is selected');
       await select(model, 'giga-chat-reasoning-fixture');
       await waitFor('!!' + query(reasoning + ' option[value="high"]') + ' && !' + query(reasoning + ' option[value="medium"]'), 'reasoning options match model capabilities');
@@ -162,9 +166,15 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
 
       await fill(composer, 'First browser fixture prompt');
       await click(query(sendButton), 'send first message');
+      await waitFor('location.pathname.startsWith("/chat/")', 'first send creates and selects a conversation');
+      const created = await evaluate('location.pathname');
       await waitFor(text(contents) + ' === "Deterministic" && !!' + query(stopButton), 'first delta renders while streaming');
       await waitFor(text(contents) + ' === ' + reply + ' && !' + query(stopButton), 'first response completes');
       await waitFor(text(generationStatus) + ' === "completed"', 'first turn reaches a durable terminal state');
+      await goto(created, locationIs(created) + ' && ' + text(contents) + ' === ' + reply, 'first-send response survives a real browser reload');
+      assert.equal(await evaluate('document.querySelectorAll(".g-message--user").length'), 1, 'Reload restores the first user turn');
+      assert.equal(await evaluate('document.querySelectorAll(".g-message--assistant").length'), 1, 'Reload restores one complete first response');
+      checks.push('fresh-account first-send route transition and persisted reload');
 
       await select(model, 'giga-chat-default');
       await waitFor('(!' + query(reasoning) + ' || ' + query(reasoning) + '.disabled) && !' + query(reasoning + ' option[value="high"]'), 'model without reasoning support cannot request it');
@@ -181,6 +191,23 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
       await goto(created, locationIs(created) + ' && ' + text(contents) + ' === ' + reply, 'chat messages survive a real browser reload');
       assert.equal(await evaluate('document.querySelectorAll(".g-message--user").length'), 2, 'Reload restores both user turns');
       checks.push('new conversation', 'incremental SSE', 'multi-turn history', 'model and reasoning', 'Stop', 'Retry', 'Regenerate', 'persisted chat reload');
+
+      for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
+        await viewport(width, height);
+        const layout = await evaluate(`(() => {
+          const box = selector => document.querySelector(selector).getBoundingClientRect();
+          return {
+            fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+            rowsSeparated: box('.g-composer-input').bottom <= box('.g-composer-controls').top &&
+              box('.g-composer-controls').bottom <= box('.g-composer-skills > summary').top,
+            actionHeight: box('[aria-label="Send Message"]').height,
+          };
+        })()`);
+        assert.ok(layout.fits && layout.rowsSeparated && layout.actionHeight >= 44,
+          `Composer controls fit without overlap at ${width}x${height}`);
+      }
+      await viewport(1440, 900);
+      checks.push('composer layout at 320, 390 and 1440 pixels');
 
       await fill(composer, 'Browser fixture rate limit');
       await click(query(sendButton), 'send a fixture request that the provider rate-limits');
@@ -231,6 +258,15 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
       await click(toggle, 'disable custom Skill');
       await waitFor(toggle + '?.getAttribute("aria-checked") === "false"', 'Skill toggle succeeds');
       await goto('/skills', toggle + '?.getAttribute("aria-checked") === "false"', 'Skill toggle persists after reload');
+      await viewport(320, 568);
+      const skillLayout = await evaluate(`['skills-view', 'skills-grid'].map(id => {
+        const element = document.querySelector('[data-testid="' + id + '"]');
+        return { id, width: element?.clientWidth ?? 0, scrollWidth: element?.scrollWidth ?? 0 };
+      })`);
+      assert.ok(skillLayout.every(element => element.width > 0 && element.scrollWidth <= element.width + 2),
+        'Populated Skills grid fits a 320 pixel viewport: ' + JSON.stringify(skillLayout));
+      await viewport(1440, 900);
+      checks.push('populated Skills grid has no nested horizontal overflow');
       if (cloudDemo) {
         await click(toggle, 're-enable the Skill for Chat');
         await waitFor(toggle + '?.getAttribute("aria-checked") === "true"', 'Skill becomes available for Chat selection');
@@ -320,12 +356,17 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
     }
 
     if (cloudDemo) {
-      assert.equal(await evaluate('!!' + query('button[aria-label="Coding Agent Workspace"]')), false, 'Cloud Demo hides Agent navigation');
+      assert.equal(await evaluate('!!' + query('button[aria-label="Coding Agent Workspace"]')), true, 'Authenticated Agent control-plane navigation is available');
       await evaluate('localStorage.setItem("giga_api_mode", "mock")');
-      await goto('/agent/runs/' + randomUUID(), 'document.body.textContent.includes("GigaAgent is unavailable")', 'Cloud Demo blocks a direct Agent deep link');
-      assert.equal(await evaluate('!!' + query('.g-mode')), false, 'Cloud Demo cannot switch to synthetic fixtures');
-      assert.equal(await evaluate('localStorage.getItem("giga_api_mode")'), 'real', 'Cloud Demo replaces a previously stored fixture preference');
-      checks.push('Cloud Demo Agent and mock-mode gates');
+      await goto('/agent/runs/' + randomUUID(), '!!' + query('[data-testid="agent-run-not-found"]'), 'Unknown Agent deep link shows the authoritative API failure');
+      assert.equal(await evaluate('!!' + query('.g-mode')), false, 'Agent cannot switch to synthetic fixtures');
+      assert.equal(await evaluate('localStorage.getItem("giga_api_mode")'), null, 'A retired fixture preference is removed on reload');
+      const capabilities = await evaluate('(await (await fetch("/api/v1/agent/capabilities", { cache: "no-store" })).json()).capabilities');
+      assert.equal(capabilities.runExecution.available, false, 'Cloud run execution stays unavailable');
+      assert.equal(capabilities.execute.available, false, 'Execute stays unavailable');
+      assert.equal(capabilities.cloudRuntime.available, false, 'No live sandbox runtime is enabled');
+      assert.equal(await evaluate('document.body.textContent.includes("React Task Manager")'), false, 'Unknown run does not substitute a workspace fixture');
+      checks.push('real Agent deep link', 'retired selector cleanup', 'Cloud Execute capability gates');
     }
 
     const account = query('button[aria-label="Account menu"]');

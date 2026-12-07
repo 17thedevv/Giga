@@ -4,8 +4,8 @@ import type {
   AgentMode,
   AgentStatus,
   VerifiedCheck,
-} from '../../lib/api/agent-contract.js';
-import { sanitizeUntrustedValue } from '../../lib/security/untrusted-content.js';
+} from '../../src/lib/api/agent-contract.js';
+import { sanitizeUntrustedValue } from '../../src/lib/security/untrusted-content.js';
 
 export interface PlanStep {
   readonly id: string;
@@ -239,7 +239,7 @@ const GOLDEN_REACT_RUN: AgentRunDetail = {
       status: 'created',
       additions: 85,
       deletions: 0,
-      diffPreview: '@@ -0,0 +1,85 @@\n+import React, { useState } from "react";\n+import { TaskList } from "./components/TaskList";\n+export function App() { ... }',
+      diffPreview: '@@ -0,0 +1,85 @@\n+import React, { useState } from "react";\n+import { TaskList } from "../../src/features/agent/components/TaskList.js";\n+export function App() { ... }',
     },
     {
       path: 'src/components/TaskList.tsx',

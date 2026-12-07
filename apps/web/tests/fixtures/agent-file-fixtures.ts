@@ -1,4 +1,4 @@
-import type { AgentSnapshotEntry, DemoWorkspaceSnapshot } from './agent-file-model.js';
+import type { AgentSnapshotEntry, DemoWorkspaceSnapshot } from '../../src/features/agent/agent-file-model.js';
 
 function textFile(path: string, content: string): AgentSnapshotEntry {
   return { path, kind: 'file', sizeBytes: new TextEncoder().encode(content).byteLength, preview: { kind: 'text', content } };
@@ -22,7 +22,7 @@ const reactSnapshot: DemoWorkspaceSnapshot = {
     { path: 'public', kind: 'folder' },
     { path: 'notes', kind: 'folder' },
     { path: 'config', kind: 'folder' },
-    textFile('src/App.tsx', "import { TaskList } from './components/TaskList';\n\nexport function App() {\n  return <TaskList />;\n}\n"),
+    textFile('src/App.tsx', "import { TaskList } from '../../src/features/agent/components/TaskList.js';\n\nexport function App() {\n  return <TaskList />;\n}\n"),
     textFile('src/components/TaskList.tsx', "type Task = { id: string; title: string; done: boolean };\n\nexport function TaskList() {\n  const tasks: Task[] = [];\n  return <ul>{tasks.map((task) => <li key={task.id}>{task.title}</li>)}</ul>;\n}\n"),
     textFile('src/pages/Home.tsx', "export const pageTitle = 'Tasks';\n"),
     textFile('src/lib/format.ts', "export const formatCount = (count: number) => `${count} tasks`;\n"),
