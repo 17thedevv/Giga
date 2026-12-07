@@ -1,6 +1,25 @@
 # Giga V1 DigitalOcean rollout and approval packet
 
-Status: REVIEW REMEDIATION; production migration/budget/rollback GO is absent. Ordinary deployment is already authorized by [owner directive](../engineering/GIGA_V1_DEPLOYMENT_AUTHORIZATION.md). This is the single consolidated approval packet; it does not grant approval or prove deployment. Candidate: PR #80, now receiving the P1 first-send lifecycle remediation. The earlier `0fe92c7be4e5abd26cb13c501450f34a26ee55cf`/`434b43e3412d45d8b2cec203df0f5bef196ba91e` CI receipts predate that fix. See [remediation evidence](17T-67-v1-integration.md); use the exact new SHA/CI receipts posted on PR #80 for re-review and cutover. No migration SQL, registry, budget policy or rollback scope changes in this remediation.
+Status: OWNER GO RECEIVED, conditional on verification and the valid academic-demo window below. Ordinary deployment was already authorized by [owner directive](../engineering/GIGA_V1_DEPLOYMENT_AUTHORIZATION.md). This is the single consolidated approval packet, not a deployment receipt. Owner-reviewed source: PR #80 `8f935e90e74781a4a7eaa8ebbfe3cacd726f98ff`; any later documentation-only head requires delta inspection and exact-head CI. No migration SQL, registry, budget policy or rollback scope changed in the remediation.
+
+## Consolidated owner decision — 2026-12-07
+
+The product owner/repository administrator supplied **GIGA V1.0 — CONSOLIDATED OWNER APPROVAL PACKAGE** in the execution chat after reviewing source `8f935e90e74781a4a7eaa8ebbfe3cacd726f98ff`. Record this as an **owner-authorized exception, not independent human approval**. The owner accepts AI-assisted technical review, automated verification and owner acceptance for this release, and explicitly invokes the documented emergency exception in Git Workflow section 1. No review is forged and no GitHub protection may be bypassed. The owner states the P1 source re-review resolves the identified cause; no second developer participation is required under this exception.
+
+Approved actions, preserving the unchanged hashes and scopes in this packet:
+
+- Conditional squash merge of PR #80 after Backend/PostgreSQL, Frontend, Compose/browser and Git CI; if HEAD changes, inspect the delta and run corresponding CI. Do not merge constituent PRs or deferred features.
+- Temporary maintenance and pause of ALL public writes; fresh encrypted off-host backup, integrity/decryption and disposable restore verification.
+- Forward migrations **020–024 only** and retained-copy rollback as written below. Preserve the original production database. No overwrite/drop, no 025+, no applied migration change and no bypass of migration022's budget trigger.
+- Deploy the exact verified integrated revision on the existing Droplet, verify actual image SHA/HTTPS/auth/persistence/Settings/Skills/capability restrictions/desktop/mobile, reopen only after acceptance, otherwise perform the approved rollback.
+- Attempt read-only provider usage reconciliation if access exists. Incomplete reconciliation means **Platform Key dispatch unavailable, NO seed/reset/live paid smoke**. Do not use lower bounds as totals or silently fall back to Mock. Preserve independently safe BYOK capability; do not perform live BYOK acceptance calls without separate authorization.
+- Limited deployment with platform-funded Gemini unavailable is allowed; do not claim live AI acceptance or full GigaChat release success without verified generation. No new resources, feature expansion, live Cloud Execute or credentials change. Complete release and academic documentation after actual deployment.
+
+Governance verification: GitHub API on 2026-12-07 reports `main.protected=false`, `/rules/branches/main` returns `[]`. No settings were changed. ADR-011 ratification PR #59 is merged at `f9f81cc8dfd4d83b201a05303b97be5e596bfb13`; independent reviewer `Edtc235200732-create` submitted APPROVED on 2026-11-30T06:58:28Z. This historical ratification is not an independent approval of PR #80.
+
+**Specific remaining input:** ADR-011's old demo window ended 2026-12-07T00:00Z. Revised end and backup-retention dates have been requested; do not infer them from general deployment GO. The existing self-managed PostgreSQL topology remains limited to synthetic, non-sensitive academic data, not INV-05-compliant customer production. No storage invariant is waived by the owner review exception.
+
+Provider reconciliation access check: no connected Google Cloud billing/usage tool, no local `gcloud`, credential store or application-default credential. Existing generation metadata cannot establish deleted/prior attempts. Keep the platform budget uninitialized/paused; never infer zero prior use. No paid acceptance calls are authorized by this decision.
 
 ## Verified target and retained rollback artifacts
 

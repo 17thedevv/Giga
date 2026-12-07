@@ -1,5 +1,15 @@
 # GIGA MASTER EXECUTION
 
+## Owner GO and exact-source CI checkpoint — 2026-12-07
+
+Owner reviewed remediation source `8f935e90e74781a4a7eaa8ebbfe3cacd726f98ff`, accepted AI-assisted technical review/automation/owner acceptance, and explicitly authorized the Git Workflow emergency review exception. **Not independent human approval.** Squash merge of #80 is authorized after exact-head verification. Ordinary deployment, unchanged migrations020–024, maintenance/write pause, fresh backup/disposable restore and retained-copy rollback are GO under the [single consolidated packet](../evidence/GIGA_V1_DIGITALOCEAN_ROLLOUT.md). No 025+, original DB overwrite/drop, credential changes, billable resource creation, paid provider smoke, constituent merges or live Execute activation.
+
+All exact-source workflows on `8f935e90` completed SUCCESS: Backend47749286787, Frontend47749286846, Compose/browser47749286790, Git47749286738/47749338835. The built-browser fresh-account first-send and immediate persisted reload step succeeded in Compose. GitHub main is `da10c424`; API reports protected=false and active rules `[]`, with no settings change. ADR-011's ratification PR#59/independent approval was reverified. SSH preflight still shows the old healthy image/schema topology, not a new deployment.
+
+Owner permits a limited release with Platform Key unavailable when Gemini historical totals cannot be reconciled: do not seed/reset budget or make live platform/BYOK calls; preserve safe independent BYOK configuration. No GCP usage connector/local authenticated CLI is available; retained metadata remains a lower bound. Do not claim full/live AI acceptance.
+
+Remaining specific input is the renewed academic-demo end and encrypted-backup retention dates: prior window ended 2026-12-07T00:00Z. Asked only for those dates, not another migration/deployment/review permission. Synthetic-only academic storage boundary remains mandatory. Next: verify this documentation-only delta/new-head CI, squash merge under the recorded owner exception, verify final integrated revision and execute the approved cutover once the valid window is recorded. Keep all original primary edits untouched; do not mark broader Linear acceptance Done.
+
 ## Latest checkpoint: PR #80 P1 remediation — 2026-12-07 11:23 Asia/Bangkok
 
 This entry supersedes older next-action and candidate-review states below. User scope is final review remediation only; no new features. Review [6215538983](https://github.com/17thedevv/Giga/pull/80#pullrequestreview-6215538983) is technical feedback by the PR author, not independent human approval.

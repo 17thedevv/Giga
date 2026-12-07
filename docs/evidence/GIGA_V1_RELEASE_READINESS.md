@@ -1,5 +1,7 @@
 # Giga V1 release readiness
 
+> Current owner decision supersedes older approval-pending statements below: AI-assisted review/automation/owner acceptance is authorized via the documented emergency exception, **not independent human approval**. Owner-reviewed P1 source `8f935e90e74781a4a7eaa8ebbfe3cacd726f98ff` has all four exact-head CI workflows green. Migrations020–024, maintenance/backup and retained-copy rollback are GO in the [single packet](GIGA_V1_DIGITALOCEAN_ROLLOUT.md). Platform-funded Gemini may remain unavailable with no seed/live calls; safe BYOK is preserved. Valid renewed academic-demo dates and final integrated/deployed verification remain open. This is a limited academic release, not a full live-AI signoff.
+
 ## Latest owner authorization and DigitalOcean preflight
 
 `curl` preflight on the verified hostname: `/login` HTTP 200 and `/health` HTTP 200, both TLS verification result 0. No authenticated or provider smoke was run, and no deployed SHA was established.
