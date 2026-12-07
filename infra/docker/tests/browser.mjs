@@ -183,6 +183,23 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
       assert.equal(await evaluate('document.querySelectorAll(".g-message--user").length'), 2, 'Reload restores both user turns');
       checks.push('new conversation', 'incremental SSE', 'multi-turn history', 'model and reasoning', 'Stop', 'Retry', 'Regenerate', 'persisted chat reload');
 
+      for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
+        await viewport(width, height);
+        const layout = await evaluate(`(() => {
+          const box = selector => document.querySelector(selector).getBoundingClientRect();
+          return {
+            fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+            rowsSeparated: box('.g-composer-input').bottom <= box('.g-composer-controls').top &&
+              box('.g-composer-controls').bottom <= box('.g-composer-skills > summary').top,
+            actionHeight: box('[aria-label="Send Message"]').height,
+          };
+        })()`);
+        assert.ok(layout.fits && layout.rowsSeparated && layout.actionHeight >= 44,
+          `Composer controls fit without overlap at ${width}x${height}`);
+      }
+      await viewport(1440, 900);
+      checks.push('composer layout at 320, 390 and 1440 pixels');
+
       await fill(composer, 'Browser fixture rate limit');
       await click(query(sendButton), 'send a fixture request that the provider rate-limits');
       await waitFor(text(generationStatus) + ' === "failed" && !!' + query('[role="alert"]'), 'provider error reaches a durable failed state and is shown inline');
@@ -232,6 +249,13 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
       await click(toggle, 'disable custom Skill');
       await waitFor(toggle + '?.getAttribute("aria-checked") === "false"', 'Skill toggle succeeds');
       await goto('/skills', toggle + '?.getAttribute("aria-checked") === "false"', 'Skill toggle persists after reload');
+      await viewport(320, 568);
+      assert.ok(await evaluate(`['skills-view', 'skills-grid'].every(id => {
+        const element = document.querySelector('[data-testid="' + id + '"]');
+        return element && element.scrollWidth <= element.clientWidth + 2;
+      })`), 'Populated Skills grid fits a 320 pixel viewport');
+      await viewport(1440, 900);
+      checks.push('populated Skills grid has no nested horizontal overflow');
       if (cloudDemo) {
         await click(toggle, 're-enable the Skill for Chat');
         await waitFor(toggle + '?.getAttribute("aria-checked") === "true"', 'Skill becomes available for Chat selection');
@@ -323,7 +347,7 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
     if (cloudDemo) {
       assert.equal(await evaluate('!!' + query('button[aria-label="Coding Agent Workspace"]')), true, 'Authenticated Agent control-plane navigation is available');
       await evaluate('localStorage.setItem("giga_api_mode", "mock")');
-      await goto('/agent/runs/' + randomUUID(), '!!' + test('agent-run-not-found'), 'Unknown Agent deep link shows the authoritative API failure');
+      await goto('/agent/runs/' + randomUUID(), '!!' + query('[data-testid="agent-run-not-found"]'), 'Unknown Agent deep link shows the authoritative API failure');
       assert.equal(await evaluate('!!' + query('.g-mode')), false, 'Agent cannot switch to synthetic fixtures');
       assert.equal(await evaluate('localStorage.getItem("giga_api_mode")'), null, 'A retired fixture preference is removed on reload');
       const capabilities = await evaluate('(await (await fetch("/api/v1/agent/capabilities", { cache: "no-store" })).json()).capabilities');

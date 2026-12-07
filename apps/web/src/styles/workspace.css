@@ -195,3 +195,17 @@
 .g-usage-budget{padding:14px;background:var(--giga-bg);border:1px solid var(--giga-border);border-radius:8px;display:flex;flex-direction:column;gap:10px}.g-usage-budget__grid{padding:10px}
 .g-usage-footer{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--giga-border)}.g-usage-reset{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--giga-text-secondary)}.g-usage-reset strong{color:var(--giga-text)}
 @media(max-width:768px){.g-settings-page{padding:16px 14px}.g-settings-shell{grid-template-columns:minmax(0,1fr);gap:16px}.g-settings-sidebar{display:none}.g-settings-mobile-nav{display:block}.g-settings-card{padding:16px}.g-settings-nav-item{min-height:44px}}
+
+/* Keep composer rows in normal flow so Skills and model controls cannot overlap. */
+.g-composer-card{display:grid;grid-template-areas:"input" "controls" "skills";grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;padding:16px;background:var(--giga-surface);border:1px solid var(--giga-border-strong);border-radius:20px;box-shadow:0 3px 14px #302e2908}
+.g-composer-card:focus-within{border-color:var(--giga-primary);box-shadow:0 0 0 2px var(--giga-primary-subtle)}
+.g-composer-card .g-composer-input{grid-area:input;min-width:0;min-height:64px;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
+.g-composer-card .g-composer-input>div{min-width:0}
+.g-composer-card .g-composer-input .g-btn{position:static;flex:0 0 44px;align-self:flex-end;width:44px;min-width:44px;min-height:44px!important}
+.g-chat-composer .g-composer-card .g-composer-controls{grid-area:controls;position:static;min-width:0;min-height:36px;gap:8px!important;flex-wrap:wrap!important}
+.g-composer-card .g-select{font-size:12px!important}
+.g-composer-card .g-composer-controls>div{max-width:100%;min-width:0}
+.g-composer-card .g-composer-skills{grid-area:skills;min-width:0}
+.g-composer-skills:not([open])>.g-composer-skills-panel{display:none}
+.g-composer-card .g-composer-skills>summary{min-height:36px}
+@media(max-width:768px){.g-composer-card{padding:12px;border-radius:17px}.g-chat-composer .g-composer-card .g-composer-controls .g-select{min-height:44px!important}.g-composer-card .g-composer-skills>summary{min-height:44px}}
