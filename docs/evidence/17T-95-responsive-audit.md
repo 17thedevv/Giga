@@ -35,3 +35,7 @@ The test-only server binds only `127.0.0.1:4181`, refuses any configured `TEST_D
 ## Compose remediation
 
 Head `4551f10` passed Frontend/Git CI but failed Compose because the browser harness expected the retired stored source selector and blanket-hidden Agent UI. Head `f25e7a4` retained those corrections but failed with artifact detail `test is not defined` in the newly added assertion; fixed to use the existing query helper. New Compose assertions preserve auth/session/provider checks, require disabled Cloud Execute/runtime capabilities, and detect Composer overlap/44px action targets and nested Skills overflow. No security guard is removed. The next exact-head Compose run is required; neither failed run is counted as PASS.
+
+### Linux Compose follow-up — 2026-12-07
+
+Head 7c37818 passed Frontend CI 47739766397 and Git workflow 47739766353. Compose 47739766416 progressed past real browser auth/deep-link/logout and then failed the newly added populated Skills 320px assertion. Local IAB geometry had passed with its different scrollbar/font metrics; do not generalize that to Linux Chrome. Added wrapping to card badges/status/actions and the Skills tab row, min-width zero and safe wrapping for long unbroken metadata; retained the grid clamp. The CI assertion now reports safe numeric container geometry if it fails. Local Skills tests 13/13, build/bundle scan/diff passed. Exact-head Linux Compose must be rerun; its result is still pending, not PASS.
