@@ -77,3 +77,32 @@ Docker CPU and memory readings are point-in-time service samples. Collector CPU 
 | Sandbox cost operations | Deferred pending approval of provider access, budget controls and a reconciliation policy. Quota anomaly counts and simulated provider faults cover local behavior. Live billed usage, invoice matching and orphan recovery remain unverified. |
 
 **Proposed follow-up for product-owner approval.** Specify an append-only, redacted operations audit trail with actor, action, target and outcome, a retention policy, role-gated access, and isolated tests for denied access, duplicates and worker/cleanup failures. Define idempotent retry and kill actions against the existing fencing rules. For cost reconciliation, first compare synthetic usage and charge fixtures with documented tolerances and a mismatch workflow. Treat read-only live provider reconciliation as a separate approval gate with scoped access and an agreed cost limit. Keep the existing Linear criteria open until the owner approves the split.
+
+## December 7 — aggregate lease and quota metric follow-up
+
+Test-only implementation commit `75e9dea59e29ba1bb6b4505925dc4b9edfa749b2` on `feat/17t-87-backend-operations` extends the real-PostgreSQL `/ops` fixture. It now creates an expired worker lease through `AgentRepository`, commits a synthetic quota attempt against a 1 ms test policy through `AgentQuotaService`, and asserts the aggregate counters increase without exposing the prompt, owner ID, lease token or worker ID. It does not change API routes, DTOs, migrations, runtime behavior or Cloud enablement.
+
+Local checks on this source commit:
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | Passed |
+| `npm run build` | Passed |
+| `npx tsx --test tests/observability.test.ts` | 6 passed, 0 failed, 1 skipped |
+| `npm test` | 664 tests reported; 576 passed, 27 failed, 34 skipped |
+| `git diff --check` | Passed |
+
+The new aggregate scenario is the skipped test above: this machine has no `TEST_DATABASE_URL`, so the test helper selected `pg-mem` and explicitly skipped the PostgreSQL-only case. The full API run cannot establish a PostgreSQL result either; it reports dedicated-PostgreSQL suites without their required database and a `pg-mem` out-of-order migration case that encounters an already-existing index. At the local checkpoint, PostgreSQL backend CI was still required; exact-head CI subsequently passed as recorded below. Do not infer a pass from the local skip or full-suite run.
+
+No provider, Cloud, production or database service was provisioned. Issue 17T-87 stays In Progress; audit schema/retention/access, operator retry/kill design, latency/retry coverage, and live billing evidence remain open or approval-gated.
+
+## December 7 — exact-head PostgreSQL CI
+
+Draft [PR #75](https://github.com/17thedevv/Giga/pull/75) head `e81b3eec7b22d5ad34f28270e996d334173d1110` was based on `main` `7c636de7d70d48b1b589a5b2356b3b62f48b98ba`. Its Backend CI [run 47702571984](https://github.com/17thedevv/Giga/actions/runs/47702571984) passed 715 tests with 0 failures and 0 skips on a PostgreSQL 16 service. Compose smoke [run 47702572118](https://github.com/17thedevv/Giga/actions/runs/47702572118) and Git workflow [run 47702572038](https://github.com/17thedevv/Giga/actions/runs/47702572038) also passed on that head. The ops fixture therefore ran in PostgreSQL CI; it was not inferred from the local pg-mem skip. No independent review was submitted. The follow-up evidence commit is documentation-only; the latest PR head and its checks are tracked in the master execution ledger.
+## December 7 — queue/tool latency and retry metrics
+
+Source commit efab17770f96b25d4fde4f9fcb409d98c1e6c3fa extends the private /ops snapshot with 24-hour p95 queue latency and tool latency, their sample counts, and retry attempts. Queue samples use each recently admitted run's first run.status=running event; tool samples use recorded agent_run_steps.duration_ms; retries sum attempt_count - 1 for runs updated in the window. Values contain no owner, run, workspace or tool labels. The implementation uses existing tables and adds no migration; the runbook now documents definitions and the zero-sample case.
+
+The PostgreSQL integration fixture now creates a retry takeover, a run with a 10-second queue delay and a completed synthetic tool step. It asserts the queue/tool sample counts, p95 values and retry counter, in addition to the existing expired-lease and over-budget counters, and confirms private fixture values remain absent from /ops output.
+
+Local typecheck/build, focused observability file (6 passed, 1 PostgreSQL-only skip) and diff check passed. On PR #75 source head efab17770f96b25d4fde4f9fcb409d98c1e6c3fa, the first Backend CI attempt reported one timing failure in the existing Chat stop test (10 ms cancellation assertion); the new PostgreSQL ops snapshot passed. Rerun job 146258938317 then passed all 715 tests with 0 failures and 0 skips on PostgreSQL 16. Compose smoke run 47704847118 and Git workflow run 47704903985 passed. The latest evidence-only head and final exact-head checks are recorded in the master execution ledger. PR remains Draft with no independent review; 17T-87 remains In Progress.

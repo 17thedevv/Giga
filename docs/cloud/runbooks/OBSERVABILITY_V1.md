@@ -57,6 +57,8 @@ Defaults below are starting thresholds for local testing. Tune using the host's 
 
 `GIGA_OPS_ANOMALIES` sets the minimum anomaly count for Chat and Agent alerts and defaults to 1. Admission, completion and cancellation counts cover the last 24 hours. Pending-state metrics are sampled when the collector runs. A cleanup failure may remain visible until reviewed recovery clears the durable state. These aggregates contain no owner IDs, prompts, handles or estimated provider spend. Local tests exercise simulated Agent states.
 
+The internal `/ops` snapshot also reports 24-hour p95 queue and tool latency with sample counts, plus retry attempts. Queue latency is the first `run.status=running` event minus admission time for runs admitted in the window. Tool latency uses recorded `agent_run_steps.duration_ms` for steps started in the window. Retry attempts sum `attempt_count - 1` for runs updated in the window. All values are aggregate numbers with no owner, run, tool or workspace labels; a zero latency with zero samples means there is no measured sample in the window.
+
 ## Backup and incident recovery
 
 Run the backup with a unique archive path on a private filesystem that supports hard links. The script publishes the final archive name after a successful nonempty dump and records `complete` in its status file. A normal failure records `failed`. An interruption can leave a `pending` status and a temporary file with `.partial.` in its name. Use a new path for a retry. Retain or prune archive and status files together. Keep fewer than 1,000 markers per monitored directory. Create a new verified backup to establish freshness for archives from before status files were added.
