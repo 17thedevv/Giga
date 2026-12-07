@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "timestampUtc": "2026-12-07T04:54:45.681Z",
+  "httpStatus": 200,
+  "errorCode": "DEMO_PROVIDER_BUDGET_UNAVAILABLE",
+  "eventNames": [
+    "message.started",
+    "stream.error",
+    "message.failed"
+  ],
+  "providerBudget": "unavailable",
+  "liveProviderCalls": 0,
+  "scope": "negative fail-closed SSE gate; not live AI acceptance"
+}

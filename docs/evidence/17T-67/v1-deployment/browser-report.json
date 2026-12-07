@@ -1,0 +1,97 @@
+{
+  "status": "PASS",
+  "testedCommit": "da900072fa84ecf977ecbaa6acaa9fe805551203",
+  "origin": "https://gigachat.44b7bb0c.sslip.io",
+  "timestampUtc": "2026-12-07T04:50:03.553Z",
+  "liveProviderCalls": 0,
+  "liveAiAcceptance": "NOT RUN",
+  "checks": [
+    "real UI login, protected route and HttpOnly session; no source selector",
+    "Settings shows unavailable provider budget; independent BYOK configuration retained, no live calls",
+    "real Skill creation/reload and saved Personalization persistence",
+    "Agent runExecution/ask/plan/execute/cloudRuntime all unavailable",
+    "API restart preserves authenticated session and conversation in PostgreSQL",
+    "real browser logout invalidates session"
+  ],
+  "layouts": [
+    {
+      "name": "login-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "chat-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "chat-mobile",
+      "width": 390,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "settings-budget-unavailable-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "settings-budget-unavailable-mobile",
+      "width": 390,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "skills-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "skills-mobile",
+      "width": 390,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "personalization-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "agent-disabled-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "agent-disabled-mobile",
+      "width": 390,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "chat-after-restart-mobile",
+      "width": 390,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    }
+  ],
+  "screenshots": [
+    "login-desktop.png",
+    "chat-desktop.png",
+    "chat-mobile.png",
+    "settings-budget-unavailable-desktop.png",
+    "settings-budget-unavailable-mobile.png",
+    "skills-desktop.png",
+    "skills-mobile.png",
+    "personalization-desktop.png",
+    "agent-disabled-desktop.png",
+    "agent-disabled-mobile.png",
+    "chat-after-restart-mobile.png"
+  ]
+}

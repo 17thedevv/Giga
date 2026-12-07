@@ -1,0 +1,49 @@
+{
+  "checkedAt": "2026-12-07T04:46:32.461Z",
+  "origin": "https://gigachat.44b7bb0c.sslip.io",
+  "liveChat": false,
+  "steps": [
+    {
+      "name": "HTTP redirects to HTTPS and untrusted Host is rejected",
+      "status": "PASS",
+      "durationMs": 281,
+      "details": {
+        "redirectStatus": 308,
+        "untrustedHost": "closed without HTTP body (Nginx 444)"
+      }
+    },
+    {
+      "name": "HTTPS health, SPA entrypoints, and strict security headers",
+      "status": "PASS",
+      "durationMs": 617,
+      "details": {
+        "service": "giga-api"
+      }
+    },
+    {
+      "name": "CSRF protection rejects missing and foreign Origin",
+      "status": "PASS",
+      "durationMs": 135
+    },
+    {
+      "name": "Register, login, session cookies, isolation, and logout lifecycle",
+      "status": "PASS",
+      "durationMs": 2500
+    },
+    {
+      "name": "Agent Cloud remains explicitly disabled",
+      "status": "PASS",
+      "durationMs": 90
+    },
+    {
+      "name": "Real Chat SSE stream, persistence, Stop, Retry, and Regenerate",
+      "status": "SKIPPED",
+      "reason": "Pass --live-chat to exercise live LLM calls"
+    },
+    {
+      "name": "Cleanup disposable smoke conversation",
+      "status": "PASS",
+      "durationMs": 91
+    }
+  ]
+}

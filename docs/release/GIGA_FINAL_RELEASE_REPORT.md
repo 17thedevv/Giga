@@ -1,5 +1,17 @@
 # Giga final release report
 
+## Current result — 2026-12-07
+
+**DEPLOYED — limited public academic demo**, source `da900072fa84ecf977ecbaa6acaa9fe805551203`, public opened05:00:04UTC/12:00:04ICT at https://gigachat.44b7bb0c.sslip.io/ . See [actual deployment evidence](GIGA_LIVE_DEPLOYMENT_EVIDENCE.md) and the [single approved rollout receipt](../evidence/GIGA_V1_DIGITALOCEAN_ROLLOUT.md) for exact image, migration020–024, backup/restore, rollback rehearsal, final CI and deployed browser checks. PR#80 P1 first-send route-remount fix is included, with full-App and real Compose browser regression. No constituent/deferred-feature merge.
+
+Platform-funded Gemini remains unavailable without historical billing reconciliation or a seeded budget. No live platform/BYOK provider call, full GigaChat/live-AI acceptance, or isolated Agent execution is claimed. BYOK configuration remains available independently. Production Demo fixtures, Memory and Plugins are excluded. API contract remains DRAFT. The owner explicitly accepted AI-assisted review/automation/owner acceptance under the recorded emergency exception; no independent human approval is claimed.
+
+This deployment is synthetic-only and bounded by ADR-011's2026-12-07T05:00Z–2026-12-14T05:00Z window, sameUSD20 inclusive total without resetting prior spending. It does not satisfy INV-05 customer-production storage requirements. Academic Word/PDF/PowerPoint/guide/demo/Q&A preparation uses this actual deployed revision and its disclosed limitations; student identity details are kept out of public source.
+
+## Historical release-candidate report — 2026-11-30
+
+The original report below remains historical evidence of its own unshipped candidate.
+
 **Report date:** 2026-11-30
 
 **Release branch:** `build/17t-12-release-closure`
