@@ -13,3 +13,8 @@ No visual findings are confirmed yet. For each actual finding record ID, route, 
 ## Current tooling blocker
 
 Earlier CUA attempt found no Chrome/IAB browser provider and failed to activate the existing Chrome native window. That attempt does not verify any layout. Retry browser availability before final acceptance; keep this gate open if unavailable. Runtime source inspection and unit tests do not satisfy it.
+
+## Local Login evidence — 2026-12-07 09:47 Asia/Bangkok
+
+Prior tooling blocker superseded: CUA IAB now works. Actual local Login at PR #78 head 4551f10 was inspected at 1440x900 and 390x844; no horizontal overflow and no source toggle, both fields empty. Screenshots in docs/evidence/17T-95 on PR #78. This is PARTIAL local Login coverage; full authenticated routes, Light/Dark, all nine viewports and zoom, final deployed acceptance remain NOT RUN. Do not interpret the initial status heading as a claim that these two checks were absent; this dated entry supersedes it.
+
