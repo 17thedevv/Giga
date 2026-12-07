@@ -1,7 +1,7 @@
 import type { AgentRun, AgentStatus, VerifiedCheck, VerifiedCheckOutcome } from '../../lib/api/agent-contract.js';
 import type { PublicAgentRunEvent } from '../../lib/api/agent-events.js';
 import { sanitizeUntrustedText } from '../../lib/security/untrusted-content.js';
-import type { AgentRunDetail } from './workspace-fixtures.js';
+import type { AgentRunDetail } from './agent-presentation-types.js';
 
 export const MAX_VERIFICATION_STEPS = 100;
 export const MAX_VERIFIED_CHECKS = 100;

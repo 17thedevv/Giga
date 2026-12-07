@@ -9,7 +9,7 @@ import {
   projectDemoWorkspaceSnapshot,
   validateWorkspaceRelativePath,
 } from '../src/features/agent/agent-file-model.js';
-import { DEMO_WORKSPACE_SNAPSHOT_FIXTURES, getDemoWorkspaceSnapshot } from '../src/features/agent/agent-file-fixtures.js';
+import { DEMO_WORKSPACE_SNAPSHOT_FIXTURES, getDemoWorkspaceSnapshot } from './fixtures/agent-file-fixtures.js';
 
 function snapshot(entries: unknown[], extra: Record<string, unknown> = {}) {
   return {

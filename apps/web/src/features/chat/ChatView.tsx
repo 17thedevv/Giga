@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from '../../app/router.js';
-import { useApiMode } from '../../app/context/ApiModeContext.js';
 import type { Conversation, Message, ModelMetadata, ReasoningEffort, ChatTurnVariants, ChatGeneration, ChatStreamEvent, SkillListItem } from '../../lib/api/types.js';
 import { realApiClient, ApiException } from '../../lib/api/client.js';
-import { mockDataAdapter } from '../../lib/api/mock-adapter.js';
 import { ConversationSidebar } from './ConversationSidebar.js';
 import { MessageBubble } from './MessageBubble.js';
 import { Composer } from './Composer.js';
@@ -21,9 +19,22 @@ const POLL_INTERVAL_MS = 150;
 const STOP_FALLBACK_TIMEOUT_MS = 600;
 const MAX_SELECTED_SKILLS = 3;
 
-function describeChatError(error: unknown): string {
+export function describeChatError(error: unknown): string {
   if (error instanceof ApiException) {
     switch (error.code) {
+      case 'CHAT_USER_QUOTA_EXHAUSTED':
+        return 'Your daily Giga Platform Key quota has been reached. Wait until UTC midnight reset or switch to your Personal Gemini API Key in Settings.';
+      case 'CHAT_PLATFORM_QUOTA_EXHAUSTED':
+        return 'The shared daily Giga Platform Key quota has been reached. Try again after UTC midnight reset or use your Personal Gemini API Key in Settings.';
+      case 'CHAT_CONCURRENCY_LIMIT':
+      case 'RUNTIME_CAPACITY':
+        return 'Chat is at its concurrent generation limit. Wait for another response to finish and try again.';
+      case 'DEMO_PROVIDER_BUDGET_EXHAUSTED':
+        return 'The shared Giga Platform demo budget has been exhausted. Personal Gemini API Keys (BYOK) are unaffected and can be configured in Settings.';
+      case 'DEMO_PROVIDER_BUDGET_UNAVAILABLE':
+        return 'The Giga Platform demo budget is currently unavailable or paused. Try again later or use your Personal Gemini API Key in Settings.';
+      case 'PROVIDER_FAILURE':
+        return 'The AI provider returned an invalid or rejected response. You can retry this turn or check your provider settings.';
       case 'PROVIDER_RATE_LIMIT':
       case 'BYOK_PROVIDER_ERROR':
         return 'The AI provider is rate limiting this request. Wait a little and try again, or choose a different credential in Settings.';
@@ -40,8 +51,6 @@ function describeChatError(error: unknown): string {
         return 'Chat is temporarily unavailable. Check your connection and try again shortly.';
       case 'RATE_LIMITED':
         return 'You have sent requests too quickly. Wait briefly before trying again.';
-      case 'RUNTIME_CAPACITY':
-        return 'Chat is at its concurrent generation limit. Wait for another response to finish and try again.';
       case 'CHAT_SKILLS_INVALID':
         return 'The selected Chat skills conflict or exceed the instruction limit. Remove one skill and retry.';
       case 'CHAT_SKILLS_UNAVAILABLE':
@@ -73,7 +82,6 @@ const isTerminalStatus = (status: string): boolean => {
 
 export const ChatView: React.FC = () => {
   const { params, navigate } = useRouter();
-  const { mode } = useApiMode();
   const conversationId = params.conversationId;
 
   const conversationIdRef = useRef<string | undefined>(conversationId);
@@ -105,9 +113,6 @@ export const ChatView: React.FC = () => {
   const [historyLoadError, setHistoryLoadError] = useState(false);
   const actionLockRef = useRef(false);
   const operationRef = useRef(0);
-  const modeRef = useRef(mode);
-  const routeModeRef = useRef(mode);
-  modeRef.current = mode;
 
   const setActionLock = useCallback((locked: boolean) => {
     actionLockRef.current = locked;
@@ -144,33 +149,17 @@ export const ChatView: React.FC = () => {
         clearTimeout(stopTimeoutRef.current);
       }
       operationRef.current++;
+      // Pending history loads must not navigate after Chat has been left (for
+      // example, while Settings is recovering an expired session).
+      conversationsLoadRequestIdRef.current++;
+      messageLoadRequestIdRef.current++;
+      modelsLoadRequestIdRef.current++;
+      skillsLoadRequestIdRef.current++;
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
     };
   }, []);
-
-  // When API mode switches, abort ongoing stream and reset state
-  useEffect(() => {
-    if (stopTimeoutRef.current) {
-      clearTimeout(stopTimeoutRef.current);
-    }
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-    setIsStreaming(false);
-    setStreamingText('');
-    accumulatedTextRef.current = '';
-    activeGenerationIdRef.current = null;
-    activeGenerationConversationIdRef.current = null;
-    isStoppingRef.current = false;
-    setActionLock(false);
-    setHistoryLoadError(false);
-    setErrorBanner(null);
-    setModels([]);
-    setSelectedModelId('');
-    setSelectedReasoningEffort(undefined);
-  }, [mode, setActionLock]);
 
   // Load conversations list
   const loadConversations = useCallback(async () => {
@@ -178,21 +167,8 @@ export const ChatView: React.FC = () => {
     setIsLoading(true);
     setErrorBanner(null);
     try {
-      if (mode === 'real') {
+      {
         const res = await realApiClient.listConversations();
-        if (conversationsLoadRequestIdRef.current !== reqId) return;
-        setConversations(res.items);
-        setNextConversationCursor(res.nextCursor);
-        if (
-          !conversationIdRef.current &&
-          !createdConversationIdRef.current &&
-          !actionLockRef.current &&
-          res.items.length > 0
-        ) {
-          navigate(`/chat/${res.items[0].id}`);
-        }
-      } else {
-        const res = await mockDataAdapter.listConversations();
         if (conversationsLoadRequestIdRef.current !== reqId) return;
         setConversations(res.items);
         setNextConversationCursor(res.nextCursor);
@@ -215,16 +191,14 @@ export const ChatView: React.FC = () => {
         setIsLoading(false);
       }
     }
-  }, [mode, conversationId, navigate]);
+  }, [conversationId, navigate]);
 
   const loadMoreConversations = useCallback(async () => {
     if (!nextConversationCursor || isLoadingMoreConversations) return;
     const requestId = conversationsLoadRequestIdRef.current;
     setIsLoadingMoreConversations(true);
     try {
-      const res = mode === 'real'
-        ? await realApiClient.listConversations({ cursor: nextConversationCursor })
-        : await mockDataAdapter.listConversations({ cursor: nextConversationCursor });
+      const res = await realApiClient.listConversations({ cursor: nextConversationCursor });
       if (conversationsLoadRequestIdRef.current !== requestId) return;
       setConversations((previous) => {
         const known = new Set(previous.map((item) => item.id));
@@ -236,7 +210,7 @@ export const ChatView: React.FC = () => {
     } finally {
       setIsLoadingMoreConversations(false);
     }
-  }, [mode, nextConversationCursor, isLoadingMoreConversations]);
+  }, [nextConversationCursor, isLoadingMoreConversations]);
 
   useEffect(() => {
     loadConversations();
@@ -249,9 +223,7 @@ export const ChatView: React.FC = () => {
     setModelLoadFailed(false);
     try {
       const res =
-        mode === 'real'
-          ? await realApiClient.listModels()
-          : await mockDataAdapter.listModels();
+        await realApiClient.listModels();
       if (modelsLoadRequestIdRef.current !== reqId) return;
       const normalized = (res.models || []).map(normalizeModelMetadata)
         .filter((model) => model.id && model.capabilities.includes('streaming'));
@@ -286,7 +258,7 @@ export const ChatView: React.FC = () => {
     } finally {
       if (modelsLoadRequestIdRef.current === reqId) setIsLoadingModels(false);
     }
-  }, [mode]);
+  }, []);
 
   useEffect(() => {
     loadModels();
@@ -295,9 +267,7 @@ export const ChatView: React.FC = () => {
   const loadChatSkills = useCallback(async () => {
     const requestId = ++skillsLoadRequestIdRef.current;
     try {
-      const result = mode === 'real'
-        ? await realApiClient.listSkills({ scope: 'installed', limit: 100 })
-        : await mockDataAdapter.listSkills({ scope: 'installed', limit: 100 });
+      const result = await realApiClient.listSkills({ scope: 'installed', limit: 100 });
       if (skillsLoadRequestIdRef.current !== requestId) return;
       const usable = result.items.filter((skill) => skill.installed && skill.enabled && skill.supportedProducts.includes('chat'));
       setChatSkills(usable);
@@ -309,7 +279,7 @@ export const ChatView: React.FC = () => {
       setSelectedSkillIds([]);
       setSkillsLoadFailed(true);
     }
-  }, [mode]);
+  }, []);
 
   useEffect(() => {
     setSelectedSkillIds([]);
@@ -349,9 +319,9 @@ export const ChatView: React.FC = () => {
     }
   }, [models, selectedModelId, selectedReasoningEffort]);
 
-  const api = mode === 'real' ? realApiClient : mockDataAdapter;
-  const current = (id: string, op: number, sourceMode = mode) =>
-    operationRef.current === op && modeRef.current === sourceMode &&
+  const api = realApiClient;
+  const current = (id: string, op: number) =>
+    operationRef.current === op &&
     (conversationIdRef.current === id || createdConversationIdRef.current === id);
 
   const release = () => {
@@ -450,9 +420,7 @@ export const ChatView: React.FC = () => {
   };
 
   useEffect(() => {
-    const modeChanged = routeModeRef.current !== mode;
-    routeModeRef.current = mode;
-    if (!modeChanged && createdConversationIdRef.current === conversationId) return;
+    if (createdConversationIdRef.current === conversationId) return;
     operationRef.current++;
     abortControllerRef.current?.abort();
     createdConversationIdRef.current = null;
@@ -461,7 +429,7 @@ export const ChatView: React.FC = () => {
     setTurn(null);
     setErrorBanner(null);
     setHistoryLoadError(false);
-  }, [conversationId, mode]);
+  }, [conversationId]);
 
   // Load specific conversation messages
   const loadMessages = useCallback(
@@ -471,9 +439,7 @@ export const ChatView: React.FC = () => {
       setHistoryLoadError(false);
       try {
         const res =
-          mode === 'real'
-            ? await realApiClient.getConversation(id)
-            : await mockDataAdapter.getConversation(id);
+          await realApiClient.getConversation(id);
 
         if (
           conversationIdRef.current !== id ||
@@ -504,7 +470,7 @@ export const ChatView: React.FC = () => {
         }
       }
     },
-    [mode, setActionLock]
+    [setActionLock]
   );
 
   useEffect(() => {
@@ -521,12 +487,8 @@ export const ChatView: React.FC = () => {
 
   const handleCreateConversation = async () => {
     try {
-      if (mode === 'real') {
+      {
         const res = await realApiClient.createConversation();
-        setConversations((prev) => [res.conversation, ...prev]);
-        navigate(`/chat/${res.conversation.id}`);
-      } else {
-        const res = await mockDataAdapter.createConversation('New Architecture Discussion');
         setConversations((prev) => [res.conversation, ...prev]);
         navigate(`/chat/${res.conversation.id}`);
       }
@@ -537,9 +499,7 @@ export const ChatView: React.FC = () => {
 
   const handleRenameConversation = async (id: string, title: string) => {
     try {
-      const result = mode === 'real'
-        ? await realApiClient.renameConversation(id, title)
-        : await mockDataAdapter.renameConversation(id, title);
+      const result = await realApiClient.renameConversation(id, title);
       setConversations((previous) => previous.map((item) => item.id === id ? result.conversation : item));
     } catch (err) {
       throw new Error(`Could not rename the conversation. ${describeChatError(err)}`);
@@ -560,10 +520,8 @@ export const ChatView: React.FC = () => {
 
   const handleDeleteConversation = async (id: string) => {
     try {
-      if (mode === 'real') {
+      {
         await realApiClient.deleteConversation(id);
-      } else {
-        await mockDataAdapter.deleteConversation(id);
       }
       setConversations((prev) => prev.filter((c) => c.id !== id));
       if (conversationIdRef.current === id) {
@@ -594,7 +552,7 @@ export const ChatView: React.FC = () => {
     try {
       if (!id) {
         const res = await api.createConversation(content?.trim().slice(0, 32));
-        if (op !== operationRef.current || modeRef.current !== mode) return;
+        if (op !== operationRef.current) return;
         id = res.conversation.id;
         createdConversationIdRef.current = id;
         setConversations(prev => [res.conversation, ...prev]);
@@ -686,9 +644,9 @@ export const ChatView: React.FC = () => {
         }
       }
     } catch (err) {
-      // Creation can reject after navigation, mode changes, or a newer admission.
+      // Creation can reject after navigation or a newer admission.
       // A stale operation must never release the current generation's lock/IDs.
-      if (op !== operationRef.current || modeRef.current !== mode) return;
+      if (op !== operationRef.current) return;
       if (!id) {
         if (conversationIdRef.current) return;
         release();
@@ -739,7 +697,7 @@ export const ChatView: React.FC = () => {
     try {
       const result = await api.cancelGeneration(owningConvId, genId);
       if (!current(owningConvId, op) || activeGenerationIdRef.current !== genId) return;
-      if (mode === 'mock') abortControllerRef.current?.abort();
+
       if (isTerminalStatus(result.generation.status)) {
         await reconcileAuthoritativeGeneration(owningConvId, genId, undefined,
           sanitizeStreamingText(accumulatedTextRef.current, true), 0, op, result.generation);
@@ -827,32 +785,15 @@ export const ChatView: React.FC = () => {
             {models.find((m) => m.id === selectedModelId)?.id || 'GigaChat'}
           </span>
         </div>
-        {/* Banner notification for Mock Mode */}
-        {mode === 'mock' && (
-          <div
-            style={{
-              padding: '8px 16px',
-              backgroundColor: 'rgba(217, 119, 6, 0.12)',
-              borderBottom: '1px solid rgba(217, 119, 6, 0.25)',
-              fontSize: '12px',
-              color: 'var(--giga-warning, #D97706)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <span>
-              <strong>[DEMO / MOCK MODE]:</strong> Chat interactions are powered by local fixtures for UI validation. No real LLM tokens are consumed.
-            </span>
-          </div>
-        )}
+
+
 
         {/* Error Alert Banner */}
         {errorBanner && (
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--giga-border, #1E293B)' }}>
             <Alert
               type="error"
-              title={mode === 'real' ? 'Chat API Error' : 'Notice'}
+              title={'Chat API Error'}
               message={errorBanner}
               action={
                 conversationId ? (

@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { ApiModeProvider, useApiMode } from '../src/app/context/ApiModeContext.js';
+import { ApiModeProvider, useApiMode } from './fixtures/ApiModeContext.js';
 import { AuthProvider, useAuth } from '../src/app/context/AuthContext.js';
 import {
   getSessionGeneration,
+  advanceSessionGeneration,
+  SESSION_EXPIRED_EVENT,
   realApiClient,
 } from '../src/lib/api/client.js';
 import { MAX_SSE_LINE_CHARACTERS, SseBufferLimitError } from '../src/lib/api/sse-parser.js';
@@ -177,16 +179,18 @@ describe('API session generation fencing', () => {
     await waitFor(() => expect(screen.getByTestId('auth-email').textContent).toBe('new@example.test'));
   });
 
-  it('does not restore a Real user after switching to Mock mode while getMe is in flight', async () => {
+  it('does not restore a user after session expiry while getMe is in flight', async () => {
     const delayedMe = deferred<Response>();
     vi.stubGlobal('fetch', vi.fn(() => delayedMe.promise));
     window.sessionStorage.clear();
 
     render(<ApiModeProvider initialMode="real"><AuthProvider><AuthProbe /></AuthProvider></ApiModeProvider>);
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/v1/auth/me', expect.any(Object)));
-    fireEvent.click(screen.getByRole('button', { name: 'Switch mode' }));
+    await act(async () => {
+      advanceSessionGeneration();
+      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+    });
     await waitFor(() => {
-      expect(screen.getByTestId('api-mode').textContent).toBe('mock');
       expect(screen.getByTestId('auth-email').textContent).toBe('anonymous');
     });
 

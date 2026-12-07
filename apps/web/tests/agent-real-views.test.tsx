@@ -4,9 +4,9 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import fixture from '../../../packages/contracts/fixtures/agent.json';
 import { AgentLauncherView } from '../src/features/agent/AgentLauncherView.js';
 import { AgentRunView } from '../src/features/agent/AgentRunView.js';
-import * as agentFileFixtures from '../src/features/agent/agent-file-fixtures.js';
-import * as agentDiffFixtures from '../src/features/agent/agent-diff-fixtures.js';
-import { ApiModeProvider, useApiMode } from '../src/app/context/ApiModeContext.js';
+import * as agentFileFixtures from './fixtures/agent-file-fixtures.js';
+import * as agentDiffFixtures from './fixtures/agent-diff-fixtures.js';
+import { ApiModeProvider } from './fixtures/ApiModeContext.js';
 import { ThemeProvider } from '../src/app/context/ThemeContext.js';
 import { AuthProvider } from '../src/app/context/AuthContext.js';
 import { RouterProvider, useRouter } from '../src/app/router.js';
@@ -1146,31 +1146,18 @@ describe('Real Agent workspace and run integration', () => {
     expect(screen.queryByTestId('agent-follow-up-input')).toBeNull();
   });
 
-  it('keeps Real and Demo views separated when mode changes with a Real list request in flight', async () => {
+  it('never substitutes persisted fixture workspaces for a pending API result', async () => {
+    localStorage.setItem('giga_demo_workspaces_v1', JSON.stringify([{ ...workspace, name: 'Persisted fake workspace' }]));
     const pending = deferred<{ items: AgentWorkspace[]; nextCursor: null }>();
     vi.spyOn(realApiClient, 'getAgentCapabilities').mockResolvedValue(capabilities);
     vi.spyOn(realApiClient, 'listAgentWorkspaces').mockReturnValue(pending.promise);
     vi.spyOn(realApiClient, 'listAgentRuns').mockResolvedValue({ items: [], nextCursor: null });
-
-    function ModeControl() {
-      const { mode, setMode } = useApiMode();
-      return <button data-testid="switch-mode" onClick={() => setMode(mode === 'real' ? 'mock' : 'real')}>Switch</button>;
-    }
-
-    render(
-      <ThemeProvider>
-        <ApiModeProvider initialMode="real">
-          <AuthProvider>
-            <RouterProvider initialPath="/agent"><><ModeControl /><AgentLauncherView /></></RouterProvider>
-          </AuthProvider>
-        </ApiModeProvider>
-      </ThemeProvider>
-    );
-    fireEvent.click(screen.getByTestId('switch-mode'));
-    expect(await screen.findByRole('option', { name: 'React Task Manager' })).toBeDefined();
-    pending.resolve({ items: [{ ...workspace, name: 'Late real workspace' }], nextCursor: null });
-    await waitFor(() => expect(screen.queryByText('Late real workspace')).toBeNull());
-    expect(screen.getByRole('option', { name: 'React Task Manager' })).toBeDefined();
+    renderReal(<AgentLauncherView />);
+    await waitFor(() => expect(realApiClient.listAgentWorkspaces).toHaveBeenCalled());
+    expect(screen.queryByRole('option', { name: 'Persisted fake workspace' })).toBeNull();
+    await act(async () => pending.resolve({ items: [{ ...workspace, name: 'API workspace' }], nextCursor: null }));
+    expect(await screen.findByRole('option', { name: 'API workspace' })).toBeDefined();
+    expect(screen.queryByRole('option', { name: 'Persisted fake workspace' })).toBeNull();
   });
 
   it('makes the URL workspace authoritative while resolving a new deep link', async () => {

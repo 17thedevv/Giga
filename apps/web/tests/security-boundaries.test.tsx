@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { ApprovalBar } from '../src/features/agent/ApprovalBar.js';
+import { ApprovalBar } from './fixtures/ApprovalBar.js';
 import { MessageBubble } from '../src/features/chat/MessageBubble.js';
 import { DiffViewer } from '../src/features/agent/DiffViewer.js';
 import { RealApiClient, ApiException } from '../src/lib/api/client.js';

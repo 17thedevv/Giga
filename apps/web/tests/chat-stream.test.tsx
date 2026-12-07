@@ -1,10 +1,11 @@
+import { realApiClient } from '../src/lib/api/client.js';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { ApiModeProvider } from '../src/app/context/ApiModeContext.js';
+import { ApiModeProvider } from './fixtures/ApiModeContext.js';
 import { AuthProvider } from '../src/app/context/AuthContext.js';
 import { RouterProvider } from '../src/app/router.js';
 import { ChatView } from '../src/features/chat/ChatView.js';
-import { mockDataAdapter } from '../src/lib/api/mock-adapter.js';
+import { mockDataAdapter } from './fixtures/mock-adapter.js';
 import type { ModelMetadata } from '../src/lib/api/types.js';
 
 const testModel: ModelMetadata = {
@@ -25,6 +26,10 @@ describe('Chat Stream Finalization Regression Tests', () => {
       displayName: 'Tráng A Thư',
     });
     mockDataAdapter.setModels([testModel]);
+    vi.spyOn(realApiClient, 'getMe').mockResolvedValue({ user: { id: 'usr_test', email: 'user@example.test', displayName: 'User' } });
+    for (const method of ['listConversations', 'getConversation', 'createConversation', 'renameConversation', 'deleteConversation', 'listModels', 'listSkills', 'streamMessage', 'streamVariant', 'cancelGeneration', 'getGeneration', 'getTurnVariants'] as const) {
+      vi.spyOn(realApiClient, method).mockImplementation((...args: any[]) => (mockDataAdapter[method] as any)(...args));
+    }
   });
 
   it('accumulates multiple chunks and persists exactly one finalized assistant message in conversation history', async () => {

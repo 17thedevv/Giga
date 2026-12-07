@@ -17,7 +17,7 @@ const GOLDEN_REACT_DIFFS: DemoAgentDiffFixtureSet = {
         kind: 'partial',
         hunks: [{ oldStart: 0, oldCount: 0, newStart: 1, newCount: 4, lines: [
           { kind: 'addition', text: 'import React from "react";' },
-          { kind: 'addition', text: 'import { TaskList } from "./components/TaskList";' },
+          { kind: 'addition', text: 'import { TaskList } from "../../src/features/agent/components/TaskList.js";' },
           { kind: 'addition', text: '' },
           { kind: 'addition', text: 'export function App() { return <TaskList />; }' },
         ] }],
@@ -72,8 +72,8 @@ const GOLDEN_REACT_DIFFS: DemoAgentDiffFixtureSet = {
       preview: {
         kind: 'complete',
         hunks: [{ oldStart: 0, oldCount: 0, newStart: 1, newCount: 3, lines: [
-          { kind: 'addition', text: 'export { TaskList } from "./TaskList";' },
-          { kind: 'addition', text: 'export type { TaskItem } from "./types";' },
+          { kind: 'addition', text: 'export { TaskList } from "../../src/features/agent/TaskList.js";' },
+          { kind: 'addition', text: 'export type { TaskItem } from "../../src/features/agent/types.js";' },
           { kind: 'addition', text: '' },
         ] }],
       },

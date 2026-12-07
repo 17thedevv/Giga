@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useApiMode } from '../../app/context/ApiModeContext.js';
 import type { SkillListItem, ProductTarget, SkillDefinition, SkillVersion, SkillInstallation } from '../../lib/api/types.js';
-import { mockDataAdapter } from '../../lib/api/mock-adapter.js';
 import { realApiClient, ApiException } from '../../lib/api/client.js';
 import { SkillCard } from './SkillCard.js';
 import { SkillEditorModal } from './SkillEditorModal.js';
@@ -47,7 +45,6 @@ interface SkillsViewProps {
 }
 
 export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' }) => {
-  const { mode } = useApiMode();
 
   // Primary navigation tabs
   const [activeTab, setActiveTab] = useState<SkillsViewTab>(initialTab);
@@ -81,11 +78,8 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
     setLoading(true);
     setErrorMsg(null);
     try {
-      if (mode === 'real') {
+      {
         const res = await realApiClient.listSkills();
-        setSkills(res.items);
-      } else {
-        const res = await mockDataAdapter.listSkills();
         setSkills(res.items);
       }
     } catch (err: unknown) {
@@ -99,7 +93,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
     } finally {
       setLoading(false);
     }
-  }, [mode]);
+  }, []);
 
   useEffect(() => {
     if (activeTab === 'skills') {
@@ -131,10 +125,8 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
   // Install handler
   const handleInstall = async (skill: SkillListItem) => {
     try {
-      if (mode === 'real') {
+      {
         await realApiClient.installSkill(skill.id, { enabled: true });
-      } else {
-        await mockDataAdapter.installSkill(skill.id, { enabled: true });
       }
       await loadSkills();
     } catch (err: unknown) {
@@ -147,17 +139,13 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
   const handleToggleEnable = async (skill: SkillListItem, enabled: boolean) => {
     try {
       if (skill.installed) {
-        if (mode === 'real') {
+        {
           await realApiClient.updateInstallation(skill.id, { enabled });
-        } else {
-          await mockDataAdapter.updateInstallation(skill.id, { enabled });
         }
       } else {
         // Installing if toggling on an uninstalled skill
-        if (mode === 'real') {
+        {
           await realApiClient.installSkill(skill.id, { enabled });
-        } else {
-          await mockDataAdapter.installSkill(skill.id, { enabled });
         }
       }
       await loadSkills();
@@ -177,29 +165,23 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
   const handleLoadSkillDetail = async (id: string): Promise<{
     skill: SkillDetail;
   }> => {
-    if (mode === 'real') {
+    {
       return realApiClient.getSkill(id);
-    } else {
-      return mockDataAdapter.getSkill(id);
     }
   };
 
   // Publish new version callback for Detail Modal
   const handlePublishVersion = async (id: string, instructions: string): Promise<void> => {
-    if (mode === 'real') {
+    {
       await realApiClient.publishSkillVersion(id, { instructions });
-    } else {
-      await mockDataAdapter.publishSkillVersion(id, { instructions });
     }
     await loadSkills();
   };
 
   // Select active version callback for Detail Modal
   const handleSelectVersion = async (id: string, versionId: string): Promise<void> => {
-    if (mode === 'real') {
+    {
       await realApiClient.updateInstallation(id, { selectedVersionId: versionId });
-    } else {
-      await mockDataAdapter.updateInstallation(id, { selectedVersionId: versionId });
     }
     await loadSkills();
   };
@@ -230,15 +212,8 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
       if (data.expectedRevision === undefined) {
         throw new Error('Expected revision is required for updating skill metadata.');
       }
-      if (mode === 'real') {
+      {
         await realApiClient.updateSkill(editingSkill.id, {
-          title: data.title,
-          description: data.description,
-          supportedProducts: data.supportedProducts,
-          expectedRevision: data.expectedRevision,
-        });
-      } else {
-        await mockDataAdapter.updateSkill(editingSkill.id, {
           title: data.title,
           description: data.description,
           supportedProducts: data.supportedProducts,
@@ -247,16 +222,8 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
       }
     } else {
       // Create new skill
-      if (mode === 'real') {
+      {
         await realApiClient.createSkill({
-          slug: data.slug,
-          title: data.title,
-          description: data.description,
-          supportedProducts: data.supportedProducts,
-          instructions: data.instructions,
-        });
-      } else {
-        await mockDataAdapter.createSkill({
           slug: data.slug,
           title: data.title,
           description: data.description,
@@ -271,9 +238,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
   // Reload latest version of skill for CAS conflict recovery
   const handleReloadLatestSkill = async (id: string): Promise<SkillListItem | undefined> => {
     await loadSkills();
-    const res = mode === 'real'
-      ? await realApiClient.getSkill(id)
-      : await mockDataAdapter.getSkill(id);
+    const res = await realApiClient.getSkill(id);
     return skillDetailToListItem(res.skill);
   };
 
@@ -286,10 +251,8 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
     if (!deletingSkill) return;
     setIsDeleting(true);
     try {
-      if (mode === 'real') {
+      {
         await realApiClient.deleteSkill(deletingSkill.id);
-      } else {
-        await mockDataAdapter.deleteSkill(deletingSkill.id);
       }
       setDeletingSkill(null);
       await loadSkills();
@@ -599,7 +562,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))',
                   gap: '20px',
                 }}
                 data-testid="skills-grid"

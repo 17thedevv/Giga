@@ -3,7 +3,7 @@ import fixture from '../../../packages/contracts/fixtures/agent.json';
 import { agentWorkspaceSchema, agentRunSchema, agentMessageSchema, readAgentCapabilities,
   isAgentCapabilityAvailable, type AgentRun, type AgentWorkspace, type AgentMessage } from '../src/lib/api/agent-contract.js';
 import { RealApiClient } from '../src/lib/api/client.js';
-import { MockDataAdapter } from '../src/lib/api/mock-adapter.js';
+import { MockDataAdapter } from './fixtures/mock-adapter.js';
 import { SseStreamParser, type SseEvent } from '../src/lib/api/sse-parser.js';
 
 afterEach(() => { vi.unstubAllGlobals(); });
