@@ -29,6 +29,8 @@ export const SkillCard: React.FC<SkillCardProps> = ({
       style={{
         display: 'flex',
         flexDirection: 'column',
+        minWidth: 0,
+        overflowWrap: 'anywhere',
         justifyContent: 'space-between',
         backgroundColor: 'var(--giga-surface, #111C2D)',
         border: '1px solid var(--giga-border, #1E293B)',
@@ -40,7 +42,7 @@ export const SkillCard: React.FC<SkillCardProps> = ({
     >
       <div>
         {/* Top Badges */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <span
               style={{
@@ -131,6 +133,8 @@ export const SkillCard: React.FC<SkillCardProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '8px',
             paddingTop: '14px',
             borderTop: '1px solid var(--giga-border, #1E293B)',
             marginBottom: '12px',
@@ -197,7 +201,7 @@ export const SkillCard: React.FC<SkillCardProps> = ({
         </div>
 
         {/* Buttons Row */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
           <Button
             size="sm"
             variant="ghost"

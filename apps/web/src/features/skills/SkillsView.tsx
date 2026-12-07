@@ -337,6 +337,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({ initialTab = 'skills' })
           aria-label="Skills & Personalization tabs"
           style={{
             display: 'flex',
+            flexWrap: 'wrap',
             gap: '8px',
             borderBottom: '1px solid transparent',
             marginBottom: '-1px',

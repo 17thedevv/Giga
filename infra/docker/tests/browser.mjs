@@ -250,10 +250,12 @@ export async function browserSmoke({ base, email, password, conversationId, fixt
       await waitFor(toggle + '?.getAttribute("aria-checked") === "false"', 'Skill toggle succeeds');
       await goto('/skills', toggle + '?.getAttribute("aria-checked") === "false"', 'Skill toggle persists after reload');
       await viewport(320, 568);
-      assert.ok(await evaluate(`['skills-view', 'skills-grid'].every(id => {
+      const skillLayout = await evaluate(`['skills-view', 'skills-grid'].map(id => {
         const element = document.querySelector('[data-testid="' + id + '"]');
-        return element && element.scrollWidth <= element.clientWidth + 2;
-      })`), 'Populated Skills grid fits a 320 pixel viewport');
+        return { id, width: element?.clientWidth ?? 0, scrollWidth: element?.scrollWidth ?? 0 };
+      })`);
+      assert.ok(skillLayout.every(element => element.width > 0 && element.scrollWidth <= element.width + 2),
+        'Populated Skills grid fits a 320 pixel viewport: ' + JSON.stringify(skillLayout));
       await viewport(1440, 900);
       checks.push('populated Skills grid has no nested horizontal overflow');
       if (cloudDemo) {
