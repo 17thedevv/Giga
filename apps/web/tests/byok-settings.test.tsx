@@ -1,13 +1,14 @@
+import { buildDemoChatUsageFixture } from './fixtures/chat-usage.js';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { SettingsView } from '../src/features/settings/SettingsView.js';
 import { Layout } from '../src/app/Layout.js';
-import { ApiModeProvider, useApiMode } from '../src/app/context/ApiModeContext.js';
+import { ApiModeProvider } from './fixtures/ApiModeContext.js';
 import { ThemeProvider } from '../src/app/context/ThemeContext.js';
 import { AuthProvider } from '../src/app/context/AuthContext.js';
 import { RouterProvider } from '../src/app/router.js';
-import { mockDataAdapter, MOCK_USER } from '../src/lib/api/mock-adapter.js';
+import { mockDataAdapter, MOCK_USER } from './fixtures/mock-adapter.js';
 import { realApiClient, ApiException } from '../src/lib/api/client.js';
 
 function renderWithProviders(ui: React.ReactElement, initialPath = '/settings', mode: 'mock' | 'real' = 'mock') {
@@ -30,6 +31,10 @@ describe('Gemini BYOK Settings & Credential UX (17T-39)', () => {
     sessionStorage.clear();
     mockDataAdapter.setMockSession(MOCK_USER);
     mockDataAdapter.resetCredentials();
+    for (const method of ['getProviderCredentials', 'getChatCredentialPreference', 'saveProviderCredential', 'validateProviderCredential', 'deleteProviderCredential', 'setChatCredentialPreference', 'getPreferences', 'updatePreferences'] as const) {
+      vi.spyOn(realApiClient, method).mockImplementation((...args: any[]) => (mockDataAdapter[method] as any)(...args));
+    }
+    vi.spyOn(realApiClient, 'getChatUsage').mockResolvedValue(buildDemoChatUsageFixture('platform', null));
   });
 
   // 1. Empty credential state
@@ -510,21 +515,6 @@ describe('Gemini BYOK Settings & Credential UX (17T-39)', () => {
   });
 
   describe('Independent Review Findings Regressions (PR #35)', () => {
-    function ModeSwitcher() {
-      const { mode, setMode } = useApiMode();
-      return (
-        <div>
-          <span data-testid="current-api-mode">{mode}</span>
-          <button data-testid="switch-to-real-btn" onClick={() => setMode('real')}>
-            Switch to Real
-          </button>
-          <button data-testid="switch-to-mock-btn" onClick={() => setMode('mock')}>
-            Switch to Mock
-          </button>
-        </div>
-      );
-    }
-
     describe('P1 — Contradictory BYOK Fallback Messaging', () => {
       it('accurately distinguishes platform mode from BYOK mode without credential and never claims platform fallback in BYOK', async () => {
         // 1. Platform mode without credential
@@ -602,240 +592,7 @@ describe('Gemini BYOK Settings & Credential UX (17T-39)', () => {
       });
     });
 
-    describe('P1 — Stale Settings State Across Real/Mock Switching', () => {
-      it('fences requests across Real -> Mock -> Real switching and clears source-specific metadata', async () => {
-        const getMeSpy = vi.spyOn(realApiClient, 'getMe').mockResolvedValue({ user: MOCK_USER });
-
-        // Save a credential in Mock mode
-        await mockDataAdapter.saveProviderCredential({
-          provider: 'gemini',
-          apiKey: 'AIzaSyMockKeyForFencing12345',
-        });
-
-        let resolveRealLoad1: (val: any) => void;
-        const realLoad1Promise = new Promise((resolve) => {
-          resolveRealLoad1 = resolve;
-        });
-
-        let resolveRealLoad2: (val: any) => void;
-        const realLoad2Promise = new Promise((resolve) => {
-          resolveRealLoad2 = resolve;
-        });
-
-        let realCallCount = 0;
-        const realCredsSpy = vi.spyOn(realApiClient, 'getProviderCredentials').mockImplementation(async () => {
-          realCallCount++;
-          if (realCallCount === 1) return realLoad1Promise as any;
-          return realLoad2Promise as any;
-        });
-        const realPrefSpy = vi.spyOn(realApiClient, 'getChatCredentialPreference').mockResolvedValue({
-          mode: 'platform',
-          credentialId: null,
-        });
-
-        renderWithProviders(
-          <>
-            <ModeSwitcher />
-            <SettingsView />
-          </>,
-          '/settings',
-          'real'
-        );
-
-        // 1. Initial Real mode load is in-flight (Real Call 1)
-        expect(screen.getByTestId('current-api-mode').textContent).toBe('real');
-        expect(screen.getByTestId('settings-loading-state')).toBeDefined();
-
-        // 2. Switch to Mock mode before Real Call 1 resolves
-        fireEvent.click(screen.getByTestId('switch-to-mock-btn'));
-        expect(screen.getByTestId('current-api-mode').textContent).toBe('mock');
-
-        // Mock mode loads its credential
-        await waitFor(() => {
-          expect(screen.getByTestId('masked-credential-hint').textContent).toBe('••••2345');
-        });
-
-        // 3. Delayed Real Call 1 now resolves with stale Real data
-        resolveRealLoad1!({
-          items: [
-            {
-              id: 'stale_real_id',
-              provider: 'gemini',
-              displayHint: '••••REAL1',
-              status: 'valid',
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-              lastValidatedAt: new Date().toISOString(),
-            },
-          ],
-        });
-
-        // Stale response must be IGNORED! Mock state must remain displayed
-        await new Promise((r) => setTimeout(r, 50));
-        expect(screen.getByTestId('masked-credential-hint').textContent).toBe('••••2345');
-
-        // 4. Switch from Mock back to Real mode
-        fireEvent.click(screen.getByTestId('switch-to-real-btn'));
-        expect(screen.getByTestId('current-api-mode').textContent).toBe('real');
-
-        // Metadata must be immediately cleared; Mock credential must NOT be visible!
-        expect(screen.queryByText('••••2345')).toBeNull();
-        expect(screen.getByTestId('settings-loading-state')).toBeDefined();
-
-        // 5. Real Call 2 resolves
-        resolveRealLoad2!({
-          items: [
-            {
-              id: 'real_id_2',
-              provider: 'gemini',
-              displayHint: '••••REAL2',
-              status: 'valid',
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-              lastValidatedAt: new Date().toISOString(),
-            },
-          ],
-        });
-
-        await waitFor(() => {
-          expect(screen.getByTestId('masked-credential-hint').textContent).toBe('••••REAL2');
-        });
-
-        realCredsSpy.mockRestore();
-        realPrefSpy.mockRestore();
-        getMeSpy.mockRestore();
-      });
-
-      it('on fetch failure in new API mode, does not show stale credential from previous mode as verified state', async () => {
-        const getMeSpy = vi.spyOn(realApiClient, 'getMe').mockResolvedValue({ user: MOCK_USER });
-        // Start in Mock mode with saved credential
-        await mockDataAdapter.saveProviderCredential({
-          provider: 'gemini',
-          apiKey: 'AIzaSyStaleMockKey99999999',
-        });
-
-        // Real API will fail with 500
-        const realSpy = vi.spyOn(realApiClient, 'getProviderCredentials').mockRejectedValue(
-          new ApiException(500, 'INTERNAL_ERROR', 'Database connection refused')
-        );
-
-        renderWithProviders(
-          <>
-            <ModeSwitcher />
-            <SettingsView />
-          </>,
-          '/settings',
-          'mock'
-        );
-
-        await waitFor(() => {
-          expect(screen.getByTestId('masked-credential-hint').textContent).toBe('••••9999');
-        });
-
-        // Switch to Real mode
-        fireEvent.click(screen.getByTestId('switch-to-real-btn'));
-
-        await waitFor(() => {
-          expect(screen.getByTestId('settings-error-banner')).toBeDefined();
-        });
-
-        expect(screen.getByText('Database connection refused')).toBeDefined();
-        // Crucial: Stale Mock data ••••9999 must NOT be rendered as verified state!
-        expect(screen.queryByText('••••9999')).toBeNull();
-        expect(screen.queryByTestId('gemini-provider-card')).toBeNull();
-
-        realSpy.mockRestore();
-        getMeSpy.mockRestore();
-      });
-
-      it('ignores delayed preference reconciliation from an older API mode when user switches modes during recovery', async () => {
-        const getMeSpy = vi.spyOn(realApiClient, 'getMe').mockResolvedValue({ user: MOCK_USER });
-        const realCredsSpy = vi.spyOn(realApiClient, 'getProviderCredentials').mockResolvedValue({
-          items: [
-            {
-              id: 'real_cred_byok_test',
-              provider: 'gemini',
-              displayHint: '••••REAL',
-              status: 'valid',
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-              lastValidatedAt: new Date().toISOString(),
-            },
-          ],
-        });
-
-        // Preference set rejects initially, simulating a dropped connection
-        const setPrefSpy = vi.spyOn(realApiClient, 'setChatCredentialPreference').mockRejectedValue(
-          new Error('Connection dropped during mode update')
-        );
-
-        let resolveDelayedRealPref: (val: any) => void;
-        const delayedRealPrefPromise = new Promise((resolve) => {
-          resolveDelayedRealPref = resolve;
-        });
-
-        let prefCallCount = 0;
-        const getPrefSpy = vi.spyOn(realApiClient, 'getChatCredentialPreference').mockImplementation(async () => {
-          prefCallCount++;
-          if (prefCallCount === 1) {
-            // Initial load returns platform mode
-            return { mode: 'platform', credentialId: null };
-          }
-          // Secondary recovery check returns delayed promise
-          return delayedRealPrefPromise as any;
-        });
-
-        renderWithProviders(
-          <>
-            <ModeSwitcher />
-            <SettingsView />
-          </>,
-          '/settings',
-          'real'
-        );
-
-        // 1. Initial Real mode loads with platform mode active and saved key
-        await waitFor(() => {
-          expect(screen.getByTestId('masked-credential-hint').textContent).toBe('••••REAL');
-        });
-        const byokRadio = screen.getByTestId('radio-mode-byok') as HTMLInputElement;
-        expect(byokRadio.checked).toBe(false);
-
-        // 2. Trigger mode change to BYOK in Real mode
-        fireEvent.click(byokRadio);
-
-        // setChatCredentialPreference rejects, triggering recovery getChatCredentialPreference
-        await waitFor(() => {
-          expect(getPrefSpy).toHaveBeenCalledTimes(2);
-        });
-
-        // 3. While delayed recovery is in-flight in Real mode, user switches to Mock mode
-        fireEvent.click(screen.getByTestId('switch-to-mock-btn'));
-        expect(screen.getByTestId('current-api-mode').textContent).toBe('mock');
-
-        // Mock mode completes loading
-        await waitFor(() => {
-          expect(screen.getByTestId('current-api-mode').textContent).toBe('mock');
-        });
-
-        // 4. Delayed Real mode recovery response now resolves with 'byok'
-        resolveDelayedRealPref!({
-          mode: 'byok',
-          credentialId: 'real_cred_byok_test',
-        });
-
-        // 5. Verify the delayed response did NOT contaminate Mock mode
-        await new Promise((r) => setTimeout(r, 60));
-
-        // Mock mode remains clean: no Real BYOK success banner
-        expect(screen.queryByText(/Switched to My Gemini Key \(BYOK\) for Chat\./i)).toBeNull();
-
-        realCredsSpy.mockRestore();
-        setPrefSpy.mockRestore();
-        getPrefSpy.mockRestore();
-        getMeSpy.mockRestore();
-      });
-    });
+    // API-source switching no longer exists. Replacement stale-load coverage is in real-only-data.test.tsx.
 
     describe('P2 — Missing Initial Load Retry', () => {
       it('renders visible Retry button on initial 500/503 failure and restores Settings UI on successful retry', async () => {

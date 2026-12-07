@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { ApiModeProvider } from '../src/app/context/ApiModeContext.js';
+import { ApiModeProvider } from './fixtures/ApiModeContext.js';
 import { AuthProvider } from '../src/app/context/AuthContext.js';
 import { RouterProvider } from '../src/app/router.js';
 import { LoginView } from '../src/features/auth/LoginView.js';

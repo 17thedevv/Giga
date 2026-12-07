@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { ApiModeProvider } from '../src/app/context/ApiModeContext.js';
+import { ApiModeProvider } from './fixtures/ApiModeContext.js';
 import { AuthProvider } from '../src/app/context/AuthContext.js';
 import { RouterProvider } from '../src/app/router.js';
 import { ChatView } from '../src/features/chat/ChatView.js';
@@ -14,7 +14,7 @@ import {
   getEffectiveReasoningEffort,
 } from '../src/features/chat/model-capabilities.js';
 import { realApiClient } from '../src/lib/api/client.js';
-import { mockDataAdapter } from '../src/lib/api/mock-adapter.js';
+import { mockDataAdapter } from './fixtures/mock-adapter.js';
 import type { ModelMetadata } from '../src/lib/api/types.js';
 
 describe('17T-42 — Capability-Driven Reasoning Controls in GigaChat', () => {
@@ -1067,9 +1067,12 @@ describe('17T-42 — Capability-Driven Reasoning Controls in GigaChat', () => {
       }
     });
 
-    it('Scenario 16: Regenerate operates smoothly in Mock Mode', async () => {
+    it('Scenario 16: Regenerate uses the authenticated API client with deterministic data', async () => {
+      for (const method of ['listConversations', 'getConversation', 'listModels', 'getTurnVariants'] as const) {
+        vi.spyOn(realApiClient, method).mockImplementation((...args: any[]) => (mockDataAdapter[method] as any)(...args));
+      }
       let mockVariantInvoked = false;
-      vi.spyOn(mockDataAdapter, 'streamVariant').mockImplementation(
+      vi.spyOn(realApiClient, 'streamVariant').mockImplementation(
         async (_convId, _userMsgId, _action, onEvent) => {
           mockVariantInvoked = true;
           onEvent({

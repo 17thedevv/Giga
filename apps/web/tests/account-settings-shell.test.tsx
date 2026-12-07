@@ -1,3 +1,4 @@
+import { buildDemoChatUsageFixture } from './fixtures/chat-usage.js';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
@@ -12,12 +13,12 @@ import {
 import { SessionExpiredModal } from '../src/features/auth/SessionExpiredModal.js';
 import { AppRoutes } from '../src/app/App.js';
 import { Layout } from '../src/app/Layout.js';
-import { ApiModeProvider } from '../src/app/context/ApiModeContext.js';
+import { ApiModeProvider } from './fixtures/ApiModeContext.js';
 import { AuthProvider } from '../src/app/context/AuthContext.js';
 import { RouterProvider, useRouter } from '../src/app/router.js';
 import { ThemeProvider } from '../src/app/context/ThemeContext.js';
-import { mockDataAdapter } from '../src/lib/api/mock-adapter.js';
-import { realApiClient, ApiException } from '../src/lib/api/client.js';
+import { mockDataAdapter } from './fixtures/mock-adapter.js';
+import { realApiClient, ApiException, advanceSessionGeneration } from '../src/lib/api/client.js';
 import type { User, ProviderCredential } from '../src/lib/api/types.js';
 
 const MOCK_USER: User = {
@@ -68,6 +69,12 @@ function renderSettingsShell(
   } = {}
 ) {
   const { initialPath = '/settings', initialMode = 'mock', withLayout = false } = options;
+  if (initialMode === 'mock') {
+    for (const method of ['getProviderCredentials', 'getChatCredentialPreference', 'saveProviderCredential', 'validateProviderCredential', 'deleteProviderCredential', 'setChatCredentialPreference', 'getPreferences', 'updatePreferences'] as const) {
+      vi.spyOn(realApiClient, method).mockImplementation((...args: any[]) => (mockDataAdapter[method] as any)(...args));
+    }
+    vi.spyOn(realApiClient, 'getChatUsage').mockResolvedValue(buildDemoChatUsageFixture('platform', null));
+  }
   const content = withLayout ? (
     <Layout>
       <SettingsView {...props} />
@@ -96,6 +103,14 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
     sessionStorage.clear();
     mockDataAdapter.resetCredentials();
     mockDataAdapter.setMockSession(MOCK_USER);
+    vi.spyOn(realApiClient, 'getMe').mockResolvedValue({ user: MOCK_USER });
+    vi.spyOn(realApiClient, 'login').mockImplementation(async () => {
+      advanceSessionGeneration();
+      return { user: MOCK_USER };
+    });
+    vi.spyOn(realApiClient, 'logout').mockImplementation(async () => {
+      advanceSessionGeneration();
+    });
     window.history.replaceState({}, '', '/settings');
   });
 
@@ -245,7 +260,7 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
       const historyRequest = new Promise<HistoryResponse>(resolve => {
         resolveHistory = resolve;
       });
-      const listSpy = vi.spyOn(mockDataAdapter, 'listConversations').mockReturnValue(historyRequest);
+      const listSpy = vi.spyOn(realApiClient, 'listConversations').mockReturnValue(historyRequest);
       const LeaveChat = () => {
         const { navigate } = useRouter();
         return <button onClick={() => navigate('/settings?section=account')}>Open account settings</button>;
@@ -313,7 +328,9 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
       expect(screen.queryByTestId('login-session-expired-alert')).toBeNull();
       expect(window.history.state?.returnTo).toBeUndefined();
 
-      // Re-signing in goes cleanly to /chat (default route), not prior account's private route
+      // Re-signing in uses explicit credentials; there is no prefilled Demo login.
+      fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: MOCK_USER.email } });
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'synthetic-password' } });
       fireEvent.click(screen.getByRole('button', { name: /Sign In to Workspace/i }));
       await waitFor(() => {
         expect(screen.getByTestId('path-probe').textContent).toBe('/chat');
@@ -755,13 +772,13 @@ describe('17T-60: Unified Account, Provider Settings & Session Expiry UX', () =>
       expect(accountBUsage.platform.remaining).toBe(19);
     });
 
-    it('renders clearly labeled Demo fixture usage in Mock mode aligned with active BYOK/Platform state', async () => {
+    it('renders authenticated usage without a fixture-mode badge', async () => {
       renderSettingsShell({}, { initialPath: '/settings', initialMode: 'mock' });
 
       await waitFor(() => {
         expect(screen.getByTestId('usage-ready-state')).toBeDefined();
       });
-      expect(screen.getByTestId('usage-demo-badge').textContent).toContain('Demo fixture');
+      expect(screen.queryByTestId('usage-demo-badge')).toBeNull();
       expect(screen.getByTestId('usage-platform-availability-badge').textContent).toContain('Available');
       expect(screen.getByTestId('usage-reset-time').textContent).toMatch(/UTC$/);
     });

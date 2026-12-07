@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useApiMode } from '../../app/context/ApiModeContext.js';
 import type { UserPreferences, UpdatePreferencesDto } from '../../lib/api/types.js';
-import { mockDataAdapter } from '../../lib/api/mock-adapter.js';
 import { realApiClient, ApiException } from '../../lib/api/client.js';
 import { classifySettingsApiError } from '../settings/chat-usage-model.js';
 import { Button } from '../../components/Button.js';
@@ -33,8 +31,6 @@ const STYLE_OPTIONS = [
 ] as const;
 
 export const PersonalizationView: React.FC = () => {
-  const { mode } = useApiMode();
-  const activeModeRef = useRef(mode);
   const loadOpIdRef = useRef(0);
   const isMountedRef = useRef(true);
 
@@ -61,8 +57,6 @@ export const PersonalizationView: React.FC = () => {
   }, []);
 
   const loadPreferences = useCallback(async () => {
-    const opMode = mode;
-    activeModeRef.current = opMode;
     const opId = ++loadOpIdRef.current;
 
     setLoading(true);
@@ -70,17 +64,15 @@ export const PersonalizationView: React.FC = () => {
     setErrorBanner(null);
     setConflictDetected(false);
     try {
-      const res = opMode === 'real'
-        ? await realApiClient.getPreferences()
-        : await mockDataAdapter.getPreferences();
-      if (!isMountedRef.current || opId !== loadOpIdRef.current || opMode !== activeModeRef.current) return;
+      const res = await realApiClient.getPreferences();
+      if (!isMountedRef.current || opId !== loadOpIdRef.current) return;
       setPreferences(res.preferences);
       setPreferredLanguage(res.preferences.preferredLanguage || '');
       setResponseLength(res.preferences.responseLength || 'balanced');
       setResponseStyle(res.preferences.responseStyle || 'professional');
       setCustomInstructions(res.preferences.customInstructions || '');
     } catch (err: unknown) {
-      if (!isMountedRef.current || opId !== loadOpIdRef.current || opMode !== activeModeRef.current) return;
+      if (!isMountedRef.current || opId !== loadOpIdRef.current) return;
       setLoadFailed(true);
       setPreferences(null);
       if (err instanceof ApiException) {
@@ -90,11 +82,11 @@ export const PersonalizationView: React.FC = () => {
         setErrorBanner(err instanceof Error ? err.message : 'Failed to load preferences.');
       }
     } finally {
-      if (isMountedRef.current && opId === loadOpIdRef.current && opMode === activeModeRef.current) {
+      if (isMountedRef.current && opId === loadOpIdRef.current) {
         setLoading(false);
       }
     }
-  }, [mode]);
+  }, []);
 
   useEffect(() => {
     loadPreferences();
@@ -124,11 +116,8 @@ export const PersonalizationView: React.FC = () => {
 
     try {
       let updated: UserPreferences;
-      if (mode === 'real') {
+      {
         const res = await realApiClient.updatePreferences(dto);
-        updated = res.preferences;
-      } else {
-        const res = await mockDataAdapter.updatePreferences(dto);
         updated = res.preferences;
       }
       setPreferences(updated);

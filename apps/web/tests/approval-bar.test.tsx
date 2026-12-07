@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { ApprovalBar } from '../src/features/agent/ApprovalBar.js';
+import { ApprovalBar } from './fixtures/ApprovalBar.js';
 import type { AgentRun } from '../src/lib/api/types.js';
 
 describe('ApprovalBar Component Regression Tests', () => {

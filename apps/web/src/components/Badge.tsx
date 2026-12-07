@@ -34,7 +34,7 @@ export const Badge: React.FC<BadgeProps> = ({
     completed: { bg: 'rgba(22, 163, 74, 0.15)', text: '#34D399', border: 'rgba(22, 163, 74, 0.35)', label: 'Completed', dot: '#16A34A' },
     failed: { bg: 'rgba(220, 38, 38, 0.15)', text: '#F87171', border: 'rgba(220, 38, 38, 0.35)', label: 'Failed', dot: '#DC2626' },
     cancelled: { bg: 'var(--giga-surface-muted, #18263A)', text: 'var(--giga-text-secondary, #94A3B8)', border: 'var(--giga-border, #334155)', label: 'Cancelled', dot: '#64748B' },
-    demo: { bg: 'rgba(234, 88, 12, 0.15)', text: '#FB923C', border: 'rgba(234, 88, 12, 0.4)', label: 'Mock / Demo', dot: '#EA580C' },
+    demo: { bg: 'rgba(234, 88, 12, 0.15)', text: '#FB923C', border: 'rgba(234, 88, 12, 0.4)', label: 'Sample', dot: '#EA580C' },
     real: { bg: 'rgba(22, 163, 74, 0.15)', text: '#34D399', border: 'rgba(22, 163, 74, 0.4)', label: 'Live Backend', dot: '#16A34A' },
     user: { bg: 'rgba(59, 130, 246, 0.15)', text: '#93C5FD', border: 'rgba(59, 130, 246, 0.35)', label: 'You', dot: '#3B82F6' },
     assistant: { bg: 'rgba(14, 165, 233, 0.15)', text: '#38BDF8', border: 'rgba(14, 165, 233, 0.35)', label: 'Giga', dot: '#0EA5E9' },

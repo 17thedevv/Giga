@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import type { AgentRun, ApiMode } from '../../lib/api/types.js';
-import { useApiMode } from '../../app/context/ApiModeContext.js';
-import { Button } from '../../components/Button.js';
-import { Modal } from '../../components/Modal.js';
-import { Alert } from '../../components/Alert.js';
-import { CheckIcon, ExternalLinkIcon, XIcon } from '../../components/Icons.js';
-import { safeGitHubPullRequestUrl } from '../../lib/security/untrusted-content.js';
+import type { AgentRun } from '../../src/lib/api/types.js';
+import { useApiMode, type ApiMode } from './ApiModeContext.js';
+import { Button } from '../../src/components/Button.js';
+import { Modal } from '../../src/components/Modal.js';
+import { Alert } from '../../src/components/Alert.js';
+import { CheckIcon, ExternalLinkIcon, XIcon } from '../../src/components/Icons.js';
+import { safeGitHubPullRequestUrl } from '../../src/lib/security/untrusted-content.js';
 
 interface ApprovalBarProps {
   run: AgentRun;

@@ -1,18 +1,16 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { SkillsView } from '../src/features/skills/SkillsView.js';
 import { PersonalizationView } from '../src/features/skills/PersonalizationView.js';
-import { ApiModeProvider } from '../src/app/context/ApiModeContext.js';
+import { realApiClient } from '../src/lib/api/client.js';
 import { ThemeProvider } from '../src/app/context/ThemeContext.js';
-import { mockDataAdapter } from '../src/lib/api/mock-adapter.js';
+import { mockDataAdapter } from './fixtures/mock-adapter.js';
 
 function renderWithProviders(ui: React.ReactElement) {
   return render(
     <ThemeProvider>
-      <ApiModeProvider initialMode="mock">
         {ui}
-      </ApiModeProvider>
     </ThemeProvider>
   );
 }
@@ -20,11 +18,15 @@ function renderWithProviders(ui: React.ReactElement) {
 describe('Skills & Personalization UI (17T-30)', () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.restoreAllMocks();
     mockDataAdapter.resetSkillsAndPreferences();
+    for (const method of ['listSkills', 'getSkill', 'installSkill', 'updateInstallation', 'createSkill', 'updateSkill', 'deleteSkill', 'publishSkillVersion', 'getPreferences', 'updatePreferences'] as const) {
+      vi.spyOn(realApiClient, method).mockImplementation(mockDataAdapter[method].bind(mockDataAdapter) as any);
+    }
   });
 
   describe('My Skills Library View & Category Filtering', () => {
-    it('renders skills library with initial fixtures in mock mode', async () => {
+    it('renders skills returned by the API fixture', async () => {
       renderWithProviders(<SkillsView initialTab="skills" />);
 
       // Should show header and tab buttons

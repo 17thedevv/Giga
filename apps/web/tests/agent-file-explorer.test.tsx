@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import capabilitiesFixture from '../../../packages/contracts/fixtures/agent.json';
 import { AgentFileExplorer, AgentRealFilesPanel, AgentSourcePreview } from '../src/features/agent/AgentFileExplorer.js';
-import { DEMO_WORKSPACE_SNAPSHOT_FIXTURES } from '../src/features/agent/agent-file-fixtures.js';
+import { DEMO_WORKSPACE_SNAPSHOT_FIXTURES } from './fixtures/agent-file-fixtures.js';
 import {
   languageForAgentFile,
   MAX_AGENT_PREVIEW_BYTES,

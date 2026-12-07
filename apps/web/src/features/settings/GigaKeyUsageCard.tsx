@@ -3,8 +3,7 @@ import { Card } from '../../components/Card.js';
 import { Badge } from '../../components/Badge.js';
 import { Button } from '../../components/Button.js';
 import { Alert } from '../../components/Alert.js';
-import { ClockIcon, RefreshCwIcon, ShieldIcon, SpinnerIcon } from '../../components/Icons.js';
-import type { ChatCredentialMode, CredentialStatus } from '../../lib/api/types.js';
+import { ClockIcon, RefreshCwIcon, SpinnerIcon } from '../../components/Icons.js';
 import {
   formatUtcResetTimestamp,
   type ChatUsageResponse,
@@ -13,15 +12,12 @@ import {
 } from './chat-usage-model.js';
 
 export type GigaKeyUsageState =
-  | { readonly kind: 'pending-backend' }
   | { readonly kind: 'loading' }
-  | { readonly kind: 'ready'; readonly usage: ChatUsageResponse; readonly isDemo: boolean }
+  | { readonly kind: 'ready'; readonly usage: ChatUsageResponse }
   | { readonly kind: 'error'; readonly error: ClassifiedSettingsError };
 
 interface GigaKeyUsageCardProps {
   readonly state: GigaKeyUsageState;
-  readonly activeMode: ChatCredentialMode;
-  readonly credentialStatus: CredentialStatus | null;
   readonly onRefresh?: () => void;
   readonly onRequireLogin?: () => void;
 }
@@ -61,8 +57,6 @@ function platformAvailabilityDisplay(availability: PlatformAvailability): {
 
 export const GigaKeyUsageCard: React.FC<GigaKeyUsageCardProps> = ({
   state,
-  activeMode,
-  credentialStatus,
   onRefresh,
   onRequireLogin,
 }) => {
@@ -72,16 +66,8 @@ export const GigaKeyUsageCard: React.FC<GigaKeyUsageCardProps> = ({
         <div>
           <div className="g-settings-card__title-inline">
             <h3>Giga Key Quota &amp; Usage</h3>
-            {state.kind === 'ready' && state.isDemo && (
-              <Badge status="demo" data-testid="usage-demo-badge">
-                Demo fixture
-              </Badge>
-            )}
-            {state.kind === 'pending-backend' && (
-              <Badge status="warning" data-testid="usage-pending-badge">
-                Pending 17T-93
-              </Badge>
-            )}
+
+
           </div>
           <p>
             Track daily Giga Platform Key allowance, UTC reset window, and Personal API Key (BYOK) request counts.
@@ -101,34 +87,7 @@ export const GigaKeyUsageCard: React.FC<GigaKeyUsageCardProps> = ({
         )}
       </div>
 
-      {state.kind === 'pending-backend' && (
-        <div className="g-usage-pending" data-testid="usage-pending-backend-state">
-          <div className="g-usage-pending__notice">
-            <ShieldIcon size={16} />
-            <div>
-              <strong>Real-mode usage integration is pending backend approval (Linear 17T-93 / PR #60).</strong>
-              <p>
-                <code>GET /api/v1/me/chat-usage</code> is not yet merged on <code>main</code>. Giga does not call
-                unmerged endpoints or fall back silently to mock usage data in Real mode.
-              </p>
-            </div>
-          </div>
-          <dl className="g-settings-dl">
-            <div>
-              <dt>Active Chat key mode</dt>
-              <dd data-testid="usage-pending-mode">
-                {activeMode === 'byok' ? 'Personal Gemini API Key (BYOK)' : 'Giga Platform Key'}
-              </dd>
-            </div>
-            <div>
-              <dt>Personal key status</dt>
-              <dd data-testid="usage-pending-credential-status">
-                {credentialStatus ?? 'Not saved'}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      )}
+
 
       {state.kind === 'loading' && (
         <div className="g-usage-loading" data-testid="usage-loading-state" role="status">

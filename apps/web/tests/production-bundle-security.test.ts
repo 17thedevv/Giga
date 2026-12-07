@@ -77,4 +77,21 @@ describe('production bundle security scanner', () => {
       expect(result.stderr).toContain('inline.js');
     });
   });
+
+  it.each([
+    ['retired API source selector', 'ApiModeProvider'],
+    ['fixture authentication identity', 'trangthu@demo.giga.dev'],
+    ['fixture workspace data', 'run-golden-react'],
+    ['fixture mode UI', 'Demo Mock Session'],
+  ])('rejects %s without printing fixture values', (kind, value) => {
+    withTempDirectory(directory => {
+      const assets = join(directory, 'dist', 'assets');
+      mkdirSync(assets, { recursive: true });
+      writeFileSync(join(assets, 'main.js'), `const leaked = '${value}';`);
+      const result = runScanner(join(directory, 'dist'));
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(kind);
+      expect(result.stderr).not.toContain(value);
+    });
+  });
 });

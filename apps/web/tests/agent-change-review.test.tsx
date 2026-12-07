@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { AgentChangeReview, AgentRealChangeReviewPanel } from '../src/features/agent/AgentChangeReview.js';
-import { getDemoAgentDiffFixtures } from '../src/features/agent/agent-diff-fixtures.js';
-import { workspaceFixtureStore } from '../src/features/agent/workspace-fixtures.js';
+import { getDemoAgentDiffFixtures } from './fixtures/agent-diff-fixtures.js';
+import { workspaceFixtureStore } from './fixtures/workspace-fixtures.js';
 
 describe('Agent change review integration', () => {
   it('keeps run summary information and shows deterministic labeled multi-file Demo review', () => {

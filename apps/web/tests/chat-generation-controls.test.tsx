@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatView } from '../src/features/chat/ChatView.js';
-import { ApiModeProvider } from '../src/app/context/ApiModeContext.js';
+import { ApiModeProvider } from './fixtures/ApiModeContext.js';
 import { RouterProvider, useRouter } from '../src/app/router.js';
 import { ApiException, RealApiClient, realApiClient } from '../src/lib/api/client.js';
-import { MockDataAdapter } from '../src/lib/api/mock-adapter.js';
+import { MockDataAdapter } from './fixtures/mock-adapter.js';
 import type { ChatGeneration, ChatStreamEvent, ChatTurnVariants, Message, ModelMetadata } from '../src/lib/api/types.js';
 
 const timestamp = '2026-10-16T00:00:00Z';
