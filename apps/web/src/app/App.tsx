@@ -11,6 +11,7 @@ import { AgentRunView } from '../features/agent/AgentRunView.js';
 import { SkillsView } from '../features/skills/SkillsView.js';
 import { SettingsView } from '../features/settings/SettingsView.js';
 import { Button } from '../components/Button.js';
+import { AppErrorBoundary } from '../components/AppErrorBoundary.js';
 
 export const AppRoutes: React.FC = () => {
   const { path, params, navigate } = useRouter();
@@ -53,9 +54,18 @@ export const App: React.FC = () => {
     <ThemeProvider>
       <AuthProvider>
         <RouterProvider>
-          <AppRoutes />
+          <RouteErrorBoundary />
         </RouterProvider>
       </AuthProvider>
     </ThemeProvider>
+  );
+};
+
+const RouteErrorBoundary: React.FC = () => {
+  const { path } = useRouter();
+  return (
+    <AppErrorBoundary key={path}>
+      <AppRoutes />
+    </AppErrorBoundary>
   );
 };
