@@ -21,7 +21,7 @@ Use this skill **after implementation and before claiming success**. Its output 
 | Frontend | Rendered states, keyboard/focus, responsive layout, mock-to-real API parity, browser/network failure |
 | Agent | Invalid tool, repo prompt injection, wrong-owner approval, stale proposal, duplicate apply, quota/cancel, GitHub partial failure |
 | Database | Migration forward path, no destructive default, persistence on restart, access boundaries |
-| Cloud | Public HTTPS, health, deploy SHA, logs, quota/cost, rollback/redeploy, peer role-swap |
+| Cloud | Public HTTPS, health, deploy SHA, logs, quota/cost, rollback/redeploy; record peer role-swap when performed |
 
 ## Behavioral consistency
 - Treat regressions in API v1 as blocking after freeze. If contract remains DRAFT, flag unreviewed changes rather than marking frozen compatibility as passed.

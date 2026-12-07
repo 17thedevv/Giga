@@ -1,5 +1,11 @@
 # GIGA MASTER EXECUTION
 
+## Governance and release checkpoint — 2026-12-07
+
+PR #80 is merged on main at `da900072fa84ecf977ecbaa6acaa9fe805551203`. Its exact-head Backend, Frontend, Compose/browser and Git checks passed, as did the three applicable merge-commit workflows. The owner-authorized PR #80 emergency exception was scoped to that release and is not a permanent governance change.
+
+Single-maintainer governance is documented in proposed [ADR-012](../decisions/ADR-012-single-maintainer-governance.md) and tracked by [17T-97](https://linear.app/17thedev/issue/17T-97/adopt-single-maintainer-governance-for-giga-v1). Its one-time independent exact-head ratification is pending. GitHub reports main unprotected and no active rulesets as of 2026-12-07, so no GitHub admin setting change is needed. The approved academic-demo window is open. Attempted SSH access failed because this operator environment has no configured private key present or loaded; strict host-key checking was preserved, no remote shell command ran, and no host/database write occurred.
+
 ## Owner GO and exact-source CI checkpoint — 2026-12-07
 
 Owner reviewed remediation source `8f935e90e74781a4a7eaa8ebbfe3cacd726f98ff`, accepted AI-assisted technical review/automation/owner acceptance, and explicitly authorized the Git Workflow emergency review exception. **Not independent human approval.** Squash merge of #80 is authorized after exact-head verification. Ordinary deployment, unchanged migrations020–024, maintenance/write pause, fresh backup/disposable restore and retained-copy rollback are GO under the [single consolidated packet](../evidence/GIGA_V1_DIGITALOCEAN_ROLLOUT.md). No 025+, original DB overwrite/drop, credential changes, billable resource creation, paid provider smoke, constituent merges or live Execute activation.

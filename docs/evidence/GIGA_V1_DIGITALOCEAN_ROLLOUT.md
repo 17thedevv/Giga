@@ -78,6 +78,10 @@ This restores a pre-cutover snapshot, so public writes must stay paused from the
 
 This retained-copy production cutover still requires explicit owner migration/recovery approval. Existing rehearsal proves archive restore/roles, not that this full production switch was performed. No database, role or application configuration was changed by writing this plan.
 
+## Operator checkpoint — 2026-12-07 05:07 UTC
+
+The approved window has opened. The local source migration SQL hashes and names 020–024 match the table above. An SSH attempt with batch mode and strict host-key checking, using the previously recorded host key for the Droplet IP, reached the host but returned Permission denied (publickey): all seven SSH identities configured in this operator environment are absent, and no agent key is loaded. The hostname itself is not recorded in known_hosts; strict checking was kept on by matching the previously stored IP host key. No remote shell command executed. No maintenance restriction, backup, migration, API/image change, database write, or credential change has occurred. Resume only after the existing owner-approved private key is restored to this operator environment; do not send a private key in chat or install a new key without separate authorization.
+
 ## Open approval inputs
 
 - Independent review of the exact remediated candidate. Review [6215538983](https://github.com/17thedevv/Giga/pull/80#pullrequestreview-6215538983) is AI-assisted technical feedback by the PR author, explicitly not independent approval. Re-review is required after the P1 fix and exact-head CI.
