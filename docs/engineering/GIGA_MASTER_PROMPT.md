@@ -1,5 +1,7 @@
 # GIGA MASTER PROMPT — reconstructed execution instructions
 
+> **Governance proposal, 2026-12-07:** The owner approved [ADR-012](../decisions/ADR-012-single-maintainer-governance.md), but its one-time independent ratification and merge are still required before the single-maintainer workflow takes effect. Until then, use the existing peer-review rule except for an explicitly scoped owner-authorized exception. After adoption, AI-assisted technical review, exact-head CI, security/regression gates, P0/P1 resolution and owner acceptance remain mandatory; independent review is optional for routine PRs.
+
 > **Latest owner amendment, 2026-12-07:** [Real-only and UI audit directive](GIGA_V1_REAL_ONLY_DIRECTIVE.md) removes all user-facing Demo/Mock execution from V1, retaining isolated test mocks only. This supersedes Demo allowances in earlier scope directives.
 
 > **Scope superseded on 2026-12-07:** [Giga V1 release directive](GIGA_V1_RELEASE_DIRECTIVE.md) activates feature freeze and replaces the open-ended backlog mission below. Security invariants, Git safety and human approval gates continue to apply. Historical instructions below remain for recovery only.

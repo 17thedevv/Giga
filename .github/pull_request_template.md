@@ -31,9 +31,9 @@ Describe the user-visible/technical change and why it is needed.
 - [ ] Work is scoped to the linked Linear issue
 - [ ] No secrets, generated build artifacts or unrelated files
 - [ ] Documentation and tests updated where appropriate
-- [ ] Request review by the other developer
-- [ ] **No agent merge** without actual approval and explicit permission
+- [ ] Follow the active review policy (independent approval required until ADR-012 is adopted; thereafter optional for routine PRs)
+- [ ] No merge without owner acceptance, exact-head verification and an authorized maintainer
 
-**Reviewer:** <!-- tag or write name -->
+**Technical review / reviewer (if applicable):**
 
 **Next actions / blockers:**

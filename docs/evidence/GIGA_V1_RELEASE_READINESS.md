@@ -1,5 +1,7 @@
 # Giga V1 release readiness
 
+> **Current governance checkpoint, 2026-12-07:** PR #80 is merged at `da900072fa84ecf977ecbaa6acaa9fe805551203`, with exact-head checks green and the owner-authorized scoped emergency exception recorded in the rollout packet. Proposed [ADR-012](../decisions/ADR-012-single-maintainer-governance.md) still needs one-time independent ratification before the new routine PR policy takes effect. This ratification is separate from the already authorized PR #80 limited release and does not block that release. Production deployment and deployed acceptance remain unverified.
+
 > Current owner decision supersedes older approval-pending statements below: AI-assisted review/automation/owner acceptance is authorized via the documented emergency exception, **not independent human approval**. Owner-reviewed P1 source `8f935e90e74781a4a7eaa8ebbfe3cacd726f98ff` has all four exact-head CI workflows green. Migrations020–024, maintenance/backup and retained-copy rollback are GO in the [single packet](GIGA_V1_DIGITALOCEAN_ROLLOUT.md). Academic window is 2026-12-07T05:00Z–2026-12-14T05:00Z, backup retention through 2027-01-31T16:59Z; same USD20 total including prior consumption. Platform-funded Gemini may remain unavailable with no seed/live calls; safe BYOK is preserved. Final integrated/deployed verification remains open. This is a limited synthetic-data academic release, not customer production or a full live-AI signoff.
 
 ## Latest owner authorization and DigitalOcean preflight

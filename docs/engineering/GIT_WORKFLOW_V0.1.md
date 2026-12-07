@@ -1,6 +1,6 @@
 # Giga Git & Pull Request Workflow v0.1
 
-> **Status:** Proposed for joint approval · **Tracking:** [Linear 17T-18](https://linear.app/17thedev/issue/17T-18/w1-standardize-git-workflow-across-both-coding-agents) · **Applies to:** Trà, Thư and any development coding agents using this repository. Does not govern the customer-facing Giga Agent's GitHub tools.
+> **Status:** Existing workflow; review transition proposed in [ADR-012](../decisions/ADR-012-single-maintainer-governance.md) · **Tracking:** [Linear 17T-18](https://linear.app/17thedev/issue/17T-18/w1-standardize-git-workflow-across-both-coding-agents) · **Applies to:** authorized maintainers and development coding agents using this repository. Does not govern the customer-facing Giga Agent's GitHub tools.
 
 ## 1. Operating model
 
@@ -8,9 +8,9 @@ Use **short-lived feature branches off `main`**, one Linear issue → one workin
 
 - **GitHub:** code, reviews, canonical documents, CI and history.
 - **Linear:** task ownership, reviewer, acceptance criteria, status and links to GitHub.
-- **Review:** peer review by the other developer before merge, except an explicit, documented emergency override.
+- **Review:** Until ADR-012 is adopted, peer review by the other developer is required before merge, except a scoped, explicit, documented emergency override. After adoption, independent human review is recommended but optional for routine PRs; AI-assisted technical review, exact-head CI, applicable security/regression checks, resolved P0/P1 findings, owner acceptance and authorized maintainer merge remain required.
 - **Merge strategy:** **Squash and merge** to keep one Conventional Commit per completed PR on `main`. Not every intermediate branch commit must be squashed manually.
-- **Main safety:** no direct pushes, force pushes, resets or deletions by development agents. A successful PR review is necessary but not equivalent to authorization for the agent to merge.
+- **Main safety:** no direct pushes, force pushes, resets or deletions by development agents. CI or review status is never equivalent to owner acceptance or authorization for an agent to merge.
 - **Branch protection:** request human administrator to enable GitHub ruleset/branch protection for `main` and required CI checks. Instructions do not themselves enforce server-side restrictions.
 
 ## 2. Branch naming — strict
@@ -92,7 +92,7 @@ These paths are **examples**, not files known to exist. Stage **explicit paths**
 git push -u origin feat/17t-21-login-api
 ```
 
-Open a PR **to `main`**, include the Linear issue `17T-21`, summary, changes, tests, API/DB/Cloud impact, screenshots/evidence when applicable, and reviewer. Start as Draft if unfinished. Use `.github/pull_request_template.md`.
+Open a PR **to `main`**, include the Linear issue `17T-21`, summary, changes, tests, API/DB/Cloud impact, and screenshots/evidence when applicable. Record a reviewer when assigned or required by the active policy. Start as Draft if unfinished. Use `.github/pull_request_template.md`.
 
 ### Keep up to date and handle conflicts
 
@@ -104,7 +104,7 @@ Open a PR **to `main`**, include the Linear issue `17T-21`, summary, changes, te
 
 ### Merge and cleanup
 
-- PR head and target reviewed, GitHub CI green, contract gate respected, human reviewer approves, deploy/security impacts explained.
+- PR head and target reviewed, GitHub CI green, contract gate respected, applicable security/regression checks green, P0/P1 findings resolved, owner acceptance and deploy/security impacts recorded. Before ADR-012 adoption, the current peer approval rule applies unless a scoped emergency exception is explicitly authorized. After adoption, peer approval is optional for routine PRs.
 - **Squash merge** with Conventional Commit PR title. The review/approval must be real; do not fabricate approval because an agent says it is complete.
 - Only a human authorized to merge (or an explicitly authorized automation) may perform merge. After merge, move related Linear issue to Done if **all** acceptance criteria are met, not merely because the PR is merged.
 - Delete only the **agent's own merged feature branch** after verification and authorization. Never delete or rewrite `main`, unmerged colleague branches or unknown worktrees.
@@ -113,18 +113,18 @@ Open a PR **to `main`**, include the Linear issue `17T-21`, summary, changes, te
 
 Each PR should be small enough to review and correspond to exactly one objective. Require:
 
-- Linear `17T-N` issue ID, owner, intended reviewer and scope.
+- Linear `17T-N` issue ID, owner, scope, and assigned reviewer when required by the active policy.
 - Summary of behavior, changed files, test commands/results, tests not run.
 - Explicit API contract / DB migrations / secrets / cloud deployment impact; add docs + ADR for architecture changes.
 - Screenshots or safe logs for UI and cloud changes; no secrets or credentials.
-- One peer review and passing applicable CI; no self-approved agent merges.
+- Until ADR-012 is adopted, one peer review and passing applicable CI are required except for a scoped, authorized emergency exception. After adoption, independent human review is optional for routine PRs; exact-head CI and ADR-012's technical and owner-acceptance gates remain required. No self-approved agent merges.
 - State transitions on Linear are evidence-based: `Todo → In Progress → In Review → Done`.
 
 ### Required CI and repository settings
 
 The proposed CI checks **branch format**, **PR title**, **matching issue ID in PR body**, and **Conventional Commit subjects** for non-merge commits in a PR (validate against base/head SHA). Separate build/test/contract checks should be required when added to the repository.
 
-Human admin should configure main ruleset to require PRs, >=1 approving review, successful Git workflow check and applicable future test checks, no force pushes, and no delete access. Note that settings availability and effectiveness depend on GitHub permissions/plan; verify in the actual repo. A workflow file alone does not guarantee branch protection.
+Keep main PR-based with applicable status checks and prevent force pushes or branch deletion. The repository was checked 2026-12-07: main is unprotected and there are no active branch rulesets. No GitHub settings change is needed now. If server-side rules are added, align any required human approval with the active ADR-012 policy and verify actual enforcement; never use an admin bypass to evade the active policy.
 
 ## 6. Scope ownership & two-agent concurrency
 

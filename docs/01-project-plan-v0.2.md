@@ -66,7 +66,9 @@ flowchart TD
 
 Backend business logic must not be duplicated in browser. Personal memory is not available to an Agent by default. Remote writes require authenticated scoped approval, not just a model instruction.
 
-## 6. Two-person ownership
+## 6. Original two-person ownership plan
+
+This table records the original stream split. For Giga v1 delivery, the owner has proposed [single-maintainer governance in ADR-012](decisions/ADR-012-single-maintainer-governance.md). Until its one-time ratification is merged, the old peer-review rule remains active except for separately documented release exceptions. After adoption, one authorized maintainer and coding agent may carry full-stack v1 scope; independent peer review and cloud cross-training are recommended rather than routine merge gates. The API W1 joint review/freeze gates and all technical, security, data and operational controls remain unchanged.
 
 | Stream | Primary | Reviewer/cross-training |
 |---|---|---|
@@ -75,9 +77,9 @@ Backend business logic must not be duplicated in browser. Personal memory is not
 | Chat + Agent Manager + Editor UI | Thư | Trà verifies API/SSR/SSE and cloud front |
 | Managed database/artifact storage/preview | Shared | Cross-train each other's procedures |
 | Cloud deploy, budgets, incident/rollback evidence | Shared | Both independently operate a staging scenario |
-| Requirements/report/contract freeze | Shared | Peer approval and reproducible evidence |
+| Requirements/report/contract freeze | Shared | Reproducible evidence; W1 joint contract approval remains a separate API freeze gate |
 
-Keep task assignments and durations in Linear. Do not claim these deliverables are done until code, tests, deployment and actual review exist.
+Keep task assignments and durations in Linear. Do not claim these deliverables are done until code, tests, deployment and required evidence exist. Record actual human review when performed; do not invent it.
 
 ## 7. Contract and architecture references
 

@@ -1,10 +1,10 @@
 # Giga — Architecture Invariants v0.1
 
-> **Policy baseline: 2026-10-12.** Invariants describe rules the implementation must not silently violate. They do **not** claim that the current draft API schemas, framework choices, or cloud vendors are finalized. See [Project Plan](../01-project-plan-v0.1.md) and [ADR-001 API Stability](../decisions/ADR-001-api-compatibility.md).
+> **Policy baseline: 2026-10-12; governance amendment proposed 2026-12-07.** Invariants describe rules the implementation must not silently violate. They do **not** claim that the current draft API schemas, framework choices, or cloud vendors are finalized. See [Project Plan](../01-project-plan-v0.1.md), [ADR-001 API Stability](../decisions/ADR-001-api-compatibility.md), and proposed [ADR-012 single-maintainer governance](../decisions/ADR-012-single-maintainer-governance.md).
 
 ## 1. Decision categories
 
-- **Locked policy:** breaking it requires an explicit new ADR, peer review, and a planned transition. Changes cannot be made ad hoc in implementation PRs.
+- **Locked policy:** breaking it requires an explicit new ADR and a planned transition. Until [ADR-012](../decisions/ADR-012-single-maintainer-governance.md) is formally adopted, amendments also require independent peer review. Once adopted, routine PRs follow ADR-012; changes to locked product/security/data invariants still require a documented ADR and their applicable technical gates.
 - **Pending design gate:** not yet frozen; select jointly during W1 with tests and rationale.
 - **Replaceable implementation:** allowed to evolve within locked interfaces, constraints and operational acceptance criteria.
 
@@ -20,7 +20,7 @@
 | INV-06 | No LLM provider or GitHub secret may be exposed to browser, committed to repository, or printed into public logs. | Server env, secret scanning, test reviews |
 | INV-07 | Remote code writes require exact authenticated approval of a reviewed proposal/diff. No arbitrary agent-generated shell/terminal execution on the API host in v0.1. | Approval/state tests, tool permission allowlist |
 | INV-08 | Public deployment uses HTTPS, restricted origins, authenticated protected routes, health checks and actionable non-sensitive logs. | Cloud preflight, deployed security/E2E tests |
-| INV-09 | All significant architecture/API changes require a documented PR and review. Cloud changes require reproducible evidence and a cross-training rehearsal. After [ADR-011 adoption](../decisions/ADR-011-owner-approved-academic-demo.md), its single owner-approved academic demo requires a technical rehearsal, with independent release review and cross-training recommended. | GitHub PR + Linear acceptance checklist |
+| INV-09 | All significant architecture/API changes require a documented PR and technical review. Independent human approval for ordinary PRs becomes optional only after [ADR-012 adoption](../decisions/ADR-012-single-maintainer-governance.md); its own adoption requires one qualified independent ratification. Cloud changes retain applicable technical rehearsal and reproducible evidence; second-person cross-training is recommended after adoption. The bounded demo follows [ADR-011](../decisions/ADR-011-owner-approved-academic-demo.md). | GitHub PR + exact-head CI + Linear acceptance checklist |
 
 A proposed, time-bounded academic-demo treatment for self-managed PostgreSQL is documented in [ADR-009](../decisions/ADR-009-academic-demo-storage-boundary.md). Its pending proposal does not amend or satisfy INV-05 for production.
 
@@ -56,7 +56,7 @@ A proposed, time-bounded academic-demo treatment for self-managed PostgreSQL is 
 ## 6. Change protocol
 
 1. Create a Linear issue recording user impact, compatibility class (`non-breaking`/`breaking`), rollback and migration plan.
-2. Submit PR updating canonical API spec and/or ADR, shared DTOs, contract fixtures, and implementation. Request review by both team members.
+2. Submit a PR updating the canonical API spec and/or ADR, shared DTOs, contract fixtures, and implementation. Follow ADR-012's review process after adoption; the W1 joint contract and deployed browser gates remain separate and unchanged.
 3. If breaking and supported clients cannot be migrated safely, create `/api/v2` while v1 remains operational for its documented support interval; never silently repurpose a v1 endpoint.
 4. Roll back any deployment that fails v1 compatibility tests; record cloud evidence.
 

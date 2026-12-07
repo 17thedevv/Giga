@@ -12,7 +12,7 @@ This file governs **development coding agents** operating inside Giga (Codex, An
 ## Every task
 
 - Inspect the actual checkout, branch and relevant files before work. Never assume a documented component is implemented. If the workspace differs from the task's cited revision, report the divergence.
-- **For every Git mutation** (branch, stage, commit, push, PR, sync, conflict resolution, merge or deletion), load `giga-git-workflow` and obey `docs/engineering/GIT_WORKFLOW_V0.1.md`. One issue, an issue-based branch, Conventional Commits and peer review; no direct `main` push.
+- **For every Git mutation** (branch, stage, commit, push, PR, sync, conflict resolution, merge or deletion), load `giga-git-workflow` and obey `docs/engineering/GIT_WORKFLOW_V0.1.md`. One issue, an issue-based branch, Conventional Commits and no direct `main` push. Independent review remains mandatory until [ADR-012](docs/decisions/ADR-012-single-maintainer-governance.md) is ratified and merged; after that, follow its exact-head CI, AI-assisted review, P0/P1, security and owner-acceptance gates without requiring peer approval for routine PRs.
 - Identify task owner/reviewer and acceptance criteria from its Linear issue (if available); otherwise use the user-provided task. Do not assign tasks or claim colleague approval without evidence.
 - Keep code changes within the requested area (`apps/api`, `apps/web`, `packages/contracts`, `infra`, or `docs`). Cross-boundary edits require a documented integration reason and review.
 - If changing **any public API, DTO, event name/order, authentication semantics, errors or persistence contract**, read `giga-contract-guardian` BEFORE edits. Compatibility takes precedence over convenience.
@@ -43,3 +43,5 @@ This file governs **development coding agents** operating inside Giga (Codex, An
 | Linear/PR task delivery and cross-training | `giga-task-handoff` |
 
 Use [ADR-011](docs/decisions/ADR-011-owner-approved-academic-demo.md) for the bounded GigaChat demo only after valid adoption. Verify actual owner authorization, technical evidence and operational controls. The exception does not change PR review, permission checks, or production requirements.
+
+The owner-approved single-maintainer workflow is proposed in [ADR-012](docs/decisions/ADR-012-single-maintainer-governance.md). It takes effect only after one qualified independent reviewer approves the exact governance PR head, applicable CI passes, and an authorized maintainer merges it. Do not describe the proposal as effective before then.

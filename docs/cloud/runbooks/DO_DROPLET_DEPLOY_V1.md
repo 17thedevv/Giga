@@ -10,6 +10,8 @@ No live DigitalOcean provisioning or hosted acceptance is claimed by this
 document until an authorized operator executes these steps on a funded Droplet
 with the approved public IP and trusted TLS configured and records live output.
 
+> **Current release routing, 2026-12-07:** This generic runbook predates the owner-approved limited v1 rollout. For the current cutover, follow the exact scope, migration hashes, maintenance/backup/rollback sequence, and gates in the [consolidated rollout packet](../../evidence/GIGA_V1_DIGITALOCEAN_ROLLOUT.md). Platform-funded Gemini remains unavailable: do not enable a platform key, seed/reset its budget, or make paid provider calls. Do not use this runbook's generic build-and-start command to trigger migrations. The owner packet requires the dedicated migrate service first and API startup with `--no-deps`, on the existing Droplet only, after the approved start time. This note routes the operator to the scoped approval; it does not expand it.
+
 ## Pre-Deploy Operator Approval & Authorization Checklist
 
 Use the owner approval path below only after [ADR-011 is validly adopted](../../decisions/ADR-011-owner-approved-academic-demo.md). Before adoption, existing independent PR #49/#55 review, two-human D16 sign-off and independent ADR-009 approval still apply, subject only to a validly activated ADR-010 exception.
